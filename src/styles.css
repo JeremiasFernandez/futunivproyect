@@ -2173,3 +2173,14 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 .logo-img { display: block; height: 52px; width: auto; max-width: 100%; user-select: none; -webkit-user-drag: none; }
 .logo-small .logo-img { height: 38px; }
 .logo:not(.logo-small) .logo-img { height: auto; width: clamp(200px, 60vw, 320px); }
+
+/* Créditos */
+.credits { display: grid; gap: 12px; justify-items: center; text-align: center; }
+.credits-logo { width: min(220px, 70%); height: auto; }
+.credits-studio { font-family: var(--font-display); font-weight: 800; font-style: italic; letter-spacing: 0.08em; text-transform: uppercase; margin: 0; }
+.credits-list { display: grid; gap: 8px; margin: 4px 0 0; width: 100%; }
+.credits-list > div { display: grid; gap: 1px; }
+.credits-list dt { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.7; }
+.credits-list dd { margin: 0; font-weight: 600; }
+.credits-version { display: inline-flex; align-items: center; gap: 6px; margin: 0; opacity: 0.8; }
+.credits-legal { margin: 0; font-size: 0.82rem; opacity: 0.65; max-width: 34ch; }

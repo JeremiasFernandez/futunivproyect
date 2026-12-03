@@ -5,6 +5,8 @@ import { COACH_STABILITY, MATCH_BALANCE, matchBalance } from '../core/simulation
 import { DEPARTURE_RATES, DEPARTURE_MODES, departureRate, departureMode } from '../core/decisions.js';
 import { sfx } from './sound.js';
 import { icon } from './icons.js';
+import { openCredits } from './credits.js';
+import { APP_NAME, APP_VERSION } from '../core/constants.js';
 
 const KEY = 'tuligaza-settings-v1';
 const DEFAULTS = { sound: true, volume: 60, hover: false, motion: 'auto', statistics: 'dynamic', teamCards: 'original' };
@@ -108,6 +110,9 @@ function screenTab() {
         select('Modo de estadísticas', [['dynamic', 'Dinámico'], ['compact', 'Compacto']], settings.statistics, (v) => { settings.statistics = v; persist(); app.refresh(); })),
       option('Tarjetas en celulares', 'Compacto achica las tarjetas en pantallas chicas.',
         select('Tarjetas en celulares', [['original', 'Original'], ['compact', 'Compacto']], settings.teamCards, (v) => { settings.teamCards = v; persist(); }))),
+    group('Acerca de',
+      option(`${APP_NAME} ${APP_VERSION}`, 'Quién hizo el juego y qué se usó para armarlo.',
+        h('button', { class: 'btn btn-small', type: 'button', onclick: openCredits }, icon('star', 16), 'Créditos'))),
     h('p', { class: 'set-note' }, icon('gear', 14), 'Estas opciones se guardan solo en este navegador y valen para todos tus universos.'),
   ];
 }

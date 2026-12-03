@@ -1,5 +1,9 @@
 // Constantes del dominio. Sin dependencias.
 
+export const APP_NAME = 'Futuniv';
+// Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
+export const APP_VERSION = '0.15.2';
+
 export const SCHEMA_VERSION = 3;
 export const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
 

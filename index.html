@@ -7,6 +7,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,600;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <meta name="theme-color" content="#0b1530">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Futuniv">
+  <link rel="manifest" href="manifest.json">
   <style>
 /* ===== TuLigaza · Noche de estadio + álbum de figuritas ===== */
 :root {
@@ -2184,6 +2189,17 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 .logo-small .logo-img { height: 38px; }
 .logo:not(.logo-small) .logo-img { height: auto; width: clamp(200px, 60vw, 320px); }
 
+/* Créditos */
+.credits { display: grid; gap: 12px; justify-items: center; text-align: center; }
+.credits-logo { width: min(220px, 70%); height: auto; }
+.credits-studio { font-family: var(--font-display); font-weight: 800; font-style: italic; letter-spacing: 0.08em; text-transform: uppercase; margin: 0; }
+.credits-list { display: grid; gap: 8px; margin: 4px 0 0; width: 100%; }
+.credits-list > div { display: grid; gap: 1px; }
+.credits-list dt { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.7; }
+.credits-list dd { margin: 0; font-weight: 600; }
+.credits-version { display: inline-flex; align-items: center; gap: 6px; margin: 0; opacity: 0.8; }
+.credits-legal { margin: 0; font-size: 0.82rem; opacity: 0.65; max-width: 34ch; }
+
 </style>
 </head>
 <body>
@@ -2663,6 +2679,10 @@ return { TITLE_MODES: TITLE_MODES, seasonTitles: seasonTitles };
 __defs["core/constants.js"] = function () {
 // Constantes del dominio. Sin dependencias.
 
+const APP_NAME = 'Futuniv';
+// Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
+const APP_VERSION = '0.15.2';
+
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
 
@@ -2731,7 +2751,7 @@ const DEFAULT_KNOCKOUT_CONFIG = {
   format: 'single', tieRule: 'extra_pens', finalTieRule: 'extra_pens',
 };
 
-return { SCHEMA_VERSION: SCHEMA_VERSION, TIERS: TIERS, ROLES: ROLES, isCoach: isCoach, ROLE_ORDER: ROLE_ORDER, ROLE_KINDS: ROLE_KINDS, GOALKEEPER: GOALKEEPER, HEAD_COACH: HEAD_COACH, isPlayerRole: isPlayerRole, DEFAULT_ELO: DEFAULT_ELO, ELO_LEVEL_SIZE: ELO_LEVEL_SIZE, ELO_SCALE: ELO_SCALE, TEAM_ELO_K: TEAM_ELO_K, PLAYER_ELO_K: PLAYER_ELO_K, HOME_ADVANTAGE_ELO: HOME_ADVANTAGE_ELO, COMP_KINDS: COMP_KINDS, GROUP_OPTIONS: GROUP_OPTIONS, GROUP_ADVANCE_OPTIONS: GROUP_ADVANCE_OPTIONS, KNOCKOUT_FORMATS: KNOCKOUT_FORMATS, TIE_RULES: TIE_RULES, DEFAULT_LEAGUE_CONFIG: DEFAULT_LEAGUE_CONFIG, DEFAULT_KNOCKOUT_CONFIG: DEFAULT_KNOCKOUT_CONFIG };
+return { APP_NAME: APP_NAME, APP_VERSION: APP_VERSION, SCHEMA_VERSION: SCHEMA_VERSION, TIERS: TIERS, ROLES: ROLES, isCoach: isCoach, ROLE_ORDER: ROLE_ORDER, ROLE_KINDS: ROLE_KINDS, GOALKEEPER: GOALKEEPER, HEAD_COACH: HEAD_COACH, isPlayerRole: isPlayerRole, DEFAULT_ELO: DEFAULT_ELO, ELO_LEVEL_SIZE: ELO_LEVEL_SIZE, ELO_SCALE: ELO_SCALE, TEAM_ELO_K: TEAM_ELO_K, PLAYER_ELO_K: PLAYER_ELO_K, HOME_ADVANTAGE_ELO: HOME_ADVANTAGE_ELO, COMP_KINDS: COMP_KINDS, GROUP_OPTIONS: GROUP_OPTIONS, GROUP_ADVANCE_OPTIONS: GROUP_ADVANCE_OPTIONS, KNOCKOUT_FORMATS: KNOCKOUT_FORMATS, TIE_RULES: TIE_RULES, DEFAULT_LEAGUE_CONFIG: DEFAULT_LEAGUE_CONFIG, DEFAULT_KNOCKOUT_CONFIG: DEFAULT_KNOCKOUT_CONFIG };
 };
 __defs["core/tiers.js"] = function () {
 const { TIERS } = __req("core/constants.js");
@@ -9711,6 +9731,37 @@ function simulateMatchday(state, seasonId, { wholeRound = false } = {}) {
 
 return { COACH_STABILITY: COACH_STABILITY, MATCH_BALANCE: MATCH_BALANCE, BALANCE_WEIGHTS: BALANCE_WEIGHTS, matchBalance: matchBalance, availablePlayers: availablePlayers, makeSide: makeSide, playPeriod: playPeriod, shootout: shootout, simulateMatch: simulateMatch, simulateMatchday: simulateMatchday };
 };
+__defs["ui/credits.js"] = function () {
+// Créditos del juego: quién lo hizo y qué se usó. Se abre desde Configuración.
+const { h, openModal } = __req("ui/dom.js");
+const { APP_NAME, APP_VERSION } = __req("core/constants.js");
+const { LOGO_SRC } = __req("ui/brand.js");
+const { icon } = __req("ui/icons.js");
+
+const LINES = [
+  ['Diseño y desarrollo', 'Jeremias Fernandez'],
+  ['Logo e ícono', 'Jeremias Fernandez'],
+  ['Íconos', 'Claude'],
+  ['Asistencia de desarrollo', 'Claude'],
+  ['Tipografías', 'Barlow y Barlow Condensed (Google Fonts, SIL Open Font License)'],
+];
+
+function openCredits() {
+  const modal = openModal({
+    title: 'Créditos',
+    content: h('div', { class: 'credits' },
+      h('img', { class: 'credits-logo', src: LOGO_SRC, alt: APP_NAME, draggable: 'false' }),
+      h('p', { class: 'credits-studio' }, 'Hincha Games'),
+      h('dl', { class: 'credits-list' }, LINES.map(([label, value]) => h('div', null, h('dt', null, label), h('dd', null, value)))),
+      h('p', { class: 'credits-version' }, icon('ball', 14), ` ${APP_NAME} ${APP_VERSION}`),
+      h('p', { class: 'credits-legal' }, 'Juego independiente, no afiliado a ninguna liga, asociación ni club real.'),
+      h('div', { class: 'actions' }, h('button', { class: 'btn btn-primary', type: 'button', onclick: () => modal.close() }, 'Cerrar'))),
+  });
+  return modal;
+}
+
+return { openCredits: openCredits };
+};
 __defs["ui/settings.js"] = function () {
 const { prestigeOf,setPrestige } = __req("core/prestige.js");
 const { h, openModal, toast, replace } = __req("ui/dom.js");
@@ -9719,6 +9770,8 @@ const { COACH_STABILITY, MATCH_BALANCE, matchBalance } = __req("core/simulation.
 const { DEPARTURE_RATES, DEPARTURE_MODES, departureRate, departureMode } = __req("core/decisions.js");
 const { sfx } = __req("ui/sound.js");
 const { icon } = __req("ui/icons.js");
+const { openCredits } = __req("ui/credits.js");
+const { APP_NAME, APP_VERSION } = __req("core/constants.js");
 
 const KEY = 'tuligaza-settings-v1';
 const DEFAULTS = { sound: true, volume: 60, hover: false, motion: 'auto', statistics: 'dynamic', teamCards: 'original' };
@@ -9822,6 +9875,9 @@ function screenTab() {
         select('Modo de estadísticas', [['dynamic', 'Dinámico'], ['compact', 'Compacto']], settings.statistics, (v) => { settings.statistics = v; persist(); app.refresh(); })),
       option('Tarjetas en celulares', 'Compacto achica las tarjetas en pantallas chicas.',
         select('Tarjetas en celulares', [['original', 'Original'], ['compact', 'Compacto']], settings.teamCards, (v) => { settings.teamCards = v; persist(); }))),
+    group('Acerca de',
+      option(`${APP_NAME} ${APP_VERSION}`, 'Quién hizo el juego y qué se usó para armarlo.',
+        h('button', { class: 'btn btn-small', type: 'button', onclick: openCredits }, icon('star', 16), 'Créditos'))),
     h('p', { class: 'set-note' }, icon('gear', 14), 'Estas opciones se guardan solo en este navegador y valen para todos tus universos.'),
   ];
 }
@@ -19275,5 +19331,11 @@ return {  };
 __req("app.js");
 })();
 </script>
+  <script>
+    // Se registra solo cuando la pagina viene de un servidor (http/https): como archivo suelto no aplica.
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    }
+  </script>
 </body>
 </html>
