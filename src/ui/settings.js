@@ -1,0 +1,197 @@
+import { prestigeOf,setPrestige } from '../core/prestige.js';
+import { h, openModal, toast, replace } from './dom.js';
+import { app } from './app-context.js';
+import { COACH_STABILITY, MATCH_BALANCE, matchBalance } from '../core/simulation.js';
+import { DEPARTURE_RATES, DEPARTURE_MODES, departureRate, departureMode } from '../core/decisions.js';
+import { sfx } from './sound.js';
+import { icon } from './icons.js';
+
+const KEY = 'tuligaza-settings-v1';
+const DEFAULTS = { sound: true, volume: 60, hover: false, motion: 'auto', statistics: 'dynamic', teamCards: 'original' };
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+  } catch {
+    /* sin almacenamiento: se usan los valores por defecto */
+  }
+  return { ...DEFAULTS };
+}
+
+export const settings = load();
+
+// 'full' | 'reduced' | 'off', resolviendo la opción automática con la preferencia del sistema.
+export function motion() {
+  if (settings.motion === 'auto') {
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return reduce ? 'reduced' : 'full';
+  }
+  return settings.motion;
+}
+
+export function applySettings() {
+  sfx.configure({ enabled: settings.sound, volume: settings.volume / 100, hover: settings.hover });
+  document.documentElement.dataset.motion = motion();
+  document.documentElement.dataset.teamCards = settings.teamCards;
+}
+
+function persist() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(settings));
+  } catch {
+    /* no se pudo guardar: vale solo para esta sesión */
+  }
+  applySettings();
+}
+
+// ---------- Piezas ----------
+// Cada opción es una fila: título y explicación a la izquierda, control a la derecha.
+function option(title, hint, control, { wide = false } = {}) {
+  return h('div', { class: `set-option${wide ? ' is-wide' : ''}` },
+    h('div', { class: 'set-option-text' }, h('strong', null, title), hint ? h('small', null, hint) : null),
+    h('div', { class: 'set-option-control' }, control));
+}
+
+function toggle(label, checked, onchange) {
+  const input = h('input', { type: 'checkbox', class: 'switch', checked, 'aria-label': label, onchange: (e) => onchange(e.target.checked, e.target) });
+  return input;
+}
+
+function select(label, entries, current, onchange) {
+  return h('select', { 'aria-label': label, onchange: (e) => onchange(e.target.value, e.target) },
+    entries.map(([value, text]) => h('option', { value, selected: value === current }, text)));
+}
+
+function group(title, ...rows) {
+  return h('section', { class: 'set-group' }, title ? h('h3', null, title) : null, rows);
+}
+
+// Guarda una opción del universo. Si falla, avisa.
+async function saveUniverse(mutate, { refresh = false } = {}) {
+  try {
+    await app.session.run((s) => { mutate(s); s.touchMeta(); });
+    if (refresh) app.refresh();
+  } catch {
+    toast('No se pudo guardar el cambio.', 'error');
+  }
+}
+const configToggle = (state, key, label, { on = (v) => v !== false } = {}) =>
+  toggle(label, on(state.meta.config[key]), (value) => saveUniverse((s) => { s.meta.config[key] = value; }));
+
+// ---------- Pestañas ----------
+function screenTab() {
+  const soundToggle = toggle('Activar sonidos', settings.sound, (value) => {
+    if (!value) sfx.play('off');
+    settings.sound = value;
+    persist();
+    sync();
+    if (value) sfx.play('on');
+  });
+  const volume = h('input', { type: 'range', min: 0, max: 100, step: 5, value: settings.volume, 'aria-label': 'Volumen' });
+  const volumeOut = h('output', { class: 'range-out' }, `${settings.volume}%`);
+  volume.addEventListener('input', () => { settings.volume = Number(volume.value); volumeOut.textContent = `${settings.volume}%`; persist(); });
+  volume.addEventListener('change', () => sfx.play('success'));
+  const hoverToggle = toggle('Sonido al pasar el cursor', settings.hover, (value) => { settings.hover = value; persist(); sfx.play(value ? 'on' : 'off'); });
+  function sync() { volume.disabled = !settings.sound; hoverToggle.disabled = !settings.sound; }
+  sync();
+  return [
+    group('Sonido',
+      option('Sonidos', 'Clics, goles, campeonatos y festejos.', soundToggle),
+      option('Volumen', null, h('div', { class: 'range-row' }, volume, volumeOut)),
+      option('Sonido al pasar el cursor', 'Un toquecito al pasar por los botones.', hoverToggle),
+      h('button', { class: 'btn btn-small set-try', type: 'button', onclick: () => sfx.play('achievement') }, icon('volume', 16), 'Probar sonido')),
+    group('Pantalla',
+      option('Animaciones', 'Reducidas quita los efectos grandes y en movimiento. Sin animaciones los apaga del todo.',
+        select('Animaciones', [['auto', 'Automáticas'], ['full', 'Completas'], ['reduced', 'Reducidas'], ['off', 'Sin animaciones']], settings.motion, (v) => { settings.motion = v; persist(); })),
+      option('Estadísticas', 'Dinámico muestra las vistas con gráficos y tarjetas; compacto, las tablas de siempre.',
+        select('Modo de estadísticas', [['dynamic', 'Dinámico'], ['compact', 'Compacto']], settings.statistics, (v) => { settings.statistics = v; persist(); app.refresh(); })),
+      option('Tarjetas en celulares', 'Compacto achica las tarjetas en pantallas chicas.',
+        select('Tarjetas en celulares', [['original', 'Original'], ['compact', 'Compacto']], settings.teamCards, (v) => { settings.teamCards = v; persist(); }))),
+    h('p', { class: 'set-note' }, icon('gear', 14), 'Estas opciones se guardan solo en este navegador y valen para todos tus universos.'),
+  ];
+}
+
+function matchesTab(state) {
+  return [
+    group('En la cancha',
+      option('Cuánto pesa el nivel en los partidos',
+        'Controla todo lo que no es suerte: el ELO de clubes y jugadores, el DT, el ánimo, la edad, los rasgos y la localía. Un favorito claro (300 de ELO más) que juega de local gana más o menos el 55 % de sus partidos en Demasiado, 50 % en Mucho, 45 % en Normal y 43 % en Poco. En 100 % aleatorio todo es suerte y no hay localía. Vale para los partidos que se jueguen desde ahora.',
+        select('Cuánto pesa el nivel en los partidos', Object.entries(MATCH_BALANCE), matchBalance(state), (v) => saveUniverse((s) => { s.meta.config.matchBalance = v; })), { wide: true }),
+      option('Lesiones', 'Los jugadores pueden lesionarse y perderse fechas. Los más grandes, los calentones y los que recién vuelven se lesionan más. Los jugadores únicos nunca.',
+        configToggle(state, 'injuries', 'Lesiones'))),
+    group('Federación',
+      option('Prestigio federativo (%)', 'Cuánto pesa el fútbol de este universo: sube la media de los jugadores y la cantidad de hinchas.',
+        h('input', { type: 'number', min: 1, max: 100, step: 0.01, value: prestigeOf(state), 'aria-label': 'Prestigio federativo', onchange: async (e) => {
+          const input = e.target;
+          try { await app.session.run((s) => setPrestige(s, input.valueAsNumber)); await app.refresh(); }
+          catch (error) { input.value = prestigeOf(app.session.state); toast(error.message, 'error'); }
+        } }))),
+  ];
+}
+
+function peopleTab(state) {
+  return [
+    group('Jugadores',
+      option('Facilidad para irse de un club',
+        'Los bajoneados, los odiados por la hinchada, los peleados con el DT o los que se sienten grandes para su club pueden querer irse. Con las salidas prendidas, cada club sube en promedio un juvenil cada dos temporadas. Desactivado: nadie se mueve, no hay peleas con el DT ni juveniles nuevos.',
+        select('Facilidad para irse de un club', Object.entries(DEPARTURE_RATES), departureRate(state), (v) => saveUniverse((s) => { s.meta.config.departures = v; }, { refresh: true })), { wide: true }),
+      option('Quién decide las salidas', 'Con "Te piden permiso" aparecen en Transferencias → Pedidos de salida. Un club nunca se queda incompleto por una salida.',
+        select('Quién decide las salidas', Object.entries(DEPARTURE_MODES), departureMode(state), (v) => saveUniverse((s) => { s.meta.config.departureMode = v; }))),
+      option('Retiro por edad', 'Desde los 35 años pueden colgar los botines al terminar cada liga. Los de clubes de jugador único son eternos.',
+        configToggle(state, 'retirement', 'Retiro por edad', { on: (v) => v === true }))),
+    group('Técnicos',
+      option('Estabilidad de los técnicos', 'Qué tan seguido hay renuncias y despidos.',
+        select('Estabilidad de los técnicos', Object.entries(COACH_STABILITY), state.meta.config.coachStability ?? 'normal', (v) => saveUniverse((s) => { s.meta.config.coachStability = v; })))),
+  ];
+}
+
+function clubsTab(state) {
+  return [
+    group('Clubes',
+      option('Economía', 'Los clubes cobran entradas, socios, sponsors y premios, y pagan sueldos. Los pases tienen precio y un club inhibido no puede fichar. La plata nunca cambia los partidos.',
+        configToggle(state, 'economy', 'Economía de los clubes')),
+      option('Vida de los clubes', 'ADN del club, presidentes con estilo y elecciones, estadios que se agrandan, épocas, eventos sorpresa y semana de clásico. Tampoco cambia los partidos.',
+        configToggle(state, 'clubLife', 'Vida de los clubes')),
+      option('Poderes de dios', 'Botón ✨ Poderes en cada club, jugador y DT: lluvia de dólares, deudas, escándalos, sanciones de la AFA, bendiciones, maldiciones, rayos, milagros y más. Gratis y en secreto: el mundo nunca sabe que fuiste vos.',
+        configToggle(state, 'powers', 'Poderes de dios'))),
+    group('Prensa',
+      option('Eventos y noticias', 'La Tribuna: resultados, fichajes, figuras, lesiones, tribunas y todo lo que pasa en el universo.',
+        configToggle(state, 'pressEnabled', 'Sistema de eventos y noticias'))),
+  ];
+}
+
+const TABS = [
+  ['screen', 'Pantalla y sonido', 'volume', false, screenTab],
+  ['matches', 'Partidos', 'ball', true, matchesTab],
+  ['people', 'Jugadores y DT', 'free', true, peopleTab],
+  ['clubs', 'Clubes y prensa', 'teams', true, clubsTab],
+];
+let lastTab = 'screen';
+
+export function openSettings() {
+  const session = app.session;
+  const tabs = TABS.filter(([, , , universe]) => !universe || session);
+  if (!tabs.some(([id]) => id === lastTab)) lastTab = tabs[0][0];
+  const body = h('div', { class: 'set-body' });
+  const scope = h('p', { class: 'set-scope' });
+  const buttons = tabs.map(([id, label, art]) => h('button', { type: 'button', role: 'tab', class: 'set-tab', onclick: () => open(id) }, icon(art, 18), h('span', null, label)));
+  function open(id) {
+    lastTab = id;
+    const tab = tabs.find(([t]) => t === id);
+    buttons.forEach((b, i) => b.setAttribute('aria-selected', String(tabs[i][0] === id)));
+    scope.hidden = !tab[3];
+    scope.replaceChildren(icon('ball', 14), h('span', null, 'Solo para este universo: ', h('strong', null, session?.state.meta.name ?? '')));
+    replace(body, tab[4](session?.state));
+  }
+  const modal = openModal({
+    title: 'Configuración',
+    wide: true,
+    content: h('div', { class: 'set' },
+      tabs.length > 1 ? h('nav', { class: 'set-tabs', role: 'tablist', 'aria-label': 'Secciones de la configuración' }, buttons) : null,
+      scope, body,
+      h('div', { class: 'actions' }, h('button', { class: 'btn btn-primary', type: 'button', onclick: () => modal.close() }, 'Listo'))),
+  });
+  open(lastTab);
+  return modal;
+}

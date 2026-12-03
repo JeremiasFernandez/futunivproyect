@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { newSession, fullTeam } from './helpers.js';
+import { createTeam } from '../src/core/teams.js';
+import { createCompetition } from '../src/core/competitions.js';
+import { createSeason, startSeason } from '../src/core/seasons.js';
+import { simulateMatchday } from '../src/core/simulation.js';
+import { convertSolo } from '../src/core/soloTeams.js';
+import { scopedHistory, statsByEntity, SOLO_STATS_DIVISOR } from '../src/core/statistics.js';
+import { playerCareer } from '../src/core/history.js';
+
+test('Las estadísticas generales dividen por 5 lo del jugador único; su carrera muestra lo real', async () => {
+  const { session } = await newSession();
+  const s = session.state;
+  s.meta.seed = 'solitario';
+  s.meta.config.departures = 'off';
+  const teams = ['A', 'B', 'C'].map((n) => fullTeam(s, 'Club ' + n, 500, 6));
+  const solo = createTeam(s, { name: 'Solito' });
+  convertSolo(s, solo.id);
+  const comp = createCompetition(s, { name: 'Liga', kind: 'league', config: { legs: 2 } });
+  const season = startSeason(s, createSeason(s, comp.id, { participantIds: [...teams, solo].map((t) => t.id) }).id);
+  while (season.status === 'active') simulateMatchday(s, season.id);
+  const id = s.teams.get(solo.id).soloPlayerId;
+  const real = playerCareer(s, id).totals;
+  const general = statsByEntity(scopedHistory(s), 'players').find((r) => r.id === id);
+  assert.ok(real.goals > 0);
+  for (const key of ['goals', 'assists', 'shots']) assert.ok(Math.abs(general[key] - real[key] / SOLO_STATS_DIVISOR) < 1e-9, key);
+  assert.equal(general.played, real.played, 'los partidos jugados no se dividen');
+  assert.equal(general.rating, real.rating, 'la nota media no se divide');
+  const normal = s.index().activeByTeam.get(teams[0].id).find((pid) => s.persons.get(pid).role === 'delantero');
+  assert.equal(statsByEntity(scopedHistory(s), 'players').find((r) => r.id === normal).goals, playerCareer(s, normal).totals.goals);
+});

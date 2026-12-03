@@ -1,0 +1,55 @@
+import { DomainError } from './errors.js';
+
+// ---------- Importancia de las competiciones ----------
+// La elige el usuario (de 1 a 5 estrellas). Pesa en todo lo que rodea a un título: cuánto festeja la
+// hinchada, el premio en plata, cuánto se encariñan los jugadores, cuánto pesa cada partido para la
+// tribuna y el orden de la vitrina. Ganar una competición Máxima lleva a la hinchada al Éxtasis.
+
+export const IMPORTANCE = [
+  { level: 1, glory: 1, id: 'menor', label: 'Menor', text: 'Un torneo de verano o una copita: alegra, pero nadie lo festeja mucho.', fans: 12, prize: 0.3, mood: 0.5, bond: 0.5, match: 0.75, ecstasy: false },
+  { level: 2, glory: 2, id: 'comun', label: 'Común', text: 'Una copa nacional o una liga de ascenso. Se festeja, pero no es la gloria.', fans: 20, prize: 0.6, mood: 0.75, bond: 0.75, match: 0.9, ecstasy: false },
+  { level: 3, glory: 4, id: 'importante', label: 'Importante', text: 'La liga de primera. Ganarla es un gran logro.', fans: 30, prize: 1, mood: 1, bond: 1, match: 1, ecstasy: false },
+  { level: 4, glory: 8, id: 'grande', label: 'Grande', text: 'Una copa internacional o un torneo de mucho peso: los hinchas lo recuerdan por años.', fans: 45, prize: 2, mood: 1.3, bond: 1.4, match: 1.15, ecstasy: false },
+  { level: 5, glory: 15, id: 'maxima', label: 'Máxima', text: 'La Libertadores de tu universo: ganarla lleva a la hinchada al Éxtasis.', fans: 65, prize: 4, mood: 1.6, bond: 2, match: 1.3, ecstasy: true },
+];
+
+// Si nunca se eligió: las ligas de primera son Importantes; las de ascenso y las copas, Comunes.
+export function defaultImportance(state, comp) {
+  if (!comp) return 3;
+  if (comp.kind !== 'league') return 2;
+  const levels = state.meta.divisions ?? [];
+  const at = levels.findIndex((l) => l.id === comp.id);
+  return at > 0 ? 2 : 3;
+}
+
+export function importanceOf(state, compOrId) {
+  const comp = typeof compOrId === 'string' ? state.competitions.get(compOrId) : compOrId;
+  const level = comp?.importance ?? defaultImportance(state, comp);
+  return IMPORTANCE[Math.min(5, Math.max(1, level)) - 1];
+}
+
+export function setImportance(state, compId, level) {
+  const comp = state.competitions.get(compId);
+  if (!comp) throw new DomainError('Esa competición no existe.', 'NOT_FOUND');
+  if (!Number.isInteger(level) || level < 1 || level > 5) throw new DomainError('La importancia va de 1 a 5 estrellas.', 'BAD_IMPORTANCE');
+  comp.importance = level;
+  return state.put('competitions', comp);
+}
+
+export const stars = (level) => '★'.repeat(level) + '☆'.repeat(5 - level);
+
+// Gloria: un título vale según su importancia (Menor 1, Común 2, Importante 4, Grande 8, Máxima 15).
+// Sirve para comparar vitrinas: una Libertadores pesa casi como cuatro ligas.
+export function gloryOf(state, titles) {
+  return titles.reduce((sum, t) => sum + importanceOf(state, t.competitionId).glory, 0);
+}
+
+// Títulos agrupados por nivel, del más importante al menos: [{ imp, count }].
+export function titlesByLevel(state, titles) {
+  const counts = new Map();
+  for (const t of titles) {
+    const imp = importanceOf(state, t.competitionId);
+    counts.set(imp.level, (counts.get(imp.level) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[0] - a[0]).map(([level, count]) => ({ imp: IMPORTANCE[level - 1], count }));
+}

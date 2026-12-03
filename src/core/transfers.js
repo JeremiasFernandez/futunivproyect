@@ -1,0 +1,49 @@
+import { isCoach } from './constants.js';
+import { DomainError } from './errors.js';
+import { getPerson, checkHeadCoach, releaseReplacedCoach } from './people.js';
+import { getTeam } from './teams.js';
+import { activeStintOf } from './selectors.js';
+import { assertStaysComplete } from './locks.js';
+import { openStint, closeStint, recordTransfer } from './stints.js';
+import { noteJoin, noteMove } from './lives.js';
+import { fansOnMove } from './fans.js';
+import { settleTransfer } from './economy.js';
+
+// Mueve a una persona de club. toTeamId = null la libera (agente libre).
+// No copia ni borra a la persona: cambia su stint actual y conserva su identidad e historial.
+export function movePerson(state, personId, toTeamId, { replaceDT = false } = {}) {
+  const person = getPerson(state, personId);
+  if (person.retired) throw new DomainError(`${person.name} está retirado.`, 'RETIRED');
+  const stint = activeStintOf(state, personId);
+  const fromTeamId = stint ? stint.teamId : null;
+  const toTeam = toTeamId ? getTeam(state, toTeamId) : null;
+
+  if ((fromTeamId || null) === (toTeam ? toTeam.id : null)) {
+    throw new DomainError(
+      toTeam ? `${person.name} ya está en ${toTeam.name}.` : `${person.name} ya es agente libre.`,
+      'SAME_TEAM',
+    );
+  }
+  if (toTeam?.soloPlayerId) throw new DomainError('Este club admite solo a su jugador único.', 'SOLO_TEAM');
+  const replaced = toTeam ? checkHeadCoach(state, toTeam.id, isCoach(person)?"dt":person.role, person.id, replaceDT) : null;
+  if (toTeam && stint && isCoach(person) && !replaceDT) {
+    throw new DomainError('El DT tiene contrato. Liberalo antes de firmar con otro club.', 'COACH_UNAVAILABLE');
+  }
+  if (stint) assertStaysComplete(state, personId);
+
+  if (replaced) releaseReplacedCoach(state, replaced);
+  if (stint) fansOnMove(state, person, fromTeamId, toTeam?.id ?? null);
+  const fee = stint && toTeam ? settleTransfer(state, person, fromTeamId, toTeam.id) : 0;
+  if (stint && toTeam) noteMove(state, person, fromTeamId, toTeam.id);
+  if (stint) closeStint(state, stint, toTeam ? 'transfer' : 'release');
+  const kind = toTeam ? (fromTeamId ? 'transfer' : 'signing') : 'release';
+  if (toTeam) {
+    openStint(state, person, toTeam.id, kind);
+    noteJoin(state, person, toTeam.id);
+  }
+  return recordTransfer(state, { personId, role: person.role, fromTeamId, toTeamId: toTeam ? toTeam.id : null, kind, fee });
+}
+
+export function releasePerson(state, personId) {
+  return movePerson(state, personId, null);
+}

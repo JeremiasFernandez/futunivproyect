@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es" data-mode="dev">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Futuniv</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,600;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="root">
+    <div class="boot" id="boot"><span class="boot-logo"><b>FUTU</b>NIV</span><span class="boot-text">Cargando…</span></div>
+  </div>
+  <noscript>Futuniv necesita JavaScript para funcionar.</noscript>
+  <!-- Diagnóstico de arranque: si la app no inicia, se explica por qué en vez de dejar la pantalla vacía. -->
+  <script>
+    (function () {
+      var root = document.getElementById('root');
+      function show(title, lines, linkHref, linkText) {
+        if (window.__tuligazaBooted) return;
+        root.textContent = '';
+        var box = document.createElement('div');
+        box.className = 'boot-error';
+        var h = document.createElement('h1'); h.textContent = title; box.appendChild(h);
+        lines.forEach(function (t) { var p = document.createElement('p'); p.textContent = t; box.appendChild(p); });
+        if (linkHref) { var a = document.createElement('a'); a.className = 'btn btn-primary'; a.href = linkHref; a.textContent = linkText; box.appendChild(a); }
+        root.appendChild(box);
+      }
+      window.__tuligazaShowError = show;
+      // Este es el archivo de desarrollo (carga módulos): no puede funcionar abierto directamente desde el disco.
+      if (location.protocol === 'file:' && document.documentElement.getAttribute('data-mode') === 'dev') {
+        show('Abriste el archivo de desarrollo',
+          ['Los navegadores bloquean los módulos de JavaScript cuando abrís un archivo directamente desde tu computadora (file://), por eso esta versión no puede iniciar.',
+           'Abrí el archivo index.html de la carpeta principal (un nivel más arriba que "src"). Ese es el que funciona con doble clic.',
+           'Si querés trabajar con estos fuentes, servilos con un servidor local, por ejemplo: python -m http.server dentro de la carpeta src.'],
+          '../index.html', 'Abrir index.html');
+        return;
+      }
+      window.addEventListener('error', function (e) { show('Futuniv no pudo iniciar', [String((e && e.message) || 'Error desconocido')]); });
+      window.addEventListener('unhandledrejection', function (e) { show('Futuniv no pudo iniciar', [String((e && e.reason && e.reason.message) || e.reason || 'Error desconocido')]); });
+      setTimeout(function () {
+        show('Futuniv no pudo iniciar', ['La aplicación tardó demasiado en arrancar. Probá recargar la página (Ctrl+F5).']);
+      }, 6000);
+    })();
+  </script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

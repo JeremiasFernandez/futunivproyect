@@ -1,0 +1,98 @@
+import { prestigeOf } from '../core/prestige.js';
+import { LOGO_SRC } from './brand.js';
+import { h, replace } from './dom.js';
+import { app } from './app-context.js';
+import { icon } from './icons.js';
+import { openSettings } from './settings.js';
+import { pendingRequests } from '../core/decisions.js';
+import { pendingRenewals } from '../core/coaches.js';
+
+// [clave, nombre, ícono, nombre corto para la barra inferior del celular]
+const NAV = [
+  ['teams', 'Equipos', 'teams', 'Equipos'],
+  ['comps', 'Competiciones', 'trophy', 'Torneos'],
+  ['stats', 'Estadísticas', 'chart', 'Estadíst.'],
+];
+
+document.addEventListener('pointerdown', (event) => {
+  const open = document.querySelector('.nav-transfers[open]');
+  if (open && !open.contains(event.target)) open.open = false;
+});
+
+function transferNav(uid, active,press=false,requests=0) {
+  const items=press?[['events','Eventos'],['news','Noticias'],['favs','⭐ Favoritos'],['powers','✨ Poderes']]:[['transfers','Transferencias'],['free','Agentes libres'],['coaches','DT'],['requests',requests?`Pedidos (${requests})`:'Pedidos']];
+  const trigger = h('summary', { class: `nav-link${items.some(([key])=>key===active) ? ' is-active' : ''}` },
+    icon(press?'list':'transfer', 22), !press && requests ? h('span',{class:'nav-dot',title:`${requests} pedidos pendientes`}) : null, h('span', {class:'lbl-long'}, press?'Eventos':'Transferencias'), h('span',{class:'lbl-short'},press?'Eventos':'Mercado'), icon('chevron', 14));
+  const dropdown = h('details', { class: 'nav-transfers', onkeydown: (event) => {
+    if (event.key === 'Escape' && dropdown.open) {
+      dropdown.open = false;
+      trigger.focus();
+    }
+  } }, trigger, h('div', { class: 'nav-transfers-options' },
+    items.map(([key, label]) =>
+      h('a', { href: `#/u/${uid}/${key}`, 'aria-current': active === key ? 'page' : null, onclick: () => {
+        dropdown.open = false;
+        trigger.focus();
+      } }, label))));
+  return dropdown;
+}
+
+const STATUS_TEXT = { saved: 'Guardado', saving: 'Guardando…', error: 'Error al guardar' };
+
+export function paintStatus(el, status) {
+  el.className = `save-status save-${status}`;
+  el.textContent = STATUS_TEXT[status] || '';
+  el.title = status === 'error' ? 'No se pudo guardar. Tocá para reintentar.' : '';
+}
+
+export function logo({ small = false } = {}) {
+  return h('a', { class: `logo${small ? ' logo-small' : ''}`, href: '#/', 'aria-label': 'Futuniv, ir al inicio' }, h('img', { class: 'logo-img', src: LOGO_SRC, alt: 'Futuniv', draggable: 'false' }));
+}
+
+export function settingsButton() {
+  return h('button', { class: 'icon-btn icon-btn-hud', type: 'button', 'aria-label': 'Configuración', title: 'Configuración', onclick: () => openSettings() }, icon('gear', 22));
+}
+
+// Estructura general dentro de un universo: HUD superior + navegación (barra inferior en móvil).
+let hasInternalHistory = false;
+window.addEventListener('hashchange', () => { hasInternalHistory = true; });
+
+function backButton(uid, active) {
+  return h('button', {type:'button', class:'icon-btn mobile-back', title:'Atrás', 'aria-label':'Atrás', onclick:() => {
+    const navigation = window.navigation;
+    const previous = navigation?.entries().find(entry => entry.index === navigation.currentEntry.index - 1);
+    if (previous?.url?.split('#')[0] === location.href.split('#')[0] || (!navigation && hasInternalHistory)) history.back();
+    else {
+      const section = '#/u/' + uid + '/' + active;
+      app.go(location.hash === section ? '#/' : section);
+    }
+  }}, icon('back', 22));
+}
+
+export function universeShell({ active, content }) {
+  const session = app.session;
+  const uid = session.id;
+  const statusEl = h('button', { type: 'button', id: 'save-status', onclick: () => session.status === 'error' && session.flush().catch(() => {}) });
+  paintStatus(statusEl, session.status);
+  return h(
+    'div',
+    { class: 'app' },
+    h('div', { class: 'bg-stage', 'aria-hidden': 'true' }),
+    h(
+      'header',
+      { class: 'hud' },
+      h(
+        'div',
+        { class: 'hud-row' },
+        backButton(uid, active), logo({ small: true }),
+        h('div', { class: 'hud-universe' }, h('span', { class: 'hud-label' }, 'Universo'), h('strong', { class: 'universe-name' }, session.state.meta.name),h('small', {class:'hud-prestige'},'Federación · '+prestigeOf(session.state).toLocaleString('es-AR')+' %')),
+        h('div', { class: 'hud-right' }, statusEl, settingsButton(), h('a', { class: 'btn btn-small btn-ghost', href: '#/' }, 'Cambiar de universo')),
+      ),
+    ),
+    h('nav', { class: 'nav', 'aria-label': 'Secciones' },
+      NAV.map(([key, label, ic, short]) => h('a', { href: `#/u/${uid}/${key}`, class: `nav-link${active === key ? ' is-active' : ''}`, 'aria-label': label, 'aria-current': active === key ? 'page' : null }, icon(ic, 22), h('span', { class: 'lbl-long' }, label), h('span', { class: 'lbl-short' }, short))),
+      transferNav(uid, active, false, pendingRequests(session.state).length + pendingRenewals(session.state).length),transferNav(uid,active,true)),
+    h('main', { class: 'main' }, content),
+  );
+}
+

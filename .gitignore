@@ -1,0 +1,17 @@
+# Dependencias y archivos del sistema
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Material personal o que no se publica (plantillas oficiales y contenido de Horóscopo)
+src/templates/afa-sonada.json
+src/templates/Horoscopo.json
+src/templates/superliga-argentina.webp
+src/templates/liga-zodiacal.webp
+
+# Notas internas de trabajo
+INFORME-*.md
+
+# Partidas y backups exportados
+*.tuligaza
+*.gz
