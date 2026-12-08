@@ -6,7 +6,7 @@ import { createCompetition } from '../src/core/competitions.js';
 import { createSeason, startSeason, recordMatchResult } from '../src/core/seasons.js';
 import { seasonMatches } from '../src/core/compQueries.js';
 import { simulateMatchday } from '../src/core/simulation.js';
-import { COACH_TRAITS, coachLifeOf, coachRivals, feticheOf } from '../src/core/coachLife.js';
+import { COACH_TRAITS, coachLifeOf, coachRivals, feticheOf, coachRetireChance } from '../src/core/coachLife.js';
 import { lifeOf } from '../src/core/lives.js';
 
 const edition = (s, c, teams) => startSeason(s, createSeason(s, c.id, { participantIds: teams.map((t) => t.id) }).id);
@@ -143,4 +143,33 @@ test('en las copas el objetivo del DT es una ronda, no un puesto', async () => {
   assert.ok(strong >= weak);
   const champ = G.cupReached(s, season, season.championId);
   assert.ok(champ.champion); assert.equal(G.cupReachedText(season, champ), 'Campeón');
+});
+
+// ---------- Retiro de los DT (cambio del 08/12/2026) ----------
+test('La chance de retiro de un DT sube cada año y llega a 100 % a los 72', () => {
+  assert.equal(coachRetireChance(63), 0);
+  let prev = 0;
+  for (let age = 64; age <= 72; age++) { assert.ok(coachRetireChance(age) > prev, `a los ${age} sube`); prev = coachRetireChance(age); }
+  assert.equal(coachRetireChance(72), 1);
+  assert.equal(coachRetireChance(80), 1);
+});
+
+test('Un DT de 71 se retira aunque no queden DT libres: llega uno nuevo al mercado', async () => {
+  const { session } = await newSession();
+  const s = session.state;
+  s.meta.config.departures = 'off';
+  s.meta.config.retirement = true;
+  const teams = ['A', 'B'].map((n) => fullTeam(s, 'Club ' + n, 500, 5));
+  const old = teams.map((t) => createPerson(s, { name: `DT ${t.name}`, role: 'dt', teamId: t.id }));
+  for (const c of old) coachLifeOf(s, c).age = 71;
+  const isFreeCoach = (p) => p.role === 'dt' && !p.retired && !p.archived && ![...s.stints.values()].some((st) => st.personId === p.id && st.toSeq == null);
+  assert.equal([...s.persons.values()].filter(isFreeCoach).length, 0, 'no hay DT libres');
+  const comp = createCompetition(s, { name: 'Liga', kind: 'league', config: { legs: 1 } });
+  const season = startSeason(s, createSeason(s, comp.id, { participantIds: teams.map((t) => t.id) }).id);
+  while (season.status === 'active') simulateMatchday(s, season.id);
+  for (const c of old) {
+    assert.equal(coachLifeOf(s, c).age, 72);
+    assert.equal(c.retired, true, `${c.name} se retiró a los 72`);
+  }
+  assert.ok([...s.persons.values()].filter((p) => p.role === 'dt' && !p.retired).length >= 2, 'llegaron DT nuevos');
 });

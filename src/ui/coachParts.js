@@ -14,8 +14,11 @@ import { PHILOSOPHIES, STYLES, philosophyOf } from '../core/coachStyle.js';
 
 // ---------- Perfil vivo del DT ----------
 
-export function coachTraitChips(traits) {
-  return h('ul', { class: 'trait-chips' }, traits.map((k) => h('li', { class: 'trait-chip', title: COACH_TRAITS[k].text }, h('b', null, COACH_TRAITS[k].emoji), COACH_TRAITS[k].label)));
+export function coachTraitChips(traits, gifted = []) {
+  return h('ul', { class: 'trait-chips' }, traits.map((k) => {
+    const g = gifted.includes(k);
+    return h('li', { class: `trait-chip${g ? ' is-gifted' : ''}`, title: g ? `${COACH_TRAITS[k].text} (regalado)` : COACH_TRAITS[k].text }, h('b', null, COACH_TRAITS[k].emoji), COACH_TRAITS[k].label, g ? h('span', { class: 'gift-mark', 'aria-label': 'regalado' }, '✨') : null);
+  }));
 }
 
 export function reputationChip(state, person) {
@@ -59,9 +62,9 @@ function philosophyPanel(state, person, life) {
 
 function traitsPanel(life) {
   return h('section', { class: 'panel life-card' }, h('p', { class: 'life-card-kicker' }, 'Personalidad'),
-    life.traits.length ? h('ul', { class: 'trait-list' }, life.traits.map((k) => h('li', null, h('span', { class: 'life-emoji-sm', 'aria-hidden': 'true' }, COACH_TRAITS[k].emoji),
-      h('div', null, h('strong', null, COACH_TRAITS[k].label), h('small', null, COACH_TRAITS[k].text))))) : h('p', { class: 'muted' }, 'Sin rasgos marcados.'),
-    h('p', { class: 'muted small' }, 'Los rasgos vienen de nacimiento y no cambian.'));
+    life.traits.length ? h('ul', { class: 'trait-list' }, life.traits.map((k) => { const g = (life.gifted ?? []).includes(k); return h('li', { class: g ? 'is-gifted' : null }, h('span', { class: 'life-emoji-sm', 'aria-hidden': 'true' }, COACH_TRAITS[k].emoji),
+      h('div', null, h('strong', null, COACH_TRAITS[k].label, g ? h('span', { class: 'gift-tag' }, '✨ regalado') : null), h('small', null, COACH_TRAITS[k].text))); })) : h('p', { class: 'muted' }, 'Sin rasgos marcados.'),
+    h('p', { class: 'muted small' }, 'Los rasgos de nacimiento no cambian. Los marcados con ✨ se los regalaste vos desde Poderes.'));
 }
 
 function contractPanel(state, person) {

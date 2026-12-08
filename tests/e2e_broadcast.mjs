@@ -397,7 +397,7 @@ try {
     await wait(`[...document.querySelectorAll('.broadcast-call, .broadcast-feed li')].some(el => el.textContent.includes('Amarilla'))`);
     await wait('document.querySelector(".player-match-stats")');
     const goalsInside = (await evaluate('window.liveGoals')).slice(goalsOutside.length);
-    const matchScore = await evaluate('document.querySelector(".detail-score .score").textContent.split(" – ").map(Number)');
+    const matchScore = await evaluate('[...document.querySelectorAll(".detail-score .hero-digit")].map(el => Number(el.textContent))');
     assert.ok(goalsInside.length > 0);
     assert.deepEqual(goalsInside.at(-1).score, matchScore);
     assert.ok(goalsInside.every((g) => g.text.startsWith(g.minute.replace(/^0/, '')) && /· Nombre|· Delantero|· Arquero/.test(g.text)));

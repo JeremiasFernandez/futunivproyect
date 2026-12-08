@@ -5,7 +5,7 @@ import { app } from './app-context.js';
 import { icon } from './icons.js';
 import { ROLES, isPlayerRole } from '../core/constants.js';
 import { imageOf, completeness } from '../core/selectors.js';
-import { eloLevel } from '../core/elo.js';
+import { eloLevel, shownTeamElo } from '../core/elo.js';
 
 const HUES = ['#14804A', '#2F7CD6', '#7A5AC8', '#D9822B', '#C24B6B', '#2A8F9C', '#6B7788'];
 
@@ -59,13 +59,26 @@ export function tierBadge(tier, size = 'md') {
 
 export const showElo = (elo) => String(Math.round(elo));
 
-// Barra de nivel: cada 100 de ELO es un nivel. Solo presentación; el ELO se mueve únicamente por partidos.
-export function eloBar(elo, { big = false } = {}) {
+// Nivel del club por grandeza histórica (1 Chico … 5 Gigante). Sin historia todavía: guion.
+export function levelBadge(g, size = 'md') {
+  if (!g) return h('span', { class: `great-badge great-none great-${size}`, title: 'El nivel aparece cuando el universo tiene historia (temporadas terminadas)' }, h('b', null, '–'));
+  return h('span', { class: `great-badge great-${g.level} great-${size}`, title: `Nivel ${g.level} · ${g.label}` + (g.total ? ` · ${String(g.score).replace('.', ',')} de grandeza (${g.rank}.º de ${g.total})` : '') },
+    h('b', null, String(g.level)), size === 'sm' ? null : h('span', null, g.label));
+}
+
+// Barra de ELO: la barra avanza de a 100 puntos. Solo presentación; el ELO se mueve únicamente por partidos.
+// En los jugadores se muestra "NIV" (ELO ÷ 100). En los equipos el nivel es otra cosa (la grandeza
+// histórica, ver core/greatness.js): se pasa en `level` y la barra muestra ese nivel, o nada si es null.
+export function eloBar(elo, { big = false, level } = {}) {
+  const team = level !== undefined;
+  if (team) elo = shownTeamElo(elo);
   const lv = eloLevel(elo);
+  const levelText = team ? (level ? h('span', { class: `elo-level great-${level.level}`, title: `Nivel ${level.level} · ${level.label} (grandeza histórica)` }, `NIV ${level.level}`) : null)
+    : h('span', { class: 'elo-level' }, `NIV ${lv.level}`);
   return h(
     'div',
-    { class: `elo${big ? ' elo-big' : ''}`, title: `ELO ${showElo(elo)} · faltan ${Math.max(0, lv.size - lv.into)} para el nivel ${lv.level + 1}` },
-    h('div', { class: 'elo-top' }, h('span', { class: 'elo-label' }, 'ELO'), h('span', { class: 'elo-num' }, showElo(elo)), h('span', { class: 'elo-level' }, `NIV ${lv.level}`)),
+    { class: `elo${big ? ' elo-big' : ''}`, title: team ? `ELO ${showElo(elo)}` : `ELO ${showElo(elo)} · faltan ${Math.max(0, lv.size - lv.into)} para el nivel ${lv.level + 1}` },
+    h('div', { class: 'elo-top' }, h('span', { class: 'elo-label' }, 'ELO'), h('span', { class: 'elo-num' }, showElo(elo)), levelText),
     h('div', { class: 'elo-track' }, h('div', { class: 'elo-fill', style: `--pct:${Math.max(4, lv.pct)}%` })),
   );
 }

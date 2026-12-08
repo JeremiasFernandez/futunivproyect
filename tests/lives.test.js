@@ -8,11 +8,11 @@ import { createPerson } from '../src/core/people.js';
 import { movePerson } from '../src/core/transfers.js';
 import { setPrincipal } from '../src/core/rivalries.js';
 import { adjustElo } from '../src/core/elo.js';
-import { membersOf, freeAgents } from '../src/core/selectors.js';
+import { membersOf, freeAgents, completeness } from '../src/core/selectors.js';
 import { simulateMatchday } from '../src/core/simulation.js';
 import { convertSolo } from '../src/core/soloTeams.js';
 import { historyIndex } from '../src/core/statistics.js';
-import { TRAITS, bondLevel, lifeOf, formFactor, toggleFavorite, isFavorite, favoritesFeed, ageCurve } from '../src/core/lives.js';
+import { TRAITS, bondLevel, lifeOf, formFactor, toggleFavorite, isFavorite, favoritesFeed, ageCurve, retireChance, birthdayEloLoss, agedEloChange, veteransWaiting } from '../src/core/lives.js';
 
 function playLeague(state, teams, label = 'Liga') {
   const comp = createCompetition(state, { name: label, kind: 'league', config: { legs: 2 } });
@@ -108,6 +108,7 @@ test('El retiro es opcional y nunca alcanza a los jugadores eternos', async () =
   const s = session.state;
   s.meta.seed = 'retiro';
   s.meta.config.departures = 'off';
+  s.meta.config.retirement = false;
   const teams = ['A', 'B'].map((n) => fullTeam(s, 'Viejos ' + n, 500, 6));
   const solo = createTeam(s, { name: 'Solito' });
   convertSolo(s, solo.id);
@@ -145,4 +146,116 @@ test('Favoritos: se marcan, se desmarcan y alimentan las novedades', async () =>
   assert.ok(feed.length > 0 && feed.every((item) => item.personId === star.id));
   assert.equal(toggleFavorite(s, star.id), false);
   assert.equal(favoritesFeed(s).length, 0);
+});
+
+// ---------- Envejecimiento y retiro (cambio del 08/12/2026) ----------
+const players = (s) => [...s.persons.values()].filter((p) => p.role !== 'dt' && p.role !== 'presidente');
+// Retirado como jugador: o colgó los botines, o se retiró y pasó a ser DT (core/coachOrigins).
+const gone = (p) => p.retired === true || (p.role === 'dt' && !!p.playerRole);
+
+test('La probabilidad de retiro crece año a año: nada antes de los 34, seguro desde los 42', () => {
+  assert.equal(retireChance(30), 0);
+  assert.equal(retireChance(33), 0);
+  let prev = 0;
+  for (let age = 34; age <= 42; age++) {
+    assert.ok(retireChance(age) > prev, `a los ${age} sube`);
+    prev = retireChance(age);
+  }
+  assert.equal(retireChance(42), 1);
+  assert.equal(retireChance(50), 1);
+  assert.ok(retireChance(36, 10) > retireChance(36, 60), 'bajoneado se retira más');
+});
+
+test('Universos nuevos traen el retiro activado', async () => {
+  const { session } = await newSession();
+  assert.equal(session.state.meta.config.retirement, true);
+});
+
+test('Desde los 32 baja el ELO: en cada cumpleaños y ganando menos en los partidos', () => {
+  assert.equal(birthdayEloLoss(31), 0);
+  assert.ok(birthdayEloLoss(32) > 0);
+  for (let a = 32; a < 40; a++) assert.ok(birthdayEloLoss(a + 1) >= birthdayEloLoss(a));
+  assert.equal(agedEloChange(28, 10), 10);
+  assert.ok(agedEloChange(34, 10) < 10 && agedEloChange(34, 10) > 0);
+  assert.ok(agedEloChange(34, -10) < -10);
+  assert.equal(agedEloChange(45, 10), 5, 'gana como mínimo la mitad');
+  assert.equal(agedEloChange(45, -10), -15, 'pierde como máximo un 50 % más');
+});
+
+test('Un jugador de 40 años no sigue en carrera, aunque sea el único arquero: sube un juvenil a reemplazarlo', async () => {
+  const { session } = await newSession();
+  const s = session.state;
+  s.meta.seed = 'veteranos';
+  s.meta.config.departures = 'off';
+  s.meta.config.freeAgents = false;
+  const teams = ['A', 'B'].map((n) => fullTeam(s, 'Veteranos ' + n, 500, 9));
+  const veterans = players(s);
+  const keepers = veterans.filter((p) => p.role === 'arquero');
+  assert.equal(keepers.length, 2, 'un único arquero por club');
+  for (const p of veterans) lifeOf(s, p).age = 41;
+  playLeague(s, teams, 'Liga 1');
+  for (const p of veterans) {
+    assert.ok(gone(s.persons.get(p.id)), `${p.name} se retiró`);
+    assert.ok(!p.life.retirePending);
+  }
+  for (const t of teams) {
+    assert.ok(completeness(s, t.id).complete, 'el club sigue completo');
+    const kids = membersOf(s, t.id).filter((p) => p.life?.youth === t.id);
+    assert.ok(kids.some((p) => p.role === 'arquero'), 'subió un arquero de las inferiores');
+    assert.ok(kids.every((p) => p.life.age <= 18));
+  }
+});
+
+test('Los libres también envejecen, bajan y se retiran', async () => {
+  const { session } = await newSession();
+  const s = session.state;
+  s.meta.seed = 'libres';
+  s.meta.config.departures = 'off';
+  s.meta.config.freeAgents = false;
+  const teams = ['A', 'B'].map((n) => fullTeam(s, 'Club ' + n, 500, 6));
+  const old = createPerson(s, { name: 'Viejo libre', role: 'delantero' });
+  const mid = createPerson(s, { name: 'Libre de 34', role: 'delantero' });
+  lifeOf(s, old).age = 50;
+  lifeOf(s, mid).age = 34;
+  const elo = mid.elo;
+  playLeague(s, teams);
+  assert.ok(gone(old));
+  assert.ok(old.life.milestones.some((m) => m.kind === 'retired' && /sin club/.test(m.text)));
+  assert.equal(mid.life.age, 35, 'un libre cumple años igual');
+  if (!gone(mid)) assert.equal(mid.elo, elo - birthdayEloLoss(35));
+});
+
+test('Dos ligas del mismo año cuentan un solo cumpleaños', async () => {
+  const { session } = await newSession();
+  const s = session.state;
+  s.meta.config.departures = 'off';
+  s.meta.config.retirement = false;
+  const teams = ['A', 'B', 'C', 'D'].map((n) => fullTeam(s, 'Club ' + n, 500, 6));
+  const ages = new Map(players(s).map((p) => [p.id, lifeOf(s, p).age]));
+  const seasons = ['Apertura', 'Clausura'].map((name) => {
+    const comp = createCompetition(s, { name, kind: 'league', config: { legs: 1 } });
+    return startSeason(s, createSeason(s, comp.id, { participantIds: teams.map((t) => t.id) }).id);
+  });
+  assert.equal(seasons[0].year, seasons[1].year);
+  for (const season of seasons) while (season.status === 'active') simulateMatchday(s, season.id);
+  for (const p of players(s)) assert.equal(p.life.age, ages.get(p.id) + 1);
+});
+
+test('Universo viejo sin la opción: nadie se retira solo y se avisa de los veteranos', async () => {
+  const { session } = await newSession();
+  const s = session.state;
+  s.meta.config.departures = 'off';
+  delete s.meta.config.retirement;
+  const teams = ['A', 'B'].map((n) => fullTeam(s, 'Club ' + n, 500, 6));
+  const vet = membersOf(s, teams[0].id).find((p) => p.role === 'delantero');
+  lifeOf(s, vet).age = 50;
+  delete vet.life.agedYear; // vida anterior al cambio
+  assert.equal(veteransWaiting(s), 1);
+  playLeague(s, teams);
+  assert.equal(vet.retired, undefined, 'sin activar, no se fuerza el retiro');
+  assert.equal(vet.life.age, 51);
+  s.meta.config.retirement = true;
+  assert.equal(veteransWaiting(s), 0, 'ya decidido: no hay aviso');
+  playLeague(s, teams, 'Liga 2');
+  assert.ok(gone(vet));
 });

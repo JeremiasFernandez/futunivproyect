@@ -6,6 +6,7 @@ import { icon } from './icons.js';
 import { openSettings } from './settings.js';
 import { pendingRequests } from '../core/decisions.js';
 import { pendingRenewals } from '../core/coaches.js';
+import { veteransWaiting } from '../core/lives.js';
 
 // [clave, nombre, ícono, nombre corto para la barra inferior del celular]
 const NAV = [
@@ -92,7 +93,24 @@ export function universeShell({ active, content }) {
     h('nav', { class: 'nav', 'aria-label': 'Secciones' },
       NAV.map(([key, label, ic, short]) => h('a', { href: `#/u/${uid}/${key}`, class: `nav-link${active === key ? ' is-active' : ''}`, 'aria-label': label, 'aria-current': active === key ? 'page' : null }, icon(ic, 22), h('span', { class: 'lbl-long' }, label), h('span', { class: 'lbl-short' }, short))),
       transferNav(uid, active, false, pendingRequests(session.state).length + pendingRenewals(session.state).length),transferNav(uid,active,true)),
-    h('main', { class: 'main' }, content),
+    h('main', { class: 'main' }, retirementNotice(session), content),
   );
+}
+
+// Universos viejos: el retiro por edad venía apagado. Se ofrece activarlo, sin forzarlo.
+function retirementNotice(session) {
+  const n = veteransWaiting(session.state);
+  if (!n) return null;
+  const choose = async (value) => {
+    await session.run((s) => { s.meta.config.retirement = value; s.touchMeta(); });
+    app.refresh();
+  };
+  return h('div', { class: 'callout callout-warn retire-notice', role: 'status' },
+    h('div', null,
+      h('strong', null, '🧓 El retiro por edad está apagado. '),
+      `Tenés ${n} ${n === 1 ? 'jugador' : 'jugadores'} de 38 años o más que nunca se van a retirar. Si lo activás, desde los 35 años pueden colgar los botines al terminar cada año, y a los 40 casi todos ya se retiraron.`,
+      h('div', { class: 'retire-notice-actions' },
+        h('button', { type: 'button', class: 'btn btn-small btn-primary', onclick: () => choose(true) }, 'Activar retiro'),
+        h('button', { type: 'button', class: 'btn btn-small', onclick: () => choose(false) }, 'Dejarlo apagado'))));
 }
 

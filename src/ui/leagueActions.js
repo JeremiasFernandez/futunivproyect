@@ -1,22 +1,42 @@
 import { h } from './dom.js';
 import { app } from './app-context.js';
+import { icon } from './icons.js';
 import { runLeagueBatch, leagueBatchRunning } from '../core/leagueBatch.js';
+import { activeCompetitions, openSeasonOf, seasonsOf, currentMatchday } from '../core/compQueries.js';
 import { suspendBulletins } from './pressDesk.js';
 
 const reports = new WeakMap();
+
+// Cuántas ligas tocaría cada acción, con la misma regla que runLeagueBatch.
+function counts(state) {
+  let live = 0, idle = 0;
+  for (const league of activeCompetitions(state)) {
+    if (league.kind !== 'league') continue;
+    const season = openSeasonOf(state, league.id);
+    if (season?.status === 'active' && currentMatchday(state, season) !== null) live++;
+    if (season?.status === 'setup' || !seasonsOf(state, league.id).length) idle++;
+  }
+  return { live, idle };
+}
+
+// Barra "Todas las ligas a la vez": dos botones claros con la cantidad de ligas que afecta cada uno.
 export function leagueActions(session) {
-  const menu = h('details', { class: 'league-actions' });
+  const { live, idle } = counts(session.state);
+  if (!live && !idle && !reports.get(session)) return null;
   const status = h('div', { class: 'league-report', role: 'status' });
-  const controls = ['simulate', 'start'].map((action, index) => h('button', {
-    type: 'button', class: 'btn', disabled: leagueBatchRunning(session), onclick: () => execute(action)
-  }, ['Simular una fecha de todas las ligas activas', 'Comenzar todas las ligas inactivas'][index]));
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const controls = [
+    h('button', { type: 'button', class: 'btn btn-small', disabled: !live || leagueBatchRunning(session), onclick: () => execute('simulate') },
+      icon('play', 16), 'Jugar una fecha', h('span', { class: 'qa-count' }, plural(live, 'liga', 'ligas'))),
+    h('button', { type: 'button', class: 'btn btn-small', disabled: !idle || leagueBatchRunning(session), onclick: () => execute('start') },
+      icon('whistle', 16), 'Arrancar ligas', h('span', { class: 'qa-count' }, plural(idle, 'en espera', 'en espera'))),
+  ];
   function draw() {
     const report = reports.get(session);
     if (report) status.replaceChildren(h('strong', null, report.message), ...report.pending.map(reason => h('div', null, reason)));
   }
   async function execute(action) {
     if (leagueBatchRunning(session)) return;
-    menu.open = false;
     controls.forEach(button => button.disabled = true);
     const resume = suspendBulletins(session);
     try {
@@ -29,12 +49,12 @@ export function leagueActions(session) {
       reports.set(session, { message: 'El lote se interrumpió. ' + error.message, pending: [] });
     } finally {
       resume();
-      controls.forEach(button => button.disabled = false);
       draw();
       if (app.session === session) await app.refresh();
     }
   }
-  menu.append(h('summary', { class: 'btn' }, 'Acciones de ligas ▾'), h('div', { class: 'league-options' }, controls));
   draw();
-  return h('section', { class: 'league-tools' }, menu, status);
+  return h('section', { class: 'league-tools' },
+    h('span', { class: 'qa-label' }, 'Todas las ligas a la vez'),
+    h('div', { class: 'qa-buttons' }, controls), status);
 }

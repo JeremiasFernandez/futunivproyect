@@ -18,30 +18,124 @@ const numInput = (value, attrs = {}) => h('input', { type: 'number', value, step
 const option = (value, label, selected) => h('option', { value, selected }, label);
 const select = (options, current, label) => h('select', { 'aria-label': label }, options.map(([v, l]) => option(v, l, String(v) === String(current))));
 
+// ---------- Piezas visuales del formulario ----------
+// Dibujitos propios de este formulario (mismo trazo que icons.js).
+const GLYPHS = {
+  table: ['M4 5h16v14H4z', 'M4 9.5h16M4 14h16', 'M9 5v14'],
+  split: ['M3 5h8v14H3z', 'M13 5h8v14h-8z', 'M3 9.5h8M13 9.5h8M3 14h8M13 14h8'],
+  oneway: ['M4 12h15', 'M14 7l5 5-5 5'],
+  twoway: ['M4 8.5h15', 'M15 4.5l4 4-4 4', 'M20 15.5H5', 'M9 11.5l-4 4 4 4'],
+  bracket: ['M3 4h5v6H3', 'M3 14h5v6H3', 'M8 7h3v10H8', 'M11 12h3', 'M14 9h7v6h-7z'],
+  groups: ['M3 3h8v8H3z', 'M13 3h8v8h-8z', 'M3 13h8v8H3z', 'M13 13h8v8h-8z'],
+  up: ['M12 20V5', 'M6 11l6-6 6 6'],
+  down: ['M12 4v15', 'M6 13l6 6 6-6'],
+  sliders: ['M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0', 'M14 4v4M8 10v4M16 16v4'],
+};
+const NS = 'http://www.w3.org/2000/svg';
+function glyph(name, size = 26) {
+  if (!GLYPHS[name]) return icon(name, size);
+  const svg = document.createElementNS(NS, 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, String(v));
+  for (const d of GLYPHS[name]) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); svg.append(p); }
+  return svg;
+}
+
+// Tarjetas para elegir una opción (radios nativos: se usan con teclado). el.value devuelve la elegida.
+let choiceSeq = 0;
+function choice(label, opts, current, { compact = false } = {}) {
+  const name = `choice-${++choiceSeq}`;
+  const el = h('div', { class: `choice-grid${compact ? ' is-compact' : ''}`, role: 'radiogroup', 'aria-label': label },
+    opts.map((o) => h('label', { class: 'choice-card' },
+      h('input', { type: 'radio', name, value: String(o.value), checked: String(o.value) === String(current) }),
+      o.icon ? h('span', { class: 'choice-icon' }, glyph(o.icon)) : null,
+      h('span', { class: 'choice-text' }, h('strong', null, o.title), o.text ? h('small', null, o.text) : null))));
+  const radios = [...el.querySelectorAll('input')];
+  if (!radios.some((r) => r.checked)) radios[0].checked = true;
+  Object.defineProperty(el, 'value', {
+    get: () => radios.find((r) => r.checked).value,
+    set: (v) => { const r = radios.find((x) => x.value === String(v)); if (r) r.checked = true; },
+  });
+  return el;
+}
+
+// Como field(), pero sin <label> alrededor (para grupos de tarjetas).
+const group = (label, control, hint = null) => h('div', { class: 'field' }, h('span', { class: 'field-label' }, label), control, hint ? h('span', { class: 'field-hint' }, hint) : null);
+const subhead = (title, text = null) => h('div', { class: 'adv-sub' }, h('strong', null, title), text ? h('small', null, text) : null);
+
+// Sección plegable con las opciones avanzadas. Avisa cuántas se cambiaron respecto de lo normal.
+function advancedBox(nodes, customCount) {
+  const badge = h('span', { class: 'adv-badge' });
+  const box = h('details', { class: 'adv-box' },
+    h('summary', null,
+      h('span', { class: 'adv-icon' }, glyph('sliders', 22)),
+      h('span', { class: 'adv-title' }, h('strong', null, 'Opciones avanzadas'), h('small', null, 'Ya vienen con valores normales. Tocalas solo si querés algo distinto.')),
+      badge, h('span', { class: 'adv-chevron' }, icon('chevron', 18))),
+    h('div', { class: 'adv-body stack' }, nodes));
+  const refresh = () => {
+    const n = customCount();
+    badge.textContent = n ? `${n} ${n === 1 ? 'cambio' : 'cambios'}` : 'Por defecto';
+    badge.classList.toggle('is-custom', n > 0);
+  };
+  return { box, refresh };
+}
+
+// Envuelve todo: el resumen en palabras y el aviso de avanzadas se actualizan con cada cambio.
+function assemble(basic, adv, summaryText, sync = () => {}) {
+  const summary = h('p', { class: 'rules-summary' }, icon('list', 18), h('span'));
+  const refresh = () => { sync(); summary.lastChild.textContent = summaryText(); adv.refresh(); };
+  const root = h('div', { class: 'stack comp-rules' }, basic, summary, adv.box);
+  root.addEventListener('input', refresh);
+  root.addEventListener('change', refresh);
+  refresh();
+  return root;
+}
+
+const nameOf = (menu) => (menu.value ? menu.selectedOptions[0].text : '');
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const pointsCustom = (w, d, l) => Number(w.value) !== 3 || Number(d.value) !== 1 || Number(l.value) !== 0;
+
 // Campos de reglas según el tipo de competición. read() devuelve los valores tal como están en pantalla
-// (la validación real la hace el dominio).
+// (la validación real la hace el dominio). Arriba va lo básico; lo demás queda plegado en "Opciones avanzadas".
 export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
   const state = app.session.state;
   const labels = state.meta.config.clubLabels || [];
   const labelInputs = labels.map(l=>h('input',{type:'checkbox',value:l.id,checked:cfg?.qualifyingLabelIds?.includes(l.id)}));
-  const labelSection = h('details',{class:'form-box',open:!!cfg?.qualifyingLabelIds?.length},
-    h('summary',null,'Clasificación por etiqueta'),
-    h('p',{class:'muted'},labels.length ? 'Los clubes con cualquiera de estas etiquetas tienen plaza en cada edición.' : 'Creá una etiqueta en Equipos para habilitar sus plazas.'),
+  const labelSection = h('div',{class:'stack'},
+    subhead('Plazas por etiqueta', labels.length ? 'Los clubes con cualquiera de estas etiquetas entran en cada edición.' : 'Creá una etiqueta en Equipos para habilitar estas plazas.'),
     labels.map((l,i)=>h('label',{class:'switch-row'},labelInputs[i],l.name)));
   const labelIds = () => labelInputs.filter(input=>input.checked).map(input=>input.value);
   const others = activeCompetitions(state).filter((c) => c.id !== selfId);
   if (kind === 'league') {
     const c = { ...DEFAULT_LEAGUE_CONFIG, ...cfg };
+    const format = choice('Formato de liga', [
+      { value: 'regular', icon: 'table', title: 'Liga tradicional', text: 'Todos contra todos en una sola tabla.' },
+      { value: 'split', icon: 'split', title: 'Apertura y Clausura', text: 'Dos torneos cortos por año y una tabla acumulada.' },
+    ], c.splitSeason ? 'split' : 'regular');
+    const legs = choice('Partidos entre cada par de equipos', [
+      { value: 1, icon: 'oneway', title: 'Solo ida', text: 'Cada par se enfrenta una vez.' },
+      { value: 2, icon: 'twoway', title: 'Ida y vuelta', text: 'Una vez de local y otra de visitante.' },
+    ], c.legs);
+    const legsField = group('Partidos entre cada par', legs);
+    const qCount = numInput(c.qualifyCount, { min: 0, max: 64, 'aria-label': 'Cuántos clasifican' });
+    const qTarget = select([['', 'Ninguna (solo pinta la zona)'], ...others.map((o) => [o.id, o.name])], c.qualifyTargetId || '', 'Destino de los clasificados');
+    const rCount = numInput(c.relegateCount, { min: 0, max: 64, 'aria-label': 'Cuántos descienden' });
+    const rTarget = select([['', 'Ninguna (solo pinta la zona)'], ...others.filter((o) => o.kind === 'league').map((o) => [o.id, o.name])], c.relegateTargetId || '', 'Liga a la que descienden');
+    const zones = h('div', { class: 'zone-grid' },
+      h('div', { class: 'zone-card is-up' },
+        h('div', { class: 'zone-head' }, glyph('up', 20), h('strong', null, 'Arriba de la tabla')),
+        h('div', { class: 'zone-line' }, h('span', null, 'Clasifican los primeros'), qCount),
+        field('¿A qué competición?', qTarget)),
+      h('div', { class: 'zone-card is-down' },
+        h('div', { class: 'zone-head' }, glyph('down', 20), h('strong', null, 'Abajo de la tabla')),
+        h('div', { class: 'zone-line' }, h('span', null, 'Descienden los últimos'), rCount),
+        field('¿A qué liga?', rTarget)));
+
+    // ---- Avanzadas ----
     const win = numInput(c.pointsWin, { min: -100, max: 100 });
     const draw = numInput(c.pointsDraw, { min: -100, max: 100 });
     const loss = numInput(c.pointsLoss, { min: -100, max: 100 });
-    const legs = select([[1, 'Solo ida'], [2, 'Ida y vuelta']], c.legs, 'Partidos entre cada par de equipos');
-    const format = select([['regular', 'Liga tradicional'], ['split', 'Apertura y Clausura']], c.splitSeason ? 'split' : 'regular', 'Formato de liga');
     const carry = select([['reset', 'Empezar desde cero'], ['carry', 'Conservar los puntos del Apertura']], c.carryPoints ? 'carry' : 'reset', 'Puntos al comenzar el Clausura');
     const titles = select(Object.entries(TITLE_MODES), c.titleMode ?? (c.splitSeason ? 'annual' : 'both'), 'Sistema de títulos');
-    const titlesField = field('Sistema de títulos', titles, 'Cada título de fase premia al primero de esa rueda. Los descensos se definen por la acumulada.');
-    const legsField = field('Partidos entre cada par de equipos', legs);
-    const phaseField = field('Puntos al comenzar el Clausura', carry, 'Una rueda por torneo. La tabla acumulada suma ambas ruedas.');
     const routeList = h('div',{class:'stack'});
     const editors = new Set();
     function addRoute(r={}) {
@@ -54,127 +148,185 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
       first.addEventListener('input',preview); count.addEventListener('input',preview); preview();
       const read=()=>({scope:scope.value,first:first.value,count:count.value,targetId:dest.value});
       const row=h('div',{class:'stack form-box'},field('Tabla de origen',scope),h('div',{class:'field-row'},field('Desde el puesto',first),field('Cupos',count)),range,field('Clasifican a',dest),
-        h('button',{type:'button',class:'btn btn-small',onclick:()=>{editors.delete(read);row.remove();}},'Quitar vía'));
+        h('button',{type:'button',class:'btn btn-small',onclick:(e)=>{const root=e.currentTarget.closest('.comp-rules');editors.delete(read);row.remove();root?.dispatchEvent(new Event('change'));}},'Quitar vía'));
       routeList.append(row); editors.add(read);
     }
     for (const route of c.phaseRoutes || []) addRoute(route);
-    const routesPanel=h('details',{class:'panel',open:editors.size>0},h('summary',null,'Clasificaciones por fase'),
-      h('p',{class:'muted'},'La principal y la secundaria usan la acumulada. Agregá vías para los puestos de cada torneo o para otros puestos de la acumulada.'),
-      routeList,h('button',{type:'button',class:'btn btn-small',onclick:()=>addRoute()},'Agregar vía'));
-    const showFormat = () => {
-      legsField.hidden = format.value === 'split';
-      routesPanel.hidden = titlesField.hidden = phaseField.hidden = !legsField.hidden;
-    };
-    format.addEventListener('change', showFormat);
-    showFormat();
-    const qCount = numInput(c.qualifyCount, { min: 0, max: 64 });
-    const qTarget = select([['', 'Sin destino (solo marca la zona)'], ...others.map((o) => [o.id, o.name])], c.qualifyTargetId || '', 'Destino de los clasificados');
-    const enabled = h('input', { type: 'checkbox', checked: c.secondaryEnabled });
+    const splitBox = h('div', { class: 'stack' },
+      subhead('Apertura y Clausura', 'Una rueda por torneo. La tabla acumulada suma las dos.'),
+      h('div', { class: 'field-row' }, field('Al empezar el Clausura', carry), field('Títulos que se reparten', titles)),
+      h('p', { class: 'field-hint' }, 'Cada título de fase premia al primero de esa rueda. Los descensos siempre salen de la acumulada.'),
+      subhead('Clasificaciones por torneo', 'La zona de arriba usa la acumulada. Sumá vías para los puestos de cada torneo.'),
+      routeList, h('button',{type:'button',class:'btn btn-small',onclick:(e)=>{addRoute();e.currentTarget.dispatchEvent(new Event('change',{bubbles:true}));}},'Agregar vía'));
+    const enabled = h('input', { type: 'checkbox', checked: c.secondaryEnabled, class: 'switch' });
     const secondary = numInput(c.secondaryCount || 1, { min: 1, max: 64 });
-    const target = select([['', 'Sin destino (solo marca la zona)'], ...others.map(o => [o.id, o.name])], c.secondaryTargetId || '', 'Destino secundario');
-    const primaryRange = h('small', { class: 'muted' });
+    const target = select([['', 'Ninguna (solo pinta la zona)'], ...others.map(o => [o.id, o.name])], c.secondaryTargetId || '', 'Destino secundario');
     const secondaryRange = h('small', { class: 'muted' });
-    function refreshRanges() {
+    const secondaryRow = h('div', { class: 'field-row' }, field('Cuántos', secondary), field('Clasifican a', target));
+    const adv = advancedBox([
+      subhead('Puntos por partido', 'Lo normal es 3 por ganar, 1 por empatar y 0 por perder.'),
+      h('div', { class: 'field-row' }, field('Victoria', win), field('Empate', draw), field('Derrota', loss)),
+      subhead('Segunda zona de clasificación', 'Los que quedan justo debajo de la zona de arriba van a otra competición (por ejemplo, una copa menor).'),
+      h('label', { class: 'switch-row' }, enabled, 'Activar segunda zona'),
+      secondaryRow, secondaryRange,
+      splitBox,
+      labelSection,
+    ], () => [pointsCustom(win, draw, loss), enabled.checked, labelIds().length > 0,
+      format.value === 'split' && carry.value === 'carry', format.value === 'split' && titles.value !== 'both', format.value === 'split' && editors.size > 0].filter(Boolean).length);
+    const sync = () => {
+      const split = format.value === 'split';
+      legsField.hidden = split;
+      splitBox.hidden = !split;
+      secondaryRow.hidden = !enabled.checked;
       const first = Math.max(0, Number(qCount.value) || 0);
       const next = Math.max(0, Number(secondary.value) || 0);
-      const range = (menu, start, count) => count ? (menu.value ? menu.selectedOptions[0].text + ' · ' : '') + 'Puestos ' + start + '.º al ' + (start + count - 1) + '.º' : 'Sin cupos';
-      primaryRange.textContent = range(qTarget, 1, first);
-      secondary.disabled = target.disabled = !enabled.checked;
-      secondaryRange.textContent = enabled.checked ? range(target, first + 1, next) : '';
-    }
-    for (const control of [enabled, secondary, target, qCount, qTarget]) control.addEventListener('input', refreshRanges);
-    refreshRanges();
-    const rCount = numInput(c.relegateCount, { min: 0, max: 64 });
-    const rTarget = select([['', 'Sin destino (solo marca la zona)'], ...others.filter((o) => o.kind === 'league').map((o) => [o.id, o.name])], c.relegateTargetId || '', 'Liga a la que descienden');
+      secondaryRange.textContent = enabled.checked ? `${nameOf(target) ? nameOf(target) + ' · ' : ''}Puestos ${first + 1}.º al ${first + next}.º` : '';
+      secondaryRange.hidden = !enabled.checked;
+    };
+    const summaryText = () => {
+      const parts = [format.value === 'split' ? 'Apertura y Clausura, una rueda cada uno.' : `Todos contra todos, ${legs.value === '2' ? 'ida y vuelta' : 'solo ida'}.`];
+      const q = Number(qCount.value) || 0;
+      const r = Number(rCount.value) || 0;
+      if (q) parts.push(`${q === 1 ? 'El primero clasifica' : `Los ${q} primeros clasifican`}${nameOf(qTarget) ? ` a ${nameOf(qTarget)}` : ''}.`);
+      if (enabled.checked && Number(secondary.value)) parts.push(`${plural(Number(secondary.value), 'equipo más va', 'equipos más van')}${nameOf(target) ? ` a ${nameOf(target)}` : ' a la segunda zona'}.`);
+      if (r) parts.push(`${r === 1 ? 'El último desciende' : `Los ${r} últimos descienden`}${nameOf(rTarget) ? ` a ${nameOf(rTarget)}` : ''}.`);
+      if (!q && !r) parts.push('Sin clasificados ni descensos.');
+      if (pointsCustom(win, draw, loss)) parts.push(`Puntos: ${win.value}/${draw.value}/${loss.value}.`);
+      return parts.join(' ');
+    };
+    const basic = h('div', { class: 'stack' },
+      group('¿Cómo se juega?', format), legsField,
+      group('¿Qué pasa al final?', zones, 'Con una liga de destino, la temporada siguiente se arma sola: los que bajan van a esa liga y la misma cantidad sube.'));
     return {
-      nodes: [
-        h('div', { class: 'field-row' }, field('Puntos por victoria', win), field('Por empate', draw), field('Por derrota', loss)),
-        labelSection, field('Formato de liga', format), legsField, phaseField, titlesField,
-        h('h3', { class: 'form-sub' }, icon('trophy', 18), 'Clasificación principal'),
-        h('div', { class: 'field-row' }, field('Cuántos clasifican', qCount), field('Clasifican a', qTarget)), primaryRange,
-        h('h3', { class: 'form-sub' }, 'Clasificación secundaria'),
-        h('label', { class: 'switch-row' }, enabled, 'Activar clasificación secundaria'),
-        h('div', { class: 'field-row' }, field('Cuántos clasifican', secondary), field('Clasifican a', target)), secondaryRange, routesPanel,
-        h('h3', { class: 'form-sub' }, icon('back', 18), 'Descensos'),
-        h('div', { class: 'field-row' }, field('Cuántos descienden', rCount), field('Liga de destino', rTarget)),
-        h('p', { class: 'note' }, icon('star', 16), ' Con destino, la próxima temporada se arma sola: los que descienden bajan y la misma cantidad sube desde esa liga.'),
-      ],
+      nodes: [assemble(basic, adv, summaryText, sync)],
       read: () => ({ qualifyingLabelIds:labelIds(), pointsWin: win.value, pointsDraw: draw.value, pointsLoss: loss.value, splitSeason: format.value === 'split', phaseRoutes:format.value === 'split' ? [...editors].map(read=>read()) : [], titleMode: titles.value, carryPoints: carry.value === 'carry', legs: legs.value, qualifyCount: qCount.value, qualifyTargetId: qTarget.value || null, secondaryEnabled: enabled.checked, secondaryCount: secondary.value, secondaryTargetId: target.value || null, relegateCount: rCount.value, relegateTargetId: rTarget.value || null }),
     };
   }
+
+  // ---------- Copas ----------
   const c = { ...DEFAULT_KNOCKOUT_CONFIG, ...cfg };
-  const groups = select(GROUP_OPTIONS.map((g) => [g, g === 0 ? 'Sin fase de grupos' : `${g} grupos`]), c.groups, 'Fase de grupos');
-  const groupLegs = select([[1, 'Solo ida'], [2, 'Ida y vuelta']], c.groupLegs, 'Partidos en grupos');
+  const structure = choice('Formato de la copa', [
+    { value: 'direct', icon: 'bracket', title: 'Eliminación directa', text: 'Cruces desde la primera ronda: el que pierde, afuera.' },
+    { value: 'groups', icon: 'groups', title: 'Grupos y después cruces', text: 'Como un Mundial: los mejores de cada grupo pasan al cuadro.' },
+  ], c.groups ? 'groups' : 'direct');
+  const groups = select(GROUP_OPTIONS.filter((g) => g).map((g) => [g, `${g} grupos`]), c.groups || 4, 'Fase de grupos');
   const advance = select([], c.groupAdvance, 'Clasificados por grupo');
+  const custom = h('input', { type: 'checkbox', checked: !!c.groupAdvanceByGroup, class: 'switch' });
+  const qualifiers = h('div', { class: 'stack' });
+  const uniform = field('Pasan por grupo', advance);
+  const groupBox = h('div', { class: 'stack form-box' },
+    h('div', { class: 'field-row' }, field('Cantidad de grupos', groups, 'Se sortean en bombos según su tier.'), uniform),
+    season ? h('label', { class: 'switch-row' }, custom, h('span', null, 'Elegir cupos distintos por grupo')) : null, qualifiers);
+  const FAMILIES = { single: ['single', 'single_neutral'], two_legs: ['two_legs', 'two_legs_playoff', 'two_legs_neutral_second'] };
+  const familyOf = (f) => (FAMILIES.single.includes(f) ? 'single' : 'two_legs');
+  const startFormat = roundFormat(c);
+  const family = choice('Partidos de cada cruce', [
+    { value: 'single', icon: 'oneway', title: 'Partido único', text: 'Un solo partido. Si empatan, se desempata.' },
+    { value: 'two_legs', icon: 'twoway', title: 'Ida y vuelta', text: 'Dos partidos: pasa el que gana en el global.' },
+  ], familyOf(startFormat));
+  const cupTarget = select([['', 'No clasifica a nada'], ...others.map((o) => [o.id, o.name])], c.cupTargetId || '', 'El campeón clasifica a');
+
+  // ---- Avanzadas ----
+  const groupLegs = select([[1, 'Solo ida'], [2, 'Ida y vuelta']], c.groupLegs, 'Partidos en grupos');
   const gWin = numInput(c.groupPointsWin, { min: -100, max: 100 });
   const gDraw = numInput(c.groupPointsDraw, { min: -100, max: 100 });
   const gLoss = numInput(c.groupPointsLoss, { min: -100, max: 100 });
+  const advGroups = h('div', { class: 'stack' },
+    subhead('Fase de grupos', 'Lo normal: solo ida y 3/1/0 puntos.'),
+    field('Partidos dentro de cada grupo', groupLegs),
+    h('div', { class: 'field-row' }, field('Victoria', gWin), field('Empate', gDraw), field('Derrota', gLoss)));
+  const variant = select([], startFormat, 'Formato de los cruces');
+  const fillVariant = () => {
+    const keep = variant.value || startFormat;
+    const list = FAMILIES[family.value];
+    variant.replaceChildren(...list.map((f) => option(f, KNOCKOUT_FORMATS[f], f === keep)));
+    if (!list.includes(keep)) variant.value = list[0];
+  };
+  fillVariant();
   const formats = Object.entries(KNOCKOUT_FORMATS).filter(([key]) => key !== 'two_legs_single_final');
-  const format = select(formats, roundFormat(c), 'Formato de los cruces');
-  const finalFormat = select(formats, roundFormat(c, true), 'Formato de la final');
+  const startFinal = c.finalFormat === undefined || roundFormat(c, true) === startFormat ? 'same' : roundFormat(c, true);
+  const finalFormat = select([['same', 'Igual que los demás cruces'], ...formats], startFinal, 'Formato de la final');
   const tieRule = select(Object.entries(TIE_RULES), c.tieRule, 'Desempate');
   const finalRule = select(Object.entries(TIE_RULES), c.finalTieRule, 'Desempate de la final');
-  const custom = h('input', { type: 'checkbox', checked: !!c.groupAdvanceByGroup, class: 'switch' });
-  // El campeón clasifica a otra competición.
-  const cupTarget = select([['', 'No clasifica a nada'], ...others.map((o) => [o.id, o.name])], c.cupTargetId || '', 'El campeón clasifica a');
   const cupSlot = select(Object.entries(CUP_SLOT_RULES), c.cupSlotRule || 'runnerUp', 'Si el campeón ya estaba clasificado');
-  const cupSlotField = field('Si el campeón ya estaba clasificado', cupSlot, 'Subcampeón: entra el que perdió la final. Liga: entra el siguiente de la tabla de la liga que clasifica a ese torneo.');
-  const syncCup = () => { cupSlotField.hidden = !cupTarget.value; };
-  cupTarget.addEventListener('change', syncCup); syncCup();
-  const qualifiers = h('div', { class: 'stack' });
-  const uniform = field('Clasifican al cuadro por grupo', advance);
-  const groupBox = h('div', { class: 'stack form-box' }, field('Partidos dentro de cada grupo', groupLegs),
-    season ? h('label', { class: 'switch-row' }, custom, h('span', null, 'Elegir cupos distintos por grupo')) : null, uniform, qualifiers,
-    h('div', { class: 'field-row' }, field('Puntos por victoria', gWin), field('Por empate', gDraw), field('Por derrota', gLoss)));
+  const cupSlotBox = h('div', { class: 'stack' },
+    subhead('Cupo del campeón', 'Qué pasa si el campeón ya tenía lugar en esa competición.'),
+    field('Si ya estaba clasificado', cupSlot, 'Subcampeón: entra el que perdió la final. Liga: entra el siguiente de la tabla de la liga que clasifica a ese torneo.'));
+  const adv = advancedBox([
+    advGroups,
+    subhead('Cruces y final', 'Variantes de cancha y una regla propia para la final.'),
+    h('div', { class: 'field-row' }, field('Variante de los cruces', variant), field('Formato de la final', finalFormat)),
+    h('div', { class: 'field-row' }, field('Si un cruce termina empatado', tieRule), field('Si la final termina empatada', finalRule)),
+    h('p', { class: 'field-hint' }, 'Sin prórroga ni penales: avanza el mejor sembrado (mejor tier o mejor puesto en grupos).'),
+    cupSlotBox,
+    labelSection,
+  ], () => {
+    const g = structure.value === 'groups';
+    return [g && Number(groupLegs.value) !== 1, g && pointsCustom(gWin, gDraw, gLoss), variant.value !== FAMILIES[family.value][0],
+      finalFormat.value !== 'same', tieRule.value !== 'extra_pens', finalRule.value !== 'extra_pens', !!cupTarget.value && cupSlot.value !== 'runnerUp', labelIds().length > 0].filter(Boolean).length;
+  });
+
   let perGroup = [];
   const groupDraft = [...(c.groupAdvanceByGroup ?? [])];
+  let drawn = null;
   function fillAdvance(control, limit, preferred) {
     const allowed = GROUP_ADVANCE_OPTIONS.filter((n) => n <= limit);
-    control.replaceChildren(...allowed.map((n) => option(n, String(n), n === preferred)));
+    control.replaceChildren(...allowed.map((n) => option(n, n === 1 ? '1 (el primero)' : `${n} (los ${n} primeros)`, n === preferred)));
     if (!allowed.length) control.append(option('', 'Elegí los equipos participantes', true));
     else control.value = allowed.includes(preferred) ? preferred : allowed.at(-1);
     control.disabled = !allowed.length;
   }
-  const sync = () => {
-    const g = Number(groups.value);
+  const groupCount = () => (structure.value === 'groups' ? Number(groups.value) : 0);
+  const syncGroups = () => {
+    const g = groupCount();
     const limit = season && g ? Math.floor(season.participantIds.length / g) : Infinity;
     fillAdvance(advance, limit, Number(advance.value) || c.groupAdvance);
-    groupBox.hidden = g === 0;
+    groupBox.hidden = advGroups.hidden = g === 0;
     const individual = !!(season && g && custom.checked);
     uniform.hidden = individual;
     qualifiers.hidden = !individual;
+    const key = `${g}:${individual}`;
+    if (drawn === key) return; // no rehacer los selectores mientras se eligen
+    drawn = key;
     perGroup = [];
     qualifiers.replaceChildren();
     if (individual) {
-      for (const [i, group] of knockoutDraw(state, season, g).groups.entries()) {
-        const control = select([], null, `Clasificados del ${group.name}`);
-        fillAdvance(control, group.teamIds.length, groupDraft[i] ?? (Number(advance.value) || c.groupAdvance));
+      for (const [i, grp] of knockoutDraw(state, season, g).groups.entries()) {
+        const control = select([], null, `Clasificados del ${grp.name}`);
+        fillAdvance(control, grp.teamIds.length, groupDraft[i] ?? (Number(advance.value) || c.groupAdvance));
         control.addEventListener('change', () => { groupDraft[i] = Number(control.value); });
         perGroup.push(control);
-        qualifiers.append(field(`${group.name} · ${group.teamIds.length} equipos`, control));
+        qualifiers.append(field(`${grp.name} · ${grp.teamIds.length} equipos`, control));
       }
     }
   };
-  groups.addEventListener('change', sync);
-  custom.addEventListener('change', sync);
-  sync();
+  const sync = () => {
+    syncGroups();
+    if (!FAMILIES[family.value].includes(variant.value)) fillVariant();
+    cupSlotBox.hidden = !cupTarget.value;
+  };
+  const summaryText = () => {
+    const g = groupCount();
+    const parts = [g ? `${g} grupos (pasan ${advance.value || c.groupAdvance} por grupo) y después cruces` : 'Eliminación directa'];
+    parts[0] += family.value === 'single' ? ' a partido único.' : ' a ida y vuelta.';
+    const fin = finalFormat.value === 'same' ? variant.value : finalFormat.value;
+    if (familyOf(fin) !== family.value) parts.push(`La final se juega a ${fin.startsWith('single') ? 'partido único' : 'ida y vuelta'}.`);
+    const tie = { none: 'avanza el mejor sembrado', extra_pens: 'hay prórroga y penales', pens: 'se va directo a penales' }[tieRule.value];
+    parts.push(`Si empatan, ${tie}.`);
+    parts.push(nameOf(cupTarget) ? `El campeón juega ${nameOf(cupTarget)}.` : 'El campeón no clasifica a otra competición.');
+    return parts.join(' ');
+  };
+  const basic = h('div', { class: 'stack' },
+    group('¿Cómo se juega?', structure), groupBox,
+    group('Partidos de cada cruce', family),
+    field('El campeón clasifica a', cupTarget, 'Por ejemplo: el campeón de la copa nacional juega la copa continental.'));
   return {
-    nodes: [
-      labelSection, field('Fase de grupos', groups, 'Los equipos se sortean en bombos según su tier.'),
-      groupBox,
-      h('h3', { class: 'form-sub' }, icon('trophy', 18), 'Cuadro eliminatorio'),
-      field('Formato de los cruces', format, 'El tercer partido se programa si el global queda empatado.'),
-      field('Formato de la final', finalFormat, 'Se aplica únicamente a la final.'),
-      field('Si un cruce termina empatado', tieRule, 'Sin prórroga ni penales: avanza el equipo con mejor sembrado (mejor tier / mejor puesto en grupos).'),
-      field('Si la final termina empatada', finalRule, 'La final tiene su propia regla, independiente de las demás rondas.'),
-      h('h3', { class: 'form-sub' }, icon('trophy', 18), 'Premio del campeón'),
-      field('El campeón clasifica a', cupTarget, 'Por ejemplo: el campeón de la Copa Argentina juega la Libertadores.'),
-      cupSlotField,
-    ],
+    nodes: [assemble(basic, adv, summaryText, sync)],
     read: () => ({
-      qualifyingLabelIds:labelIds(), groups: groups.value, groupLegs: groupLegs.value, groupAdvance: advance.value || c.groupAdvance,
-      groupAdvanceByGroup: perGroup.length ? perGroup.map((input, i) => input.value || groupDraft[i] || c.groupAdvance) : null,
-      groupPointsWin: gWin.value, groupPointsDraw: gDraw.value, groupPointsLoss: gLoss.value, format: format.value, finalFormat: finalFormat.value, tieRule: tieRule.value, finalTieRule: finalRule.value,
+      qualifyingLabelIds:labelIds(), groups: groupCount(), groupLegs: groupLegs.value, groupAdvance: advance.value || c.groupAdvance,
+      groupAdvanceByGroup: groupCount() && perGroup.length ? perGroup.map((input, i) => input.value || groupDraft[i] || c.groupAdvance) : null,
+      groupPointsWin: gWin.value, groupPointsDraw: gDraw.value, groupPointsLoss: gLoss.value, format: variant.value,
+      finalFormat: finalFormat.value === 'same' ? variant.value : finalFormat.value, tieRule: tieRule.value, finalTieRule: finalRule.value,
       cupTargetId: cupTarget.value || null, cupSlotRule: cupSlot.value,
     }),
   };
@@ -246,7 +398,10 @@ export async function openCompetitionForm({ competition = null, kind = null } = 
     } }, label))) : null;
   if (recopaBox) { cupBox.hidden = mode !== 'copa'; recopaBox.hidden = mode !== 'recopa'; }
   const current = competition ? importanceOf(state, competition).level : (k === 'league' ? 3 : 2);
-  const importance = h('select', { 'aria-label': 'Importancia' }, IMPORTANCE.map((l) => h('option', { value: l.level, selected: l.level === current }, `${stars(l.level)} ${l.label}`)));
+  const importance = choice('Importancia', IMPORTANCE.map((l) => ({ value: l.level, title: stars(l.level), text: l.label })), current, { compact: true });
+  const importanceHint = h('span', { class: 'field-hint' });
+  const syncImportance = () => { const l = IMPORTANCE.find((x) => x.level === Number(importance.value)); importanceHint.textContent = `${l.text} Define cuánto se festeja un título, el premio y el peso de cada partido.`; };
+  importance.addEventListener('change', syncImportance); syncImportance();
   return formModal({
     wide: true,
     title: competition ? (editingRecopa ? 'Editar recopa' : 'Editar reglas') : k === 'league' ? 'Nueva liga' : 'Nueva copa',
@@ -256,7 +411,7 @@ export async function openCompetitionForm({ competition = null, kind = null } = 
       typeSwitch ? field('Tipo', typeSwitch, 'Recopa: una copa entre campeones de otras competiciones (final, triangular, mini liga o eliminatoria).') : null,
       field('Logo', picker.el),
       field('Nombre', nameInput),
-      field('Importancia', importance, 'Cuánto festeja la hinchada un título, cuánto paga de premio y cuánto pesa cada partido. Máxima lleva al Éxtasis.'),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Importancia'), importance, importanceHint),
       editingRecopa ? recopaBox : recopaBox ? [cupBox, recopaBox] : cf.nodes,
     ],
     onSubmit: async () => {

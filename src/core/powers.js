@@ -49,7 +49,7 @@ export function clubScale(state, team) {
   return Math.max(100_000, Math.round(wageBill(squadValue(state, team.id)) / 1000) * 1000);
 }
 
-function record(state, entry) {
+export function recordPower(state, entry) {
   const log = state.meta.powers ?? [];
   const n = (state.meta.powerCount ?? 0) + 1;
   state.meta.powerCount = n;
@@ -158,7 +158,7 @@ export function useClubPower(state, teamId, power, params = {}) {
     }
   }
   publish(state, `poder-${power}-${team.id}-${(state.meta.powerCount ?? 0) + 1}`, power === 'afa' || power === 'debt' ? 'Economía' : 'Club', headline, body, team.id, null);
-  return record(state, { target: { type: 'team', id: team.id }, power, emoji: def.emoji, kind: def.kind, label: def.label, text });
+  return recordPower(state, { target: { type: 'team', id: team.id }, power, emoji: def.emoji, kind: def.kind, label: def.label, text });
 }
 
 export const powersLog = (state) => state.meta.powers ?? [];
@@ -292,5 +292,5 @@ export function usePersonPower(state, personId, power, params = {}) {
     news = [`${person.name}, en la cuerda floja`, `En ${club} se acabó la paciencia: la directiva le exige salir campeón y un par de malos resultados pueden costarle el puesto.`];
   }
   if (news) publish(state, `poder-${power}-${person.id}-${(state.meta.powerCount ?? 0) + 1}`, isCoach(person) ? 'Banquillos' : 'Figuras', news[0], news[1], teamId, person.id);
-  return record(state, { target: { type: 'person', id: person.id }, power, emoji: def.emoji, kind: def.kind === 'mixed' ? (params.mode === 'happy' || params.mode === 'stay' ? 'help' : 'punish') : def.kind, label: def.label, text });
+  return recordPower(state, { target: { type: 'person', id: person.id }, power, emoji: def.emoji, kind: def.kind === 'mixed' ? (params.mode === 'happy' || params.mode === 'stay' ? 'help' : 'punish') : def.kind, label: def.label, text });
 }

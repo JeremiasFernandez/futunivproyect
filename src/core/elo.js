@@ -1,4 +1,4 @@
-import { ELO_LEVEL_SIZE, ELO_SCALE, TEAM_ELO_K, PLAYER_ELO_K, HOME_ADVANTAGE_ELO } from './constants.js';
+import { ELO_LEVEL_SIZE, ELO_SCALE, TEAM_ELO_K, PLAYER_ELO_K, HOME_ADVANTAGE_ELO, DEFAULT_ELO, TEAM_ELO_STRETCH } from './constants.js';
 import { DomainError } from './errors.js';
 
 // El ELO NO se edita a mano: ninguna operación de equipos o personas lo acepta.
@@ -7,6 +7,13 @@ import { DomainError } from './errors.js';
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+
+// ELO de club tal como se muestra: estirado alrededor del valor inicial (500) y nunca por debajo de 0.
+// Es solo presentación: tiers, puestos y partidos usan el valor guardado (el orden es el mismo).
+export function shownTeamElo(elo) {
+  return Math.max(0, DEFAULT_ELO + ((elo ?? DEFAULT_ELO) - DEFAULT_ELO) * TEAM_ELO_STRETCH);
+}
+export const shownTeamEloDelta = (delta) => delta * TEAM_ELO_STRETCH;
 
 export function expectedScore(eloA, eloB) {
   return 1 / (1 + 10 ** ((eloB - eloA) / ELO_SCALE));

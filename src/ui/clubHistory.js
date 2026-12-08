@@ -1,3 +1,4 @@
+import { shownTeamElo } from '../core/elo.js';
 import { yearOf } from '../core/years.js';
 import { clubCoachHistory } from './coachCareerView.js';
 import { h, replace } from './dom.js';
@@ -60,7 +61,7 @@ function buildData(state, id, career) {
     return { ...row, role: [...roles].sort((a, b) => b[1] - a[1])[0]?.[0], seasons: new Set(row.logs.map((l) => l.season.id)).size,
       current: career.members.some((m) => m.personId === row.id && m.toSeq == null && isPlayerRole(m.role)) };
   });
-  const elos = chrono.map((l) => l.side?.eloAfter).filter(Number.isFinite);
+  const elos = chrono.map((l) => l.side?.eloAfter).filter(Number.isFinite).map(shownTeamElo);
   const peakLog = chrono.reduce((best, l) => (Number.isFinite(l.side?.eloAfter) && (!best || l.side.eloAfter > best.side.eloAfter) ? l : best), null);
   const places = career.seasons.map((r) => finalPlace(r.season)).filter(Number.isFinite);
   return { team, comp, finalPlace, chrono, players, elos, peakLog, places, firstSeason: career.seasons.at(-1)?.season ?? null };
@@ -76,7 +77,7 @@ function hero(state, career, d) {
     ['Partidos', fmt(t.played), t.played ? `${fmt(t.won)} G · ${fmt(t.drawn)} E · ${fmt(t.lost)} P` : 'todavía ninguno'],
     ['Efectividad', t.played ? `${fixed(pct(t.won * 3 + t.drawn, t.played * 3), 0)} %` : '—', t.played ? `${fixed(pct(t.won, t.played), 0)} % de victorias` : ''],
     ['Goles', fmt(t.gf), `${fmt(t.ga)} en contra · ${t.gd > 0 ? '+' : ''}${fmt(t.gd)}`],
-    ['ELO', fmt(d.elos.at(-1) ?? d.team.elo), d.peakLog ? `pico ${fmt(d.peakLog.side.eloAfter)}` : 'sin partidos'],
+    ['ELO', fmt(d.elos.at(-1) ?? shownTeamElo(d.team.elo)), d.peakLog ? `pico ${fmt(shownTeamElo(d.peakLog.side.eloAfter))}` : 'sin partidos'],
     ['Mejor puesto', d.places.length ? `${Math.min(...d.places)}.º` : '—', plural(seasons, 'temporada', 'temporadas')],
   ];
   return h('header', { class: 'ch-hero' },
@@ -127,7 +128,7 @@ function moments(state, career, d) {
     Array.isArray(wins) && wins.length > 1 ? moment('Racha ganadora', '🔥', plural(wins.length, 'triunfo', 'triunfos'), h('span', null, 'seguidos'), range(wins)) : null,
     Array.isArray(unbeaten) && unbeaten.length > 1 ? moment('Racha invicta', '🛡️', plural(unbeaten.length, 'partido', 'partidos'), h('span', null, 'sin perder'), range(unbeaten)) : null,
     top ? moment('La mejor temporada', '⭐', `${fixed(top.v, 0)} %`, h('span', null, `${top.r.outcome} · ${top.r.totals.won} G ${top.r.totals.drawn} E ${top.r.totals.lost} P`), seasonLink(state, top.r.season)) : null,
-    d.peakLog ? moment('Pico de ELO', '🚀', fmt(d.peakLog.side.eloAfter), vs(state, d.peakLog), seasonLink(state, d.peakLog.season)) : null);
+    d.peakLog ? moment('Pico de ELO', '🚀', fmt(shownTeamElo(d.peakLog.side.eloAfter)), vs(state, d.peakLog), seasonLink(state, d.peakLog.season)) : null);
 }
 
 function cabinet(state, career, d) {
@@ -202,7 +203,7 @@ function trendChart(state, id, career, d) {
     const names = seq.map((r) => (elo ? `${r.season.label} · Fecha ${r.match.matchday} · vs ${state.teams.get(r.opponentId)?.name ?? ''}` : `Año ${yearOf(r.season)} · ${d.comp(r.season)?.name} · ${r.season.label}`));
     const values = new Map();
     seq.forEach((r, i) => {
-      const v = elo ? r.side?.eloAfter : key === 'position' ? d.finalPlace(r.season) : r.totals.played ? r.totals[key] : null;
+      const v = elo ? (Number.isFinite(r.side?.eloAfter) ? shownTeamElo(r.side.eloAfter) : null) : key === 'position' ? d.finalPlace(r.season) : r.totals.played ? r.totals[key] : null;
       if (Number.isFinite(v)) values.set(i + 1, v);
     });
     const title = metrics.find((m) => m[0] === key)[1];

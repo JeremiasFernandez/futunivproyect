@@ -1,5 +1,4 @@
 import { clubPowerButton } from '../powersParts.js';
-import { canUseSuperAyudin } from '../../core/ayudin.js';
 import { supporters, mediaOf } from '../../core/prestige.js';
 import { mediaBadge } from '../components.js';
 import { offerSolo } from '../soloTeam.js';
@@ -10,11 +9,12 @@ import { derbies } from '../derbies.js';
 import { h, confirmDialog } from '../dom.js';
 import { app } from '../app-context.js';
 import { universeShell } from '../shell.js';
-import { crest, avatar, tierBadge, draftBadge, emptyState, link, personLink, teamLink, playerCard, eloBar, posClass, ROLE_SHORT, showElo } from '../components.js';
+import { crest, avatar, tierBadge, draftBadge, emptyState, link, personLink, teamLink, playerCard, eloBar, posClass, ROLE_SHORT, showElo, levelBadge } from '../components.js';
+import { greatnessOf } from '../../core/greatness.js';
 import { guard } from '../actions.js';
 import { openTeamForm, openPersonForm, openBulkForm } from '../forms.js';
 import { icon } from '../icons.js';
-import { removeTeam, updateTeam } from '../../core/teams.js';
+import { removeTeam } from '../../core/teams.js';
 import { isPlayerRole } from '../../core/constants.js';
 import { completeness, tierOf, rankOf, membersOf, membersByGroup, headCoachOf, transfersOfTeam } from '../../core/selectors.js';
 import { teamCareerPanel } from '../careerParts.js';
@@ -37,6 +37,8 @@ export function teamView(teamId, tab) {
   const current = team.archived || tab === 'history' ? 'history' : tab==='derbies'?'derbies':tab === 'members' ? 'members' : 'summary';
   const { rank, total } = rankOf(state, team.id);
   const tier = tierOf(state, team.id);
+  const great = greatnessOf(state, team.id);
+  const fmt1 = (n) => n.toLocaleString('es-AR', { maximumFractionDigits: 1 });
 
   const captain=state.stints.get(team.captainStint);
   const captainLabel=captain && captain.toSeq==null ? h('p',null,'Capitán · ',personLink(state,captain.personId)) : null;
@@ -48,7 +50,9 @@ export function teamView(teamId, tab) {
       'div',
       { class: 'banner-stats' },
       h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Tier'), tierBadge(tier, 'lg')),
-      h('div', { class: 'stat stat-elo' }, h('span', { class: 'stat-label' }, 'Nivel de ELO'), eloBar(team.elo, { big: true })),
+      h('div', { class: 'stat stat-great' }, h('span', { class: 'stat-label' }, 'Nivel'), levelBadge(great, 'lg'),
+        great ? h('small', null, `${fmt1(great.score)} de grandeza · ${great.rank}.º de ${great.total}`) : h('small', null, 'Sin historia todavía')),
+      h('div', { class: 'stat stat-elo' }, h('span', { class: 'stat-label' }, 'ELO'), eloBar(team.elo, { big: true, level: null })),
       h('div',{class:'stat supporters'},h('span',{class:'stat-label'},'Hinchada'),h('strong',null,supporters(state,team).toLocaleString('es-AR')),h('small',null,'seguidores'),team.archived?null:fanChip(team),team.archived?null:eraChip(team)),
       economyEnabled(state)&&!team.soloPlayerId&&!team.archived?h('div',{class:'stat stat-money'},h('span',{class:'stat-label'},'Caja'),h('strong',null,money(economyOf(state,team).money)),moneyChip(state,team)):null,
       rank === null ? null : h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Puesto por ELO'), h('span', { class: 'stat-value' }, `${rank}º`, h('small', null, ` de ${total}`))),
@@ -56,22 +60,6 @@ export function teamView(teamId, tab) {
     team.archived ? h('p', { class: 'muted' }, 'Equipo archivado') : h(
       'div',
       { class: 'banner-actions' }, favoriteButton(team), clubPowerButton(state, team),
-      h('div', {class:'club-aid-controls'}, h('button', {
-        class: 'btn btn-small btn-on-dark', type: 'button',
-        'aria-pressed': String(Boolean(team.ayudin)),
-        title: 'Da una pequeña ventaja de suerte en los próximos partidos.',
-        onclick: async () => {
-          const enabled = !team.ayudin;
-          if (await guard(() => app.session.run(s => updateTeam(s, team.id, { ayudin: enabled })))) await app.refresh();
-        },
-      }, team.ayudin ? 'ayudin · activado' : 'ayudin · desactivado'),
-        canUseSuperAyudin(state, team.id) ? h('button', {
-          type:'button', class:'btn btn-small btn-on-dark', 'aria-pressed':String(!!team.superAyudin),
-          title:'Refuerza ligeramente el ayudin mientras el club esté en descenso.',
-          onclick:async () => {
-            if (await guard(() => app.session.run(s => updateTeam(s,team.id,{superAyudin:!team.superAyudin})))) await app.refresh();
-          }
-        }, team.superAyudin ? 'super ayudin · activado' : 'super ayudin · desactivado') : null),
       h('button',{class:'btn btn-small btn-on-dark',onclick:async()=>{
         const done=team.soloPlayerId ? await guard(()=>app.session.run(s=>disableSolo(s,team.id))) : await offerSolo(team);
         if(done) await app.refresh();

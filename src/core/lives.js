@@ -9,6 +9,7 @@ import { closeStint } from './stints.js';
 import { publish } from './press.js';
 import { titlesOf } from './history.js';
 import { importanceOf } from './importance.js';
+import { adjustElo } from './elo.js';
 
 // ---------- Jugadores vivos ----------
 // Cada jugador tiene rasgos de nacimiento, ánimo, edad, un vínculo con cada club y una biografía de hitos.
@@ -34,7 +35,7 @@ export const TRAITS = {
   mercenario: { label: 'Mercenario', emoji: '💰', text: 'Juega por la plata: ninguna hinchada lo quiere más que "Querido".' },
   vendeHumo: { label: 'Vende humo', emoji: '💨', text: 'Promete más de lo que rinde.' },
 };
-const CLASHES = [['leal', 'mercenario'], ['pechoFrio', 'muneco'], ['fiestero', 'lloron'], ['lider', 'lloron'], ['hijoDelClub', 'mercenario']];
+export const TRAIT_CLASHES = [['leal', 'mercenario'], ['pechoFrio', 'muneco'], ['fiestero', 'lloron'], ['lider', 'lloron'], ['hijoDelClub', 'mercenario']];
 
 export const MOOD_LEVELS = [
   { min: 80, id: 'euforico', label: 'Eufórico', emoji: '🤩' },
@@ -81,7 +82,7 @@ function birthTraits(seed, id) {
   const out = [];
   for (const key of rng.shuffle(Object.keys(TRAITS))) {
     if (out.length >= count) break;
-    if (CLASHES.some(([a, b]) => (a === key && out.includes(b)) || (b === key && out.includes(a)))) continue;
+    if (TRAIT_CLASHES.some(([a, b]) => (a === key && out.includes(b)) || (b === key && out.includes(a)))) continue;
     out.push(key);
   }
   return out;
@@ -134,9 +135,13 @@ export function lifeOf(state, person, { fresh = false } = {}) {
       absorb(state, person, life, log, false);
     }
     for (const title of titles) awardTitle(state, person, life, title, false);
-    const leagues = [...new Set(logs.filter((l) => l.season.status === 'finished' && l.season.structure?.kind === 'league').map((l) => l.season.id))];
-    life.aged = leagues.slice(-40);
-    if (!isEternal(state, person)) life.age += leagues.length;
+    const leagues = [...new Set(logs.filter((l) => l.season.status === 'finished' && l.season.structure?.kind === 'league').map((l) => l.season))];
+    life.aged = leagues.map((l) => l.id).slice(-40);
+    // Un año de edad por cada año del universo en el que jugó una liga terminada (no uno por liga).
+    const years = new Set(leagues.map((l) => (Number.isInteger(l.year) ? l.year : `s:${l.id}`)));
+    const numeric = leagues.map((l) => l.year).filter(Number.isInteger);
+    if (numeric.length) life.agedYear = Math.max(...numeric);
+    if (!isEternal(state, person)) life.age += years.size;
   }
   const stint = activeStintOf(state, person.id);
   if (stint && life.bonds[stint.teamId] === undefined) life.bonds[stint.teamId] = initialBond(state, person, stint.teamId, life);
@@ -376,36 +381,91 @@ export function livesAfterMatch(state, match, season) {
   if (season.status === 'finished' && season.structure?.kind === 'league' && lastPlayedId(state, season) === match.id) ageSeason(state, season);
 }
 
+// ---------- Envejecimiento, declive y retiro ----------
+// Cambio del 08/12/2026: antes se cumplía un año por cada liga terminada (solo los que la jugaban) y el retiro
+// venía apagado. Ahora se cumple un año por cada año del universo (season.year), también los libres; desde los
+// 32 el ELO (y con él la media) baja; y el retiro sigue la tabla de abajo. Todo sin tiradas nuevas en los partidos.
+
+// Probabilidad de retirarse en cada cumpleaños. 42 o más: seguro.
+export const RETIRE_TABLE = { 34: 0.03, 35: 0.15, 36: 0.3, 37: 0.5, 38: 0.7, 39: 0.85, 40: 0.95, 41: 0.98 };
+export function retireChance(age, mood = 55) {
+  if (age < 34) return 0;
+  const base = age >= 42 ? 1 : RETIRE_TABLE[age];
+  return Math.min(1, base + (mood < 30 ? 0.1 : 0));
+}
+
+// ELO que pierde en cada cumpleaños (la media sale del ELO, así que baja junto).
+const DECLINE = { 32: 10, 33: 15, 34: 20, 35: 30, 36: 40 };
+export const birthdayEloLoss = (age) => (age < 32 ? 0 : DECLINE[age] ?? 50);
+
+// En los partidos, desde los 32: lo que gana de ELO se achica y lo que pierde crece (8 % por año, tope 50 %).
+export function agedEloChange(age, delta) {
+  if (!Number.isFinite(age) || age < 32 || !delta) return delta;
+  const f = 0.08 * (age - 31);
+  return Math.round(delta * (delta > 0 ? Math.max(0.5, 1 - f) : Math.min(1.5, 1 + f)) * 100) / 100;
+}
+
 function ageSeason(state, season) {
-  for (const teamId of season.participantIds) {
-    const team = state.teams.get(teamId);
-    if (!team) continue;
-    for (const person of membersOf(state, teamId)) {
-      if (!isPlayerRole(person.role) || team.soloPlayerId === person.id) continue;
-      const life = lifeOf(state, person);
-      if (life.aged.includes(season.id)) continue;
-      life.aged = [...life.aged, season.id].slice(-40);
-      life.age++;
-      state.put('persons', person);
-      maybeRetire(state, person, life);
+  const year = Number.isInteger(season.year) ? season.year : null;
+  // Sin año (universos muy viejos): como antes, solo los que jugaron esta liga.
+  const people = year === null
+    ? season.participantIds.flatMap((teamId) => (state.teams.get(teamId) ? membersOf(state, teamId) : []))
+    : [...state.persons.values()];
+  for (const person of people) {
+    if (!isPlayerRole(person.role) || person.retired || person.archived || isEternal(state, person)) continue;
+    const life = lifeOf(state, person);
+    const done = year === null ? life.aged.includes(season.id) : (life.agedYear ?? -Infinity) >= year || life.aged.includes(season.id);
+    if (done) {
+      if (life.retirePending) maybeRetire(state, person, life);
+      continue;
     }
+    if (year !== null) life.agedYear = year;
+    life.aged = [...life.aged, season.id].slice(-40);
+    life.age++;
+    state.put('persons', person);
+    const loss = birthdayEloLoss(life.age);
+    if (loss && typeof person.elo === 'number') adjustElo(state, 'player', person.id, -loss);
+    maybeRetire(state, person, life);
   }
 }
 
 function maybeRetire(state, person, life) {
-  if (state.meta.config.retirement !== true || life.age < 35 || isEternal(state, person)) return;
-  const rng = createRng(`${state.meta.seed}|${person.id}|retiro|${life.age}`);
-  const chance = Math.min(0.9, (life.age - 34) * 0.2 + (life.mood < 30 ? 0.1 : 0));
-  if (rng.next() >= chance || incompleteAfterLeaving(state, person.id)) return;
+  if (state.meta.config.retirement !== true || person.retired || isEternal(state, person)) return;
+  if (!life.retirePending) {
+    const chance = retireChance(life.age, life.mood);
+    if (!chance) return;
+    const rng = createRng(`${state.meta.seed}|${person.id}|retiro|${life.age}`);
+    if (rng.next() >= chance) return;
+  }
+  // Si el club quedaría incompleto (es su único arquero o su único jugador de campo), el retiro queda decidido.
+  // Al cerrar la liga, core/decisions.js (replaceRetiring) sube un juvenil para ese puesto y lo retira.
+  if (incompleteAfterLeaving(state, person.id)) {
+    if (!life.retirePending) { life.retirePending = true; state.put('persons', person); }
+    return;
+  }
+  retireNow(state, person, life);
+}
+
+// Cuelga los botines ya (con club o libre). No mira la probabilidad: eso lo decide maybeRetire.
+export function retireNow(state, person, life = lifeOf(state, person)) {
+  delete life.retirePending;
   const stint = activeStintOf(state, person.id);
-  if (!stint) return;
-  const club = state.teams.get(stint.teamId)?.name ?? 'su club';
-  closeStint(state, stint, 'retired');
+  const club = stint ? state.teams.get(stint.teamId)?.name ?? 'su club' : null;
+  if (stint) closeStint(state, stint, 'retired');
   person.retired = true;
-  milestone(life, { seq: stint.toSeq, kind: 'retired', teamId: stint.teamId, text: `Se retiró a los ${life.age} años, en ${club}` });
+  milestone(life, { seq: stint?.toSeq ?? state.meta.seq, kind: 'retired', teamId: stint?.teamId ?? null, text: club ? `Se retiró a los ${life.age} años, en ${club}` : `Se retiró a los ${life.age} años, sin club` });
   state.put('persons', person);
   publish(state, `vida-${person.id}-retiro`, 'Figuras', `${person.name} cuelga los botines`,
-    `A los ${life.age} años, ${person.name} se despide del fútbol. Su último club fue ${club}.`, stint.teamId, person.id, { minor: !Object.values(life.bonds).some((b) => bondIndex(b) >= 6) });
+    club ? `A los ${life.age} años, ${person.name} se despide del fútbol. Su último club fue ${club}.` : `A los ${life.age} años y sin club, ${person.name} anuncia que deja el fútbol.`,
+    stint?.teamId ?? null, person.id, { minor: !Object.values(life.bonds).some((b) => bondIndex(b) >= 6) });
+}
+
+// Universos viejos con el retiro sin configurar: cuántos veteranos (38 o más) siguen en carrera.
+export function veteransWaiting(state) {
+  if (state.meta.config.retirement !== undefined) return 0;
+  let n = 0;
+  for (const p of state.persons.values()) if (isPlayerRole(p.role) && !p.retired && !p.archived && (p.life?.age ?? 0) >= 38) n++;
+  return n;
 }
 
 // Se llama cuando un jugador llega a un club (alta o fichaje).

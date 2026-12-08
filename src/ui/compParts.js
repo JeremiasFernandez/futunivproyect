@@ -108,52 +108,82 @@ function tieSlot(state, season, tie, side) {
   return { id: null, text: tie.bye ? 'Pase directo' : 'Por definir' };
 }
 
+
+function roundHint(rd) {
+  return rd.playoff ? 'Ida y vuelta con desempate neutral' : rd.legs === 2 ? 'Ida y vuelta' : 'Partido único';
+}
+
+// Cuadro de copa. En pantalla grande se ven todas las rondas con sus conexiones;
+// en el celular se muestra una ronda por vez y se abre en la que se está jugando.
 export function bracketView(state, season, ties, simulate = null, currentDay = null) {
   const st = season.structure;
   const matchesByTie = new Map();
   for (const t of ties) matchesByTie.set(t.id, matchesOfTie(state, t.id));
-  return h(
-    'div',
-    { class: 'bracket-scroll' },
-    h(
-      'div',
-      { class: 'bracket' },
-      st.rounds.map((rd) =>
-        h(
-          'section',
-          { class: 'bracket-round', 'aria-label': rd.name },
-          h('h3', { class: 'bracket-title' }, rd.name, h('small', null, rd.playoff ? 'Ida y vuelta con desempate neutral' : rd.legs === 2 ? 'Ida y vuelta' : 'Partido único')),
-          h(
-            'div',
-            { class: 'bracket-ties' },
-            ties.filter((t) => t.round === rd.index).map((tie) => {
-              const ms = matchesByTie.get(tie.id) || [];
-              const regular = ms.filter((m) => m.leg !== 3);
-              const playoff = ms.find((m) => m.leg === 3);
-              const agg = (id) => (regular.length && regular.every((m) => m.result) ? regular.reduce((acc, m) => acc + (m.homeId === id ? m.result.home : m.result.away), 0) : null);
-              const line = (side) => {
-                const slot = tieSlot(state, season, tie, side);
-                const winner = tie.winnerId && tie.winnerId === slot.id;
-                return h(
-                  'div',
-                  { class: `tie-team${winner ? ' is-winner' : ''}${slot.id ? '' : ' is-tbd'}` },
-                  slot.id ? teamCell(state, slot.id) : h('span', { class: 'muted' }, slot.text),
-                  slot.id && agg(slot.id) !== null ? h('b', { class: 'tie-score' }, agg(slot.id)) : null,
-                );
-              };
-              const decided = tie.decidedBy && tie.decidedBy !== 'goals' && tie.decidedBy !== 'bye' ? { extra: 'Prórroga', pens: 'Penales', seed: 'Mejor sembrado' }[tie.decidedBy] : null;
-              const playoffScore = playoff?.result && [tie.a, tie.b].map((id) => playoff.homeId === id ? playoff.result.home : playoff.result.away).join('–');
-              return h('div', { class: `tie${tie.bye ? ' is-bye' : ''}` }, line('a'), line('b'),
-                tie.bye ? h('small', { class: 'tie-note' }, 'Pase directo') : null,
-                playoff ? h('small', { class: 'tie-note' }, playoffScore ? `Desempate neutral · ${playoffScore}` : 'Desempate neutral pendiente') : null,
-                decided ? h('small', { class: 'tie-note' }, `Definido por: ${decided}`) : null,
-                ms.map((m) => matchActions(state, m, m.matchday === currentDay ? simulate : null,
-                  rd.legs === 1 ? 'Partido' : ['Ida', 'Vuelta', 'Desempate'][m.leg - 1])));
-            }),
-          ),
-        ),
-      ),
-    ),
-  );
-}
+  const tiesOf = (i) => ties.filter((t) => t.round === i);
+  const lastIndex = st.rounds.length - 1;
+  const pending = st.rounds.findIndex((rd) => tiesOf(rd.index).some((t) => !t.winnerId));
+  const open = pending === -1 ? Math.max(0, lastIndex) : pending;
 
+  const tieCard = (tie, rd) => {
+    const ms = matchesByTie.get(tie.id) || [];
+    const regular = ms.filter((m) => m.leg !== 3);
+    const playoff = ms.find((m) => m.leg === 3);
+    const closed = regular.length > 0 && regular.every((m) => m.result);
+    const agg = (id) => (closed ? regular.reduce((acc, m) => acc + (m.homeId === id ? m.result.home : m.result.away), 0) : null);
+    const live = ms.some((m) => !m.result && m.matchday === currentDay);
+    const line = (side) => {
+      const slot = tieSlot(state, season, tie, side);
+      const winner = tie.winnerId && tie.winnerId === slot.id;
+      const out = tie.winnerId && slot.id && tie.winnerId !== slot.id;
+      return h(
+        'div',
+        { class: `tie-team${winner ? ' is-winner' : ''}${out ? ' is-out' : ''}${slot.id ? '' : ' is-tbd'}` },
+        slot.id ? teamCell(state, slot.id) : h('span', { class: 'muted' }, slot.text),
+        slot.id && agg(slot.id) !== null ? h('b', { class: 'tie-score' }, agg(slot.id)) : null,
+      );
+    };
+    const decided = tie.decidedBy && tie.decidedBy !== 'goals' && tie.decidedBy !== 'bye' ? { extra: 'Prórroga', pens: 'Penales', seed: 'Mejor sembrado' }[tie.decidedBy] : null;
+    const playoffScore = playoff?.result && [tie.a, tie.b].map((id) => (playoff.homeId === id ? playoff.result.home : playoff.result.away)).join('–');
+    return h('div', { class: `tie${tie.bye ? ' is-bye' : ''}${live ? ' is-live' : ''}` },
+      line('a'), line('b'),
+      tie.bye ? h('small', { class: 'tie-note' }, 'Pase directo') : null,
+      playoff ? h('small', { class: 'tie-note' }, playoffScore ? `Desempate neutral · ${playoffScore}` : 'Desempate neutral pendiente') : null,
+      decided ? h('small', { class: 'tie-note' }, `Definido por: ${decided}`) : null,
+      h('div', { class: 'tie-matches' }, ms.map((m) => matchActions(state, m, m.matchday === currentDay ? simulate : null,
+        rd.legs === 1 ? 'Partido' : ['Ida', 'Vuelta', 'Desempate'][m.leg - 1]))));
+  };
+
+  const roundEls = st.rounds.map((rd) => {
+    const rts = tiesOf(rd.index);
+    const pairs = [];
+    for (let i = 0; i < rts.length; i += 2) pairs.push(rts.slice(i, i + 2));
+    return h(
+      'section',
+      { class: `bracket-round${rd.index === lastIndex ? ' is-final' : ''}${rd.index === open ? ' is-open' : ''}`, 'aria-label': rd.name },
+      h('h3', { class: 'bracket-title' }, rd.index === lastIndex ? icon('trophy', 18) : null, rd.name,
+        rts.some((t) => (matchesByTie.get(t.id) || []).some((m) => !m.result && m.matchday === currentDay)) ? h('span', { class: 'br-now' }, 'En juego') : null,
+        h('small', null, roundHint(rd))),
+      h('div', { class: 'bracket-ties' },
+        pairs.map((pair) => h('div', { class: `bracket-pair${pair.length === 2 ? ' is-paired' : ''}` },
+          pair.map((tie) => h('div', { class: 'tie-wrap' }, tieCard(tie, rd)))))),
+    );
+  });
+
+  const bracket = h('div', { class: 'bracket' }, roundEls);
+  const chips = st.rounds.map((rd) => h('button', {
+    class: `br-chip${rd.index === open ? ' is-on' : ''}`,
+    type: 'button',
+    'aria-label': `Ver ${rd.name}`,
+    onclick: (e) => {
+      for (const b of e.currentTarget.parentElement.children) b.classList.toggle('is-on', b === e.currentTarget);
+      for (const el of roundEls) el.classList.toggle('is-open', el === roundEls[rd.index]);
+    },
+  }, rd.name));
+
+  const championId = tiesOf(lastIndex)[0]?.winnerId;
+  const champion = championId && state.teams.get(championId);
+  return h('div', { class: 'bracket-wrap' },
+    champion ? h('div', { class: 'bracket-champ' }, icon('trophy', 26), h('div', null, h('small', null, 'Campeón'), h('strong', null, champion.name))) : null,
+    h('div', { class: 'br-chips' }, chips),
+    h('div', { class: 'bracket-scroll' }, bracket));
+}

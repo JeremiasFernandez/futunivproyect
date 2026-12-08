@@ -1,3 +1,4 @@
+import { shownTeamElo } from '../core/elo.js';
 import { labelFields } from './teamOrganization.js';
 import { isImageURL } from '../core/assets.js';
 import { automaticArt } from '../core/identityArt.js';
@@ -83,12 +84,12 @@ export async function openTeamForm({ team = null } = {}) {
   const labels=labelFields(state,team);
   const nameInput = h('input', { type: 'text', value: team ? team.name : '', maxlength: 60, required: true, placeholder: 'Ej.: Racing de Avellaneda' });
   return formModal({
-    title: team ? 'Editar equipo' : 'Nuevo equipo',
+    title: team ? 'Editar equipo' : 'Crear club',
     submitLabel: team ? 'Guardar cambios' : 'Crear equipo',
     body: [
       field('Escudo', picker.el), labels.node,
       field('Nombre', nameInput),
-      h('p', { class: 'note' }, icon('star', 16), team ? ` ELO actual: ${Math.round(team.elo)}. Cambia solo con los resultados de los partidos.` : ` Todos los clubes arrancan con ${DEFAULT_ELO} de ELO. Después sube o baja solo, según los resultados.`),
+      h('p', { class: 'note' }, icon('star', 16), team ? ` ELO actual: ${Math.round(shownTeamElo(team.elo))}. Cambia solo con los resultados de los partidos.` : ` Todos los clubes arrancan con ${DEFAULT_ELO} de ELO. Después sube o baja solo, según los resultados.`),
     ],
     onSubmit: async () => {
       const data = { name: nameInput.value, image: picker.getValue(), labelIds:labels.values() };

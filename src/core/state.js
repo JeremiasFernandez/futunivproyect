@@ -11,7 +11,7 @@ export function createUniverseMeta(name, now = Date.now()) {
     schemaVersion: SCHEMA_VERSION,
     seq: 0,
     createdAt: now,
-    config: { departures: 'normal', departureMode: 'ask', matchBalance: 'normal' }, federationPrestige: 1,
+    config: { departures: 'normal', departureMode: 'ask', matchBalance: 'normal', retirement: true }, federationPrestige: 1,
   };
 }
 

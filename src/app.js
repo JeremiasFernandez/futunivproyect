@@ -1,4 +1,5 @@
 import { powersView } from './ui/powersParts.js';
+import { startView, shouldShowIntro } from './ui/universeIntro.js';
 import { templatesView } from './ui/views/templates.js';
 import { app } from './ui/app-context.js';
 import { h, replace, toast } from './ui/dom.js';
@@ -41,6 +42,7 @@ function parseRoute() {
   if (parts[0] === 'u' && parts[1]) {
     const uid = parts[1];
     const section = parts[2] || 'teams';
+    if (section === 'start') return { name: 'start', uid };
     if (section === 'teams') return { name: 'teams', uid };
     if (section === 'team' && parts[3]) return { name: 'team', uid, id: parts[3], tab: parts[4] };
     if (section === 'person' && parts[3]) return { name: 'person', uid, id: parts[3], tab: parts[4] };
@@ -120,7 +122,15 @@ async function render() {
       node = route.name === 'templates' ? await templatesView() : await homeView();
     } else {
       await ensureSession(route.uid);
-      if (route.name === 'teams') node = teamsView();
+      // Un universo recién creado pasa primero por la introducción, y no se puede saltear.
+      const intro = shouldShowIntro(app.session.state);
+      if (intro !== (route.name === 'start')) {
+        const target = `#/u/${route.uid}/${intro ? 'start' : 'teams'}`;
+        history.replaceState(null, '', target);
+        route.name = intro ? 'start' : 'teams';
+      }
+      if (route.name === 'start') node = startView();
+      else if (route.name === 'teams') node = teamsView();
       else if (route.name === 'team') node = teamView(route.id, route.tab);
       else if (route.name === 'person') node = personView(route.id, route.tab);
       else if (route.name === 'comps') node = competitionsView();
@@ -186,6 +196,7 @@ async function main() {
     return;
   }
   app.library = new Library(app.backend);
+  app.closeSession = closeSession;
   app.refresh = () => {
     const y = window.scrollY;
     return render().then(() => window.scrollTo(0, y));

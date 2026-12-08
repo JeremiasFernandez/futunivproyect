@@ -10,7 +10,7 @@ import { currentMatchday, seasonMatches, seasonStandings } from './compQueries.j
 import { getSeason, knockoutDecision, recordMatchResult } from './seasons.js';
 import { membersOf } from './selectors.js';
 import { createRng } from './prng.js';
-import { formFactor, cardFactor, isMufa, bigMatch, lifeOf, isInjured, rollInjuries } from './lives.js';
+import { formFactor, cardFactor, isMufa, bigMatch, lifeOf, isInjured, rollInjuries, agedEloChange } from './lives.js';
 import { teamFanLevel, crowdEdge } from './fans.js';
 import { coachTrait } from './coachLife.js';
 import { philosophyOf, chooseStyle, styleDuel, styleTune, RPS_EDGE, isProdigy, prodigyStyle } from './coachStyle.js';
@@ -36,6 +36,9 @@ const between = (rng, min, max) => min + rng.int(max - min + 1);
 const choose = (rng, list) => list[rng.int(list.length)];
 const round2 = (n) => Math.round(n * 100) / 100;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+// Cada punto de media por encima (o debajo) del jugador inicial suma (o resta) 0,03 a la nota, hasta ±1,5.
+export const MEDIA_RATING_WEIGHT = 0.03;
+export const MEDIA_RATING_CAP = 1.5;
 // Las diferencias habituales apenas influyen en la suerte del partido.
 const luckBias = (elo, rivalElo) => Math.tanh(((elo - rivalElo) / 1000) ** 3);
 
@@ -260,6 +263,11 @@ export function simulateMatch(state, matchId) {
     for (const p of side.players) p.xg = round2(p.xg);
     side.stats.xg = round2(side.players.reduce((total, p) => total + p.xg, 0));
   }
+  const federation=prestigeOf(state);
+  // La media del jugador inclina su nota: los mejores suelen calificar más alto y los flojos más bajo.
+  // Se mide contra la media de un jugador recién creado (ELO inicial), que no recibe ni suma ni resta.
+  const baseMedia=playerMedia(DEFAULT_ELO, federation);
+  const mediaEdge=(p)=>clamp(MEDIA_RATING_WEIGHT*(playerMedia(p.eloBefore, federation)-baseMedia), -MEDIA_RATING_CAP, MEDIA_RATING_CAP);
   for (const [side, opponent] of [[home, away], [away, home]]) {
     const soloId = state.teams.get(side.teamId).soloPlayerId;
     for (const p of side.players) {
@@ -276,7 +284,8 @@ export function simulateMatch(state, matchId) {
         continue;
       }
       p.rating = round2(clamp(6 + variation * 2 * participation + 1.1 * p.goals + 0.75 * p.assists
-        + 0.22 * p.saves + 0.16 * p.tackles + 0.35 * (participation - 1) - 0.18 * p.yellows - (p.red ? 1.35 : 0) + 0.25 * p.form, 1, 10));
+        + 0.22 * p.saves + 0.16 * p.tackles + 0.35 * (participation - 1) - 0.18 * p.yellows - (p.red ? 1.35 : 0) + 0.25 * p.form
+        + mediaEdge(p) * participation, 1, 10));
     }
   }
   // Semilla separada para mantener la secuencia de resultados y calificaciones.
@@ -288,7 +297,6 @@ export function simulateMatch(state, matchId) {
   // El estadio pone el techo: si no entra más gente, no entra.
   const capacity=match.neutral?null:stadiumCapacity(state,state.teams.get(match.homeId));
   const attendance=Math.min(capacity??Infinity,Math.round(venueDraw*between(context,75,100)/100));
-  const federation=prestigeOf(state);
   for (const side of sides) {
     side.stats.distanceKm = round2(side.players.reduce((distance, p) => distance
       + (p.role === GOALKEEPER ? between(context, 4, 6) : between(context, 8, 12)) * p.minutes / 90, 0));
@@ -307,7 +315,7 @@ export function simulateMatch(state, matchId) {
     for (const p of side.players) {
       const change = state.teams.get(side.teamId).soloPlayerId === p.id
         ? soloEloDelta(p.eloBefore, average, side.stats.goals, opponent.stats.goals, p.rating)
-        : playerEloDelta({ elo: p.eloBefore, opponentAvgElo: average, matchRating: p.rating, minutes: p.minutes });
+        : agedEloChange(state.persons.get(p.id)?.life?.age, playerEloDelta({ elo: p.eloBefore, opponentAvgElo: average, matchRating: p.rating, minutes: p.minutes }));
       p.eloAfter = adjustElo(state, 'player', p.id, change);
       // Mismo cálculo que mediaOf, sin reconstruir el índice de pertenencias después de cada cambio de ELO.
       p.mediaAfter=playerMedia(p.eloAfter, federation, state.teams.get(side.teamId).soloPlayerId === p.id);

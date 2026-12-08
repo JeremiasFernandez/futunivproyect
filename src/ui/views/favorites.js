@@ -37,7 +37,7 @@ function coachCard(state, person, i) {
       h('p', { class: 'muted small' }, 'DT · ', `${life.age} años`),
       h('p', { class: 'fav-club' }, team ? [crest(state, team, 'sm'), teamLink(state, team.id)] : h('span', { class: 'muted' }, person.retired ? 'Retirado' : 'Sin club')),
       h('div', { class: 'fav-chips' }, reputationChip(state, person), coachMoodChip(life), team ? bondChip(life.bonds[team.id] ?? 0) : null),
-      coachTraitChips(life.traits),
+      coachTraitChips(life.traits, life.gifted),
       life.notes?.[0] ? h('p', { class: 'fav-note' }, life.notes[0].text) : null,
     ));
 }
@@ -54,7 +54,7 @@ function favoriteCard(state, person, i) {
       h('p', { class: 'muted small' }, roleLabel(person), ' · ', ageText(state, person, life)),
       h('p', { class: 'fav-club' }, team ? [crest(state, team, 'sm'), teamLink(state, team.id)] : h('span', { class: 'muted' }, person.retired ? 'Retirado' : 'Agente libre')),
       h('div', { class: 'fav-chips' }, moodChip(life), injuryChip(life), life.request ? h('a', { class: 'life-chip chip-wants-out', href: `#/u/${state.meta.id}/person/${person.id}` }, h('b', null, '🧳'), 'Quiere irse') : null, team ? bondChip(life.bonds[team.id] ?? 0) : null, eloTrend(state, person.id)),
-      traitChips(life.traits),
+      traitChips(life.traits, life.gifted),
       h('div', { class: 'fav-form' }, h('small', null, 'Últimos partidos'), form.length ? h('div', { class: 'fav-grades' }, form) : h('span', { class: 'muted small' }, 'Sin partidos todavía')),
       life.notes[0] ? h('p', { class: 'fav-note' }, life.notes[0].text) : null,
     ));

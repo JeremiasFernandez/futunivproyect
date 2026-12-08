@@ -9,11 +9,12 @@ import { coverMatch } from './universeEvents.js';
 import { livesAfterMatch } from './lives.js';
 import { coachLivesAfterMatch } from './coachLife.js';
 import { retiredToCoaches } from './coachOrigins.js';
-import { decisionsAfterMatch, youthAfterMatch } from './decisions.js';
+import { decisionsAfterMatch, youthAfterMatch, replaceRetiring } from './decisions.js';
 import { fansAfterMatch } from './fans.js';
 import { economyAfterMatch } from './economy.js';
 import { clubAfterMatch } from './clubLife.js';
 import { fillVacancies, coachSnapshot, evaluateCoaches, closeCoachSeason } from './coaches.js';
+import { marketCanComplete, freeAgentWindow, freeAgentsAfterMatch } from './freeAgentMarket.js';
 import { newId } from './ids.js';
 import { DomainError } from './errors.js';
 import { createRng } from './prng.js';
@@ -194,11 +195,14 @@ export function validateStart(state, season) {
   const ids = season.participantIds;
   const n = ids.length;
   if (n < 2) throw new DomainError('Hacen falta al menos 2 equipos para empezar.', 'NOT_ENOUGH_TEAMS');
+  // Un plantel incompleto no frena el arranque si los agentes libres alcanzan para completarlo:
+  // al empezar, el libro de pases le da lo que le falta.
+  const byMarket = marketCanComplete(state, ids);
   for (const id of ids) {
     const team = state.teams.get(id);
     if (!team || team.archived) throw new DomainError('Uno de los equipos ya no existe.', 'TEAM_NOT_FOUND');
     const c = completeness(state, id);
-    if (!c.complete) throw new DomainError(`${team.name} necesita ${c.missing.join(' y ')} para competir.`, 'TEAM_INCOMPLETE');
+    if (!c.complete && !byMarket) throw new DomainError(`${team.name} necesita ${c.missing.join(' y ')} para competir.`, 'TEAM_INCOMPLETE');
   }
   if (comp.kind === 'league') {
     if (cfg.relegateCount && cfg.qualifyCount + cfg.relegateCount > n) {
@@ -230,6 +234,7 @@ export function startSeason(state, seasonId) {
   const season = getSeason(state, seasonId);
   requireSetup(season);
   validateStart(state, season);
+  freeAgentWindow(state, season.participantIds, season.id);
   captureStartingSetup(state);
   const comp = state.competitions.get(season.competitionId);
   const rng = createRng(`${state.meta.seed}|${season.id}|${season.drawNonce}`);
@@ -526,6 +531,7 @@ export function recordMatchResult(state, matchId, result, report = null) {
   evaluateCoaches(state,season,match);
   if (season.status === 'finished') closeCoachSeason(state,season);
   fillVacancies(state);
+  if (season.status === 'active') freeAgentsAfterMatch(state,match);
   coverMatch(state,season,match);
   livesAfterMatch(state,match,season);
   coachLivesAfterMatch(state,match,season);
@@ -535,6 +541,7 @@ export function recordMatchResult(state, matchId, result, report = null) {
   clubAfterMatch(state,match,season);
   decisionsAfterMatch(state,match);
   youthAfterMatch(state,match,season);
+  replaceRetiring(state,match,season);
   return { seasonFinished: season.status === 'finished' };
 }
 

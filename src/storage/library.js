@@ -226,6 +226,7 @@ export class Library {
     const {kind,file}=await decodeSeed(text);
     if(kind==='full')return this.importGame(file,name);
     const data=startingSetup(this.unpack(file));
+    data.meta.config.retirement??=true;
     validateSnapshot(data);
     return this.saveCopy(data,cleanUniverseName(name??data.meta.name));
   }
@@ -233,6 +234,7 @@ export class Library {
   async useTemplate(file,name) {
     const data=startingSetup(this.unpack(file));
     data.meta.seed=newSeed();
+    data.meta.config.retirement??=true; // universo nuevo: retiro por edad activado salvo que la plantilla diga otra cosa
     validateSnapshot(data);
     return this.saveCopy(data,cleanUniverseName(name));
   }

@@ -55,7 +55,7 @@ test('los contratos se cuentan en temporadas de liga: las copas no los consumen;
     }
   }
   for(const st of first){
-    assert.ok(st.contract.renewals>=1 || st.endReason==='expired' || st.endReason==='dismissed' || st.endReason==='resigned');
+    assert.ok(st.contract.renewals>=1 || st.endReason==='expired' || st.endReason==='dismissed' || st.endReason==='resigned' || st.endReason==='retired'); // un DT de 64+ puede retirarse (tabla nueva)
     if(st.endReason==='expired') assert.ok(st.contract.exitReason);
   }
   const careers=coachCareers(s);

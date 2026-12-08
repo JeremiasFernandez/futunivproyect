@@ -1,9 +1,12 @@
+import { shownTeamElo } from '../../core/elo.js';
+import { greatnessScoreOf } from '../../core/greatness.js';
 import { yearOf, setSeasonYear } from '../../core/years.js';
 import { matchingLabelTeams } from '../../core/labelPlaces.js';
 import { QUALIFICATION_SCOPES, phaseRoutesFor } from '../../core/qualification.js';
 import { seasonTitles } from '../../core/titles.js';
 import { recentResults } from '../../core/standings.js';
-import { h, confirmDialog, replace, field, formModal } from '../dom.js';
+import { h, confirmDialog, replace, field, formModal, toast } from '../dom.js';
+import { placaFecha, placaTabla } from '../placas.js';
 import { app } from '../app-context.js';
 import { offerSolo } from '../soloTeam.js';
 import { universeShell } from '../shell.js';
@@ -17,6 +20,7 @@ import { guard } from '../actions.js';
 import { icon } from '../icons.js';
 import { rulesSummary } from './competition.js';
 import { activeTeams, completeness, tierOf } from '../../core/selectors.js';
+import { marketCanComplete } from '../../core/freeAgentMarket.js';
 import { activeCompetitions, openSeasonOf, seasonMatches, seasonTies, seasonStandings, currentMatchday, seasonHasResults, pointsOf } from '../../core/compQueries.js';
 import { availableLeagueTeams, addRemainingLeagueTeams, setSeasonParticipants, startSeason, resetSeason, discardSeason, validateStart, suggestParticipants } from '../../core/seasons.js';
 import { simulateMatch, simulateMatchday } from '../../core/simulation.js';
@@ -134,8 +138,11 @@ function setupSection(state, season, comp) {
   const sel = new Set(season.participantIds);
   const guaranteed = new Set(matchingLabelTeams(state,season.config));
   const added = new Map([...state.teams.keys()].map((id, i) => [id, i]));
-  const teams = activeTeams(state).map((t) => ({ ...t, roster: completeness(state, t.id), addedAt: t.createdSeq ?? added.get(t.id) ?? 0 }));
-  const SORTS = { name: ['Nombre', (a, b) => a.name.localeCompare(b.name, 'es')], elo: ['Mayor ELO', (a, b) => b.elo - a.elo || a.name.localeCompare(b.name, 'es')], recent: ['Recién agregados', (a, b) => b.addedAt - a.addedAt] };
+  // Un plantel incompleto que se puede completar con agentes libres cuenta como listo (ficha al empezar).
+  const rosterOf = (id) => { const c = completeness(state, id); return { ...c, fillable: !c.complete && marketCanComplete(state, [id]) }; };
+  const ready = (c) => c.complete || c.fillable;
+  const teams = activeTeams(state).map((t) => ({ ...t, roster: rosterOf(t.id), addedAt: t.createdSeq ?? added.get(t.id) ?? 0 }));
+  const SORTS = { name: ['Nombre', (a, b) => a.name.localeCompare(b.name, 'es')], elo: ['Mayor ELO', (a, b) => b.elo - a.elo || a.name.localeCompare(b.name, 'es')], level: ['Mayor nivel', (a, b) => greatnessScoreOf(state, b.id) - greatnessScoreOf(state, a.id) || b.elo - a.elo || a.name.localeCompare(b.name, 'es')], recent: ['Recién agregados', (a, b) => b.addedAt - a.addedAt] };
   const labels = labelsOf(state).filter((l) => teams.some((t) => t.labelIds?.includes(l.id)));
   if (!labels.some((l) => l.id === viewState.pickLabel)) viewState.pickLabel = '';
   const hasGroups = comp.kind === 'knockout' && season.config.groups > 0;
@@ -183,7 +190,7 @@ function setupSection(state, season, comp) {
     const on = sel.has(t.id);
     button.classList.toggle('is-on', on);
     button.setAttribute('aria-pressed', String(on));
-    button.disabled = guaranteed.has(t.id) && t.roster.complete;
+    button.disabled = guaranteed.has(t.id) && ready(t.roster);
     check.replaceChildren(...(on ? [icon('check', 16)] : []));
   }
   function drawGrid() {
@@ -196,21 +203,21 @@ function setupSection(state, season, comp) {
         const check = h('span', { class: 'pick-check', 'aria-hidden': true });
         const button = h(
           'button',
-          { class: 'pick-tile', type: 'button', title: c.complete ? '' : `Falta ${c.missing.join(' y ')}`,
+          { class: 'pick-tile', type: 'button', title: c.complete ? '' : c.fillable ? `Falta ${c.missing.join(' y ')}: lo ficha entre los agentes libres` : `Falta ${c.missing.join(' y ')}`,
             onclick: async () => {
               if(guaranteed.has(t.id)) {
-                if(!t.roster.complete && await offerSolo(t)) { t.roster=completeness(state,t.id);syncTile(t);status(); }
+                if(!ready(t.roster) && await offerSolo(t)) { t.roster=rosterOf(t.id);syncTile(t);status(); }
                 return;
               }
-              if(!sel.has(t.id) && !completeness(state,t.id).complete){
+              if(!sel.has(t.id) && !ready(rosterOf(t.id))){
                 if(!await offerSolo(t)) return;
-                t.roster=completeness(state,t.id);
+                t.roster=rosterOf(t.id);
                 button.title='Jugador único';button.querySelector('small').textContent='Jugador único';
               }
               if (sel.has(t.id)) sel.delete(t.id); else sel.add(t.id); syncTile(t); persist(); status(); if (review.getAttribute('aria-pressed') === 'true') drawGrid(); } },
           check,
           crest(state, t, 'md'),
-          h('span', { class: 'pick-text' }, h('strong', null, t.name), h('small', null, c.complete ? `ELO ${showElo(t.elo)}` : 'Plantel incompleto'), guaranteed.has(t.id) ? h('small',null,'Clasifica por '+(state.meta.config.clubLabels || []).filter(l=>season.config.qualifyingLabelIds.includes(l.id) && t.labelIds.includes(l.id)).map(l=>l.name).join(', ')) : null, season.divisionReasons ? h('small', null, season.divisionReasons[t.id] ?? 'Selección manual') : null),
+          h('span', { class: 'pick-text' }, h('strong', null, t.name), h('small', null, c.complete ? `ELO ${showElo(shownTeamElo(t.elo))}` : c.fillable ? 'Ficha agentes libres' : 'Plantel incompleto'), guaranteed.has(t.id) ? h('small',null,'Clasifica por '+(state.meta.config.clubLabels || []).filter(l=>season.config.qualifyingLabelIds.includes(l.id) && t.labelIds.includes(l.id)).map(l=>l.name).join(', ')) : null, season.divisionReasons ? h('small', null, season.divisionReasons[t.id] ?? 'Selección manual') : null),
           tierBadge(tierOf(state, t.id)),
         );
         tiles.set(t.id, { button, check });
@@ -221,7 +228,7 @@ function setupSection(state, season, comp) {
   }
   const syncSelection = () => { teams.forEach((t) => tiles.has(t.id) && syncTile(t)); persist(); status(); drawGrid(); };
   // "Elegir todos" y "Quitar todos" actúan sobre lo que se ve (búsqueda y etiqueta incluidas).
-  const all = () => { visible().forEach((t) => t.roster.complete && sel.add(t.id)); syncSelection(); };
+  const all = () => { visible().forEach((t) => ready(t.roster) && sel.add(t.id)); syncSelection(); };
   const none = () => { visible().forEach((t) => !guaranteed.has(t.id) && sel.delete(t.id)); syncSelection(); };
   drawGrid();
   status();
@@ -329,6 +336,7 @@ function tableTab(state, season) {
   const legend = h('div', { class: 'legend' }, c.qualifyCount ? h('span', { class: 'legend-item zone-q' }, state.competitions.get(c.qualifyTargetId)?.name || 'Clasificación principal') : null, c.secondaryEnabled ? h('span', {class:'legend-item zone-secondary'}, state.competitions.get(c.secondaryTargetId)?.name || 'Clasificación secundaria') : null, c.relegateCount ? h('span', { class: 'legend-item zone-r' }, 'Descienden') : null);
   const routeLegend=h('div',{class:'legend'});
   const table=h('div',{class:'quick-sim-table'});
+  let lastRows = [];
   const render=()=>{
     const phase = phases.find(p => p.id === phaseSelect.value);
     const matches = phase ? playedMatches.filter(m => m.matchday >= phase.first && m.matchday <= phase.last) : playedMatches;
@@ -343,6 +351,7 @@ function tableTab(state, season) {
 
       rows=computeVenueStandings(season.participantIds,matches,view,pointsOf(season,'league'),new Map([...state.teams.values()].map(t=>[t.id,t.name])));
     }
+    lastRows = rows;
     replace(table,standingsTable(state,rows,{routes, layout:layout.select.value, form:recentResults(matches,view), previous:previousPositions(state, season, matches, view), leagueLeader:!phase?.finalOrder && season.status!=='finished',qualify:official?c.qualifyCount:0,secondary:official&&c.secondaryEnabled?c.secondaryCount:0,relegate:official?c.relegateCount:0,championId:view==='global' ? (phase?.award?.teamId ?? (official ? season.championId : null)) : null}));
   };
   const controls=h('div',{class:'table-view-tabs','role':'group','aria-label':'Vista de tabla'},[['global','Global'],['home','Local'],['away','Visitante']].map(([id,label])=>h('button',{class:'btn btn-small',type:'button','aria-pressed':String(view===id),onclick:e=>{view=id;controls.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget)));render();}},label)));
@@ -353,7 +362,12 @@ function tableTab(state, season) {
     h('h2', null, 'Tabla de posiciones'),
     quickSimBar(state, season),
     phases.length ? h('label',{class:'standings-layout'},'Tabla del torneo', phaseSelect) : null,
-    h('div',{class:'standings-toolbar'},controls,layout.label), table,
+    h('div',{class:'standings-toolbar'},controls,layout.label,
+      shareButton('Compartir tabla', () => placaTabla(state, {
+        kicker: `${state.competitions.get(season.competitionId)?.name ?? ''} · ${season.label}`,
+        title: playedMatches.length ? `Tabla · Fecha ${playedMatches.at(-1).matchday}` : 'Tabla de posiciones',
+        rows: lastRows,
+      }))), table,
     legend, routeLegend,
   );
 }
@@ -390,6 +404,23 @@ function bracketTab(state, season) {
   };
   return h('section', { class: 'panel' }, h('h2', { id: 'bracket-title', tabindex: '-1' }, 'Cuadro'), host,
     bracketView(state, season, seasonTies(state, season.id), simulate, currentMatchday(state, season)));
+}
+
+// Botón para compartir una placa. Avisa qué pasó y deja el botón listo de nuevo.
+function shareButton(label, build) {
+  const button = h('button', { class: 'btn btn-small', type: 'button', onclick: async () => {
+    button.disabled = true;
+    try {
+      const how = await build();
+      if (how === 'descargada') toast('Imagen descargada.', 'ok');
+      else if (how === 'compartida') toast('Imagen compartida.', 'ok');
+    } catch (err) {
+      toast(err?.message || 'No se pudo generar la imagen.', 'error');
+    } finally {
+      button.disabled = false;
+    }
+  } }, icon('share', 16), label);
+  return button;
 }
 
 function dateTitle(season, md) {
@@ -460,7 +491,13 @@ function fixtureTab(state, season) {
   const content = h('div', { class: 'fixture-content', id: `fixture-content-${sel}` },
     host, h('div', { class: 'fixture-games' },
       controls,
-      played ? h('h3', { class: 'fixture-results-title' }, played === list.length ? 'Resultados de la fecha' : `${played} de ${list.length} partidos finalizados`) : null,
+      played ? h('div', { class: 'fixture-results-head' },
+        h('h3', { class: 'fixture-results-title' }, played === list.length ? 'Resultados de la fecha' : `${played} de ${list.length} partidos finalizados`),
+        shareButton('Compartir fecha', () => placaFecha(state, {
+          kicker: `${state.competitions.get(season.competitionId)?.name ?? ''} · ${season.label}`,
+          title: dateTitle(season, sel),
+          matches: list,
+        }))) : null,
       list.length ? h('div', { class: 'matches' }, list.map((m) => matchCard(state, season, m, canPlay ? (match, button) => play({ match, button }) : null, context?.cards.get(m.id)))) : playoff
         ? emptyState('Fecha de desempate', (cur === null || cur > sel) ? 'La ronda se resolvió sin desempates.' : 'Solo se juega si alguna serie de la ronda termina empatada en el global.', null, 'pitch')
         : emptyState('Todavía no se conocen estos partidos', 'Se definen cuando terminen los cruces anteriores.', null, 'pitch'),

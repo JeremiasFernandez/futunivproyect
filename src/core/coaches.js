@@ -1,6 +1,6 @@
 import { seasonTitles } from './titles.js';
 import { historyIndex } from './statistics.js';
-import { isCoach } from './constants.js';
+import { isCoach, isPlayerRole } from './constants.js';
 import { DEFAULT_ELO, HOME_ADVANTAGE_ELO } from './constants.js';
 import { expectedScore } from './elo.js';
 import { createRng } from './prng.js';
@@ -19,6 +19,8 @@ import { importanceOf } from './importance.js';
 import { coachLifeOf, coachTrait, coachMilestone, coachTitle, ageCoaches, feticheFollows, originClub, migrateCoachLives } from './coachLife.js';
 import { movePerson } from './transfers.js';
 import { appointInterim, interimMatch, refillCoachMarket } from './coachOrigins.js';
+import { bondIndex } from './lives.js';
+import { yearOf } from './years.js';
 import { isCup, cupGoal, cupReached, cupGap } from './coachGoals.js';
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -54,6 +56,9 @@ function recentForm(state, teamId) {
 // reputación acorde a su tamaño: los grandes van por los mejores. Un DT de mucha reputación no agarra
 // un club chico (salvo que lleve mucho tiempo sin trabajo) y un club tiene que poder pagarle el sueldo.
 // Un grande con el banco vacío puede ir a buscar a un DT que está trabajando en un club mucho más chico.
+// La experiencia (partidos dirigidos) también suma. Cuando el universo ya tiene historia, un grande no le da
+// el banco a un debutante (salvo que sea ídolo o hijo del club): prefiere robar uno o poner un interino.
+export const ROOKIE_GAMES = 20;
 export function fillVacancies(state) {
   const vacant=t=>!t.soloPlayerId && !t.archived && !headCoachOf(state,t.id);
   const queue=[...state.teams.values()].filter(vacant);
@@ -67,6 +72,7 @@ export function fillVacancies(state) {
   const ranks=gloryRanks(state), rank=id=>ranks.get(id)??1;
   queue.sort((a,b)=>rank(a.id)-rank(b.id));
   const taken=new Set();
+  const seasoned=[...state.seasons.values()].some(s=>s.status==='finished');
   for (let i=0;i<queue.length;i++) {
     const team=queue[i];
     if (!vacant(team)) continue;
@@ -80,17 +86,24 @@ export function fillVacancies(state) {
       // Un DT recién echado (o que renunció) se toma un respiro antes de volver a firmar.
       if ((last?.endReason==='dismissed' || last?.endReason==='resigned') && waiting<12) continue;
       const rep=reputationOf(state,p);
+      if (!canAfford(state,team,coachSalary(rep))) continue;
       if (!cheapest || rep<cheapest.rep) cheapest={p,rep};
       const home=coachTrait(state,p,'hijoDelClub') && originClub(state,p.id)===team.id;
       if (!home && rep>target+600+Math.min(waiting,300)*2) continue; // "es poco club para mí"
-      if (!canAfford(state,team,coachSalary(rep))) continue;
-      const score=Math.abs(rep-target)/500+rng.next()*0.42-Math.min(waiting/500,0.2);
+      const played=coachLifeOf(state,p).played ?? 0;
+      const idol=home || bondIndex(p.life?.bonds?.[team.id] ?? 0)>=6;
+      const rookie=seasoned && played<ROOKIE_GAMES && !idol;
+      if (rookie && r<0.25) continue; // un grande no apuesta por un debutante
+      const score=Math.abs(rep-target)/500+rng.next()*0.42-Math.min(waiting/500,0.2)
+        -Math.min(played,200)/1000+(rookie && r<0.5 ? 0.5 : 0);
       if (!best || score<best.score) best={p,rep,score};
     }
-    if (r<0.25 && best) {
+    if (r<0.25 && (best || (seasoned && hadCoach.has(team.id)))) {
       const poach=poachCandidate(state,team,r,best?.rep??0,ranks,rng);
       if (poach) { queue.push(state.teams.get(poach.teamId)); continue; }
     }
+    // Sin nadie que le sirva, un grande pone un interino (un ídolo retirado o el ayudante) antes que un debutante.
+    if (!best && r<0.25 && seasoned && hadCoach.has(team.id) && appointInterim(state,team.id,state.meta.seq)) continue;
     const pick=best ?? cheapest;
     if (!pick) continue;
     hireCoach(state,pick.p.id,team.id);
@@ -430,8 +443,56 @@ export function closeCoachSeason(state,season) {
     if (coach && isCoach(coach)) coachTitle(state,coach,{...title,competitionId:title.competitionId ?? season.competitionId},season.finishedSeq ?? state.meta.seq);
   }
   pickCoachOfSeason(state,season);
-  ageCoaches(state,season);
+  // Si se retiraron DT por edad y el mercado quedó con menos de 4 libres, llegan DT nuevos.
+  if (ageCoaches(state,season).length) {
+    const free=[...state.persons.values()].filter(p=>isCoach(p) && !p.archived && !p.retired && !activeStintOf(state,p.id)).length;
+    refillCoachMarket(state,4,free);
+  }
+  retireIdleCoaches(state);
   state.put('seasons',season);
+}
+
+// ---------- Retiro por falta de trabajo ----------
+// Un DT libre que pasa muchos años sin club cuelga el buzo. Cuanta menos reputación, antes se cansa:
+// hasta 300 → 2 años, hasta 500 → 4, hasta 1000 → 5, menos de 2000 → 8. Con 2000 o más, nunca.
+// Los años se cuentan por temporadas de liga terminadas (un año con varias divisiones cuenta una vez).
+export function idleLimit(rep) {
+  if (rep>=2000) return Infinity;
+  return rep<=300 ? 2 : rep<=500 ? 4 : rep<=1000 ? 5 : 8;
+}
+
+export function idleYears(state,person,leagueYears=finishedLeagueYears(state)) {
+  const last=state.index().stintsByPerson.get(person.id)?.filter(s=>isCoach(s)).at(-1);
+  // Sin etapas como DT: cuenta desde que empezó a ser DT (un ex jugador, desde que colgó los botines).
+  const debut=person.coachLife?.milestones?.find(m=>m.kind==='debut')?.seq;
+  const since=last ? (last.toSeq ?? Infinity) : (debut ?? person.createdSeq ?? 0);
+  return new Set(leagueYears.filter(y=>y.startedSeq>=since).map(y=>y.year)).size;
+}
+
+function finishedLeagueYears(state) {
+  return [...state.seasons.values()].filter(s=>s.status==='finished' && s.structure?.kind==='league')
+    .map(s=>({year:yearOf(s),startedSeq:s.startedSeq ?? 0}));
+}
+
+export function retireIdleCoaches(state) {
+  const years=finishedLeagueYears(state);
+  if (!years.length) return [];
+  const out=[];
+  for (const person of state.persons.values()) {
+    if (!isCoach(person) || person.archived || person.retired || isPlayerRole(person.role) || activeStintOf(state,person.id)) continue;
+    const rep=reputationOf(state,person), idle=idleYears(state,person,years);
+    if (idle<idleLimit(rep)) continue;
+    const life=coachLifeOf(state,person);
+    person.retired=true;
+    life.milestones.unshift({seq:state.meta.seq,kind:'retired',teamId:null,text:`Se retiró después de ${idle} años sin club`});
+    state.put('persons',person);
+    out.push(person);
+    // Solo es noticia si era una figura (2000 o más) o si está en favoritos.
+    publish(state,`dt-retiro-${person.id}`,'Banquillos',`${person.name} se retira`,
+      `Después de ${idle} años sin conseguir club, ${person.name} deja la dirección técnica. Dirigió ${life.played} partidos${life.titles ? ` y ganó ${life.titles} títulos` : ''}.`,
+      null,person.id,{minor:rep>=2000 ? false : 'fav'});
+  }
+  return out;
 }
 
 // DT de la temporada: en cada liga, el que más superó su objetivo (el título suma).

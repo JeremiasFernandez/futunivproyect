@@ -3,6 +3,7 @@ const NS = 'http://www.w3.org/2000/svg';
 
 const PATHS = {
   teams: ['M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z'],
+  share: ['M12 15V3', 'M8 7l4-4 4 4', 'M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6'],
   transfer: ['M4 8h13M13 4l4 4-4 4', 'M20 16H7M11 12l-4 4 4 4'],
   free: ['M9 11a4 4 0 100-8 4 4 0 000 8z', 'M2 21c0-4 3-6 7-6s7 2 7 6', 'M19 8v6M16 11h6'],
   gear: [

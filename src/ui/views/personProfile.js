@@ -1,4 +1,5 @@
 import { personPowerButton } from '../powersParts.js';
+import { scratchCards } from '../traitDeckParts.js';
 import { isCoach } from '../../core/constants.js';
 import { coachProfile } from './coaches.js';
 import { h, confirmDialog } from '../dom.js';
@@ -85,7 +86,8 @@ export function personView(personId, tab) {
         cl && team ? quickFact('Con la hinchada', bondChip(cl.bonds[team.id] ?? 0)) : null,
         cl ? quickFact('PJ · Títulos', `${cl.played} · ${cl.titles}`) : null,
       ),
-      life ? traitChips(life.traits) : cl ? coachTraitChips(cl.traits) : null,
+      life ? traitChips(life.traits, life.gifted) : cl ? coachTraitChips(cl.traits, cl.gifted) : null,
+      person.archived ? null : scratchCards(state, person),
       person.archived ? null : h(
         'div',
         { class: 'banner-actions' },

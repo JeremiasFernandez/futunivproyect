@@ -153,6 +153,9 @@ export function interimMatch(state, stint, margin, seq) {
 export function retiredToCoaches(state, match, season) {
   if (season.status !== 'finished' || season.structure?.kind !== 'league' || lastPlayedId(state, season) !== match.id) return [];
   const out = [];
+  // Freno: si ya sobran DT libres (tantos como clubes), solo se animan los ídolos y los líderes, y menos.
+  const clubs = [...state.teams.values()].filter((t) => !t.archived && !t.soloPlayerId && !t.national).length;
+  let free = [...state.persons.values()].filter((p) => isCoach(p) && !p.archived && !p.retired && !activeStintOf(state, p.id)).length;
   for (const person of state.persons.values()) {
     if (!person.retired || person.archived || person.coachChecked || !isPlayerRole(person.role) || !person.life) continue;
     const retiredAt = person.life.milestones?.find((m) => m.kind === 'retired');
@@ -160,8 +163,11 @@ export function retiredToCoaches(state, match, season) {
     person.coachChecked = true;
     const life = person.life;
     const idol = Object.values(life.bonds ?? {}).some((b) => bondIndex(b) >= 6);
-    const chance = 0.12 + (life.traits.includes('lider') ? 0.25 : 0) + (idol ? 0.2 : 0) + Math.min(0.2, (life.apps ?? 0) / 1500);
-    if (createRng(`${state.meta.seed}|${person.id}|quiere-dirigir`).next() < chance) out.push(becomeCoach(state, person, { seq: season.finishedSeq ?? state.meta.seq }));
+    const leader = life.traits.includes('lider');
+    const crowded = free >= Math.max(4, clubs);
+    const chance = crowded ? (idol || leader ? 0.15 : 0)
+      : 0.12 + (leader ? 0.25 : 0) + (idol ? 0.2 : 0) + Math.min(0.2, (life.apps ?? 0) / 1500);
+    if (createRng(`${state.meta.seed}|${person.id}|quiere-dirigir`).next() < chance) { out.push(becomeCoach(state, person, { seq: season.finishedSeq ?? state.meta.seq })); free++; }
     else state.put('persons', person);
   }
   return out;

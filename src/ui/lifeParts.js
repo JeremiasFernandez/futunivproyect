@@ -33,8 +33,12 @@ export function bondChip(score, { short = false } = {}) {
   return h('span', { class: `life-chip bond-${level.id}`, title: `Vínculo ${Math.round(score)}` }, h('b', null, level.emoji), short ? null : level.label);
 }
 
-export function traitChips(traits) {
-  return h('ul', { class: 'trait-chips' }, traits.map((key) => h('li', { class: 'trait-chip', title: TRAITS[key].text }, h('b', null, TRAITS[key].emoji), TRAITS[key].label)));
+// Los rasgos regalados (gifted) llevan borde dorado y la marca ✨ para distinguirlos de los de nacimiento.
+export function traitChips(traits, gifted = []) {
+  return h('ul', { class: 'trait-chips' }, traits.map((key) => {
+    const g = gifted.includes(key);
+    return h('li', { class: `trait-chip${g ? ' is-gifted' : ''}`, title: g ? `${TRAITS[key].text} (regalado)` : TRAITS[key].text }, h('b', null, TRAITS[key].emoji), TRAITS[key].label, g ? h('span', { class: 'gift-mark', 'aria-label': 'regalado' }, '✨') : null);
+  }));
 }
 
 function meter(value, className) {
@@ -75,9 +79,9 @@ export function bondPanel(state, person, life, teamId) {
 
 export function traitsPanel(state, person, life) {
   return h('section', { class: 'panel life-card' }, h('p', { class: 'life-card-kicker' }, 'Personalidad'),
-    h('ul', { class: 'trait-list' }, life.traits.map((key) => h('li', null, h('span', { class: 'life-emoji-sm', 'aria-hidden': 'true' }, TRAITS[key].emoji),
-      h('div', null, h('strong', null, TRAITS[key].label), h('small', null, TRAITS[key].text))))),
-    h('p', { class: 'muted small' }, isEternal(state, person) ? 'Jugador eterno: no envejece. Su suerte depende de cada partido.' : 'Los rasgos vienen de nacimiento y no cambian.'));
+    h('ul', { class: 'trait-list' }, life.traits.map((key) => { const g = (life.gifted ?? []).includes(key); return h('li', { class: g ? 'is-gifted' : null }, h('span', { class: 'life-emoji-sm', 'aria-hidden': 'true' }, TRAITS[key].emoji),
+      h('div', null, h('strong', null, TRAITS[key].label, g ? h('span', { class: 'gift-tag' }, '✨ regalado') : null), h('small', null, TRAITS[key].text))); })),
+    h('p', { class: 'muted small' }, isEternal(state, person) ? 'Jugador eterno: no envejece. Su suerte depende de cada partido.' : 'Los rasgos de nacimiento no cambian. Los marcados con ✨ se los regalaste vos desde Poderes.'));
 }
 
 export function ageText(state, person, life) {

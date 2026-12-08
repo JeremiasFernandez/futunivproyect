@@ -2,7 +2,7 @@
 
 export const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-export const APP_VERSION = '0.15.2';
+export const APP_VERSION = '0.16.0';
 
 export const SCHEMA_VERSION = 3;
 export const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -45,6 +45,9 @@ export const ELO_SCALE = 400;
 export const TEAM_ELO_K = 8; // cambios chicos: un partido entre iguales mueve ±4
 export const PLAYER_ELO_K = 40; // Una nota 8 contra un rival equivalente suma 10 puntos en 90 minutos.
 export const HOME_ADVANTAGE_ELO = 30;
+// El ELO de los clubes se muestra estirado alrededor de 500: cada punto real vale 4 en pantalla.
+// Los partidos siguen usando el valor guardado, así que estirar la escala no cambia ningún resultado.
+export const TEAM_ELO_STRETCH = 4;
 
 // ---------- Competiciones ----------
 export const COMP_KINDS = { league: 'Liga', knockout: 'Eliminatoria' };

@@ -29,7 +29,7 @@ export async function homeView() {
         await guard(async () => {
           const entry = await app.library.create(nameInput.value);
           celebrate({ kicker: 'Nueva partida', title: entry.name, subtitle: 'Tu universo está listo', visual: h('div', { class: 'big-ball' }, icon('ball', 76)), sound: 'newgame' });
-          app.go(`#/u/${entry.id}/teams`);
+          app.go(`#/u/${entry.id}/start`);
         });
       },
     },
@@ -100,16 +100,29 @@ function universeSlot(entry, i) {
       'div',
       { class: 'actions actions-wrap' },
       h('a', { class: 'btn btn-primary', href: `#/u/${entry.id}/teams` }, 'Entrar'),
-      h('button', { class: 'btn btn-small', type: 'button', onclick: () => renameUniverse(entry) }, 'Renombrar'),
-      h('button', { class: 'btn btn-small', type: 'button', onclick: () => duplicateUniverse(entry) }, 'Duplicar'),
-      h('button',{class:'btn btn-small',type:'button',onclick:()=>guard(async()=>{
-        const data=await app.library.exportGame(entry.id);
-        await downloadGame(data,entry.name);
-      })},'Exportar'),
-      h('button',{class:'btn btn-small',type:'button',onclick:()=>guard(()=>shareDialog(entry))},'Compartir y backups'),
-      h('button', { class: 'btn btn-small btn-danger-outline', type: 'button', onclick: () => deleteUniverse(entry) }, 'Eliminar'),
+      h('button', { class: 'btn btn-small', type: 'button', 'aria-haspopup': 'dialog', onclick: () => universeOptions(entry) }, 'Opciones'),
     ),
   );
+}
+
+// Todo lo que no es entrar: renombrar, duplicar, exportar, compartir y eliminar.
+function universeOptions(entry) {
+  const run = (fn) => () => { modal.close(); fn(); };
+  const tile = (emoji, title, text, onclick, extra = '') => h('button', { class: `more-tile${extra}`, type: 'button', onclick },
+    h('span', { class: 'more-tile-art', 'aria-hidden': 'true' }, emoji), h('strong', null, title), h('small', null, text));
+  const modal = openModal({
+    title: `Opciones · ${entry.name}`,
+    wide: true,
+    content: h('div', { class: 'more-grid' },
+      tile('✏️', 'Renombrar', 'Cambiale el nombre a la partida.', run(() => renameUniverse(entry))),
+      tile('📄', 'Duplicar', 'Hacé una copia para probar sin tocar la original.', run(() => duplicateUniverse(entry))),
+      tile('💾', 'Exportar', 'Descargá la partida en un archivo para guardarla o pasarla.', run(() => guard(async () => {
+        const data = await app.library.exportGame(entry.id);
+        await downloadGame(data, entry.name);
+      }))),
+      tile('🔗', 'Compartir y backups', 'Generá un seed para compartir o guardá una copia de seguridad.', run(() => guard(() => shareDialog(entry)))),
+      tile('🗑️', 'Eliminar', 'Borrá la partida de este dispositivo.', run(() => deleteUniverse(entry)), ' more-tile-danger')),
+  });
 }
 
 async function renameUniverse(entry) {

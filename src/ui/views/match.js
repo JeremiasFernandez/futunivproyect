@@ -1,38 +1,21 @@
-import { mediaBadge } from '../components.js';
 import { derbyBadge } from '../derbies.js';
 import { h } from '../dom.js';
 import { app } from '../app-context.js';
 import { universeShell } from '../shell.js';
-import { emptyState, crest, link } from '../components.js';
+import { emptyState, crest, link, tierBadge, showElo } from '../components.js';
 import { matchLabel } from '../compParts.js';
 import { icon } from '../icons.js';
-import { ROLES } from '../../core/constants.js';
 import { currentMatchday } from '../../core/compQueries.js';
 import { simulateMatch } from '../../core/simulation.js';
-import { EVENT_TEXT } from '../matchPlayback.js';
 import { runBroadcast } from '../broadcast.js';
 import { pinFixtureDate } from '../fixtureDate.js';
-import { bestOf } from '../../core/history.js';
 import { statNumber } from '../statsParts.js';
-import { qualityPanel } from '../qualityParts.js';
+import { qualityPanel, qualityBadge } from '../qualityParts.js';
+import { tierOf } from '../../core/selectors.js';
 import { STYLES, PHILOSOPHIES, styleDuel } from '../../core/coachStyle.js';
-const metrics = [
-  ['Posesión', 'possession', '%'], ['Tiros', 'shots'], ['Tiros al arco', 'onTarget'], ['Goles esperados (xG)', 'xg'],
-  ['Faltas', 'fouls'], ['Córners', 'corners'], ['Atajadas', 'saves'], ['Distancia recorrida', 'distanceKm', ' km'],
-];
-const decimal = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 });
-const eloText = (p) => `${decimal.format(p.eloBefore)} → ${decimal.format(p.eloAfter)}`;
-
-function statsTable(home, away, attendance) {
-  return h('section', { class: 'panel' }, h('h2', null, 'Estadísticas del partido'),
-    Number.isFinite(attendance) ? h('p', { class: 'muted' }, 'Público · ', statNumber(attendance), ' espectadores') : null,
-    h('div', { class: 'table-wrap' }, h('table', { class: 'match-stats' },
-      h('thead', null, h('tr', null, h('th', { scope: 'col' }, home.name), h('th', { scope: 'col' }, 'Estadística'), h('th', { scope: 'col' }, away.name))),
-      h('tbody', null, metrics.map(([label, key, suffix = '']) => h('tr', null,
-        h('td', null, Number.isFinite(home.stats[key]) ? statNumber(home.stats[key]) + suffix : '—'), h('th', { scope: 'row' }, label),
-        h('td', null, Number.isFinite(away.stats[key]) ? statNumber(away.stats[key]) + suffix : '—'))),
-      h('tr', null, h('td', null, eloText(home)), h('th', { scope: 'row' }, 'ELO'), h('td', null, eloText(away)))))));
-}
+import { matchStory } from '../../core/matchStory.js';
+import { shownTeamElo, shownTeamEloDelta, expectedScore } from '../../core/elo.js';
+import { scoreHero, storyCard, momentumBar, eventFeed, shootoutBoard, heroPlayerCard, statBars, eloSwing, pitchView, playerSheet } from '../matchCenter.js';
 
 // La pizarra: qué estilo eligió cada DT y quién ganó el piedra, papel o tijera.
 function tacticsPanel(state, report) {
@@ -50,31 +33,6 @@ function tacticsPanel(state, report) {
     h('p', { class: 'muted small' }, text));
 }
 
-function playerTable(state, side) {
-  const columns = ['Jugador', 'Minutos', 'Nota', 'Goles', 'Asist.', 'xG', 'Tiros', 'Al arco', 'Atajadas', 'Entradas', 'Faltas', 'TA', 'TR', 'Media'];
-  return h('section', { class: 'panel' }, h('h2', null, side.name),
-    side.coach ? h('p', { class: 'muted' }, 'DT · ', link(`#/u/${state.meta.id}/person/${side.coach.id}`, side.coach.name), side.style ? ` · ${STYLES[side.style].emoji} ${STYLES[side.style].label}` : '', side.philo ? ` (${PHILOSOPHIES[side.philo].emoji} ${PHILOSOPHIES[side.philo].label})` : '') : null,
-    h('div', { class: 'table-wrap' }, h('table', { class: 'match-stats player-match-stats' },
-      h('thead', null, h('tr', null, columns.map((label) => h('th', { scope: 'col' }, label)))),
-      h('tbody', null, side.players.map((p) => h('tr', null,
-        h('th', { scope: 'row' }, link(`#/u/${state.meta.id}/person/${p.id}`, p.name), h('small', { class: 'muted' }, ROLES[p.role].label)),
-        [p.minutes, decimal.format(p.rating), p.goals, p.assists, statNumber(p.xg), p.shots, statNumber(p.onTarget), p.saves, p.tackles,
-          p.fouls, p.yellows, Number(!!p.red), p.mediaAfter ? mediaBadge(p.mediaAfter) : '—'].map((value) => h('td', null, value))))))));
-}
-
-function matchTimeline(report) {
-  const names = new Map(report.sides.flatMap((side) => [[side.teamId, side.name], ...side.players.map((p) => [p.id, p.name])]));
-  const eventList = (events) => h('ol', { class: 'match-events' }, events.map((e) => h('li', null,
-    h('b', null, e.kick ? `Tiro ${e.kick}` : `${e.minute}′`),
-    h('span', null, `${EVENT_TEXT[e.type]} · ${names.get(e.playerId)}`, e.assistId ? ` (asistencia de ${names.get(e.assistId)})` : e.saved ? ' (atajado)' : '', h('small', { class: 'muted' }, names.get(e.teamId))))));
-  const regular = report.events.filter((e) => !e.kick);
-  const shootout = report.events.filter((e) => e.kick);
-  return h('section', { class: 'panel' }, h('h2', null, 'Acontecimientos'),
-    regular.length ? eventList(regular) : h('p', { class: 'muted' }, 'Sin goles, penales ni tarjetas.'),
-    shootout.length ? [h('h3', null, 'Tanda de penales'), eventList(shootout)] : null,
-    report.coachDepartures.map((c) => h('p', { class: 'callout callout-warn' }, `${c.name} ${c.reason === 'resigned' ? 'renunció al cargo de DT de' : 'fue despedido como DT de'} ${names.get(c.teamId)}.`)));
-}
-
 function injuryReport(state, report) {
   if (!report.injuries?.length) return null;
   return h('section', { class: 'panel injury-report' }, h('h2', null, 'Parte médico'),
@@ -84,44 +42,104 @@ function injuryReport(state, report) {
       h('small', { class: 'muted' }, ` (${state.teams.get(i.teamId)?.name ?? ''})`)))));
 }
 
+// Previa de un partido sin jugar: ELO, tier y cómo vienen los dos.
+function previewPanel(state, match) {
+  const recent = (teamId) => [...state.matches.values()].filter((m) => m.result && (m.homeId === teamId || m.awayId === teamId)).slice(-5).map((m) => {
+    const mine = m.homeId === teamId ? m.result.home : m.result.away, theirs = m.homeId === teamId ? m.result.away : m.result.home;
+    const pens = m.result.pens && (m.homeId === teamId ? m.result.pens.home - m.result.pens.away : m.result.pens.away - m.result.pens.home);
+    const r = mine > theirs || pens > 0 ? 'G' : mine < theirs || pens < 0 ? 'P' : 'E';
+    return h('a', { class: `mform-dot mform-${r}`, href: `#/u/${state.meta.id}/match/${m.id}`, title: `${state.teams.get(m.homeId)?.name} ${m.result.home}-${m.result.away} ${state.teams.get(m.awayId)?.name}` }, r);
+  });
+  const teams = [match.homeId, match.awayId].map((id) => state.teams.get(id));
+  const elos = teams.map((t) => t.elo ?? 500);
+  // La barra muestra la chance según el ELO real (sin localía), no la escala estirada de pantalla.
+  const homeShare = expectedScore(elos[0], elos[1]);
+  const col = (t, i) => { const form = recent(t.id); return h('div', { class: 'preview-col' },
+    h('div', { class: 'preview-elo' }, tierBadge(tierOf(state, t.id), 'sm'), h('strong', null, showElo(shownTeamElo(elos[i]))), h('small', null, 'ELO')),
+    h('div', { class: 'mform-dots' }, form.length ? form : h('small', { class: 'muted' }, 'Sin partidos todavía'))); };
+  return h('section', { class: 'panel preview-panel' }, h('h2', null, 'La previa'),
+    h('div', { class: 'preview-grid' }, col(teams[0], 0), h('span', { class: 'preview-vs' }, 'Últimos 5'), col(teams[1], 1)),
+    h('div', { class: 'sb-track preview-bar', title: 'Peso de cada equipo según su ELO' },
+      h('span', { class: 'sb-home is-lead', style: `--w:${homeShare * 100}%` }), h('span', { class: 'sb-away is-lead', style: `--w:${(1 - homeShare) * 100}%` })),
+    h('p', { class: 'muted small' }, elos[0] === elos[1] ? 'Llegan parejos en ELO.' : `${teams[elos[0] > elos[1] ? 0 : 1].name} llega como favorito por ELO.`));
+}
+
+const fmtDelta = (d) => statNumber(Math.round(shownTeamEloDelta(d) * 10) / 10);
+
+const TABS = [['summary', 'Resumen', 'list'], ['pitch', 'Cancha', 'pitch'], ['stats', 'Estadísticas', 'chart'], ['players', 'Jugadores', 'teams']];
+const lastTab = new Map();
+
+function matchTabs(matchId, panels) {
+  let current = lastTab.get(matchId) ?? 'summary';
+  const buttons = new Map();
+  const bodies = new Map();
+  const select = (id, focus = false) => {
+    current = id; lastTab.set(matchId, id);
+    for (const [key, b] of buttons) { const on = key === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; b.classList.toggle('is-active', on); if (on && focus) b.focus(); }
+    for (const [key, body] of bodies) body.hidden = key !== id;
+  };
+  const bar = h('div', { class: 'mtabs', role: 'tablist', 'aria-label': 'Secciones del partido' }, TABS.map(([id, label, ic], i) => {
+    const b = h('button', { type: 'button', role: 'tab', id: `mtab-${id}`, 'aria-controls': `mpanel-${id}`, class: 'mtab',
+      onclick: () => select(id),
+      onkeydown: (e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; e.preventDefault(); select(TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length][0], true); } },
+    icon(ic, 18), h('span', null, label));
+    buttons.set(id, b); return b;
+  }));
+  const content = TABS.map(([id]) => { const body = h('div', { class: 'mpanel', role: 'tabpanel', id: `mpanel-${id}`, 'aria-labelledby': `mtab-${id}` }, panels[id]); bodies.set(id, body); return body; });
+  select(current);
+  return [bar, content];
+}
+
 export function matchView(id) {
   const state = app.session.state;
   const match = state.matches.get(id);
   if (!match) return universeShell({ active: 'comps', content: emptyState('Partido no disponible', 'Volvé a competiciones para consultar el fixture.', link(`#/u/${state.meta.id}/comps`, 'Volver a competiciones'), 'pitch') });
   const season = state.seasons.get(match.seasonId);
-  const teams = [match.homeId, match.awayId].map((teamId) => state.teams.get(teamId));
+  const comp = state.competitions.get(season.competitionId);
   const result = match.result;
   const report = match.report;
-  const figures = report ? bestOf(report.sides.flatMap((side) => side.players), 'rating') : [];
+  const names = new Map([match.homeId, match.awayId].map((tid) => [tid, state.teams.get(tid)?.name]));
+  const story = result && report ? matchStory(match, names) : null;
   const canPlay = !result && match.matchday === currentMatchday(state, season);
-  const team = (t) => h('a', { class: 'detail-team', href: `#/u/${state.meta.id}/team/${t.id}` }, crest(state, t, 'lg'), h('strong', null, t.name));
+  const label = matchLabel(season, match) ?? `Fecha ${match.matchday}`;
   const host = h('div', { class: 'broadcast-host' });
   const play = h('button', { class: 'btn btn-primary btn-lg', type: 'button', onclick: () => {
     pinFixtureDate(state.meta.id, season.id, match.matchday);
-    runBroadcast({ host, button: play, title: matchLabel(season, match) ?? `Fecha ${match.matchday}`,
+    runBroadcast({ host, button: play, title: label,
       execute: (s) => [simulateMatch(s, id)],
       onFinish: () => app.refresh().then(() => document.getElementById('match-heading')?.focus({ preventScroll: true })),
     });
   } }, icon('play', 20), 'Simular partido');
+  const back = h('a', { class: 'text-link hero-back', href: `#/u/${state.meta.id}/season/${season.id}/fixture`,
+    onclick: () => pinFixtureDate(state.meta.id, season.id, match.matchday) }, '‹ Volver al fixture');
+  const badges = [derbyBadge(state, match), match.neutral ? h('span', { class: 'chip chip-neutral' }, 'Cancha neutral') : null,
+    result ? qualityBadge(state, match, { size: 'md', label: true }) : null,
+    Number.isFinite(report?.attendance) ? h('span', { class: 'chip hero-crowd' }, '👥 ', statNumber(report.attendance)) : null].filter(Boolean);
+  const actions = canPlay ? h('div', { class: 'match-detail-play' }, play)
+    : !result ? h('p', { class: 'muted hero-note' }, 'Disponible cuando sea la fecha actual.')
+    : !report ? h('p', { class: 'muted hero-note' }, 'Este resultado se registró sin un informe de simulación.') : null;
+  const hero = scoreHero(state, match, { label, compName: [comp?.name, season.label].filter(Boolean).join(' · '), story, host, actions, extras: { back, badges } });
+  const [home, away] = report?.sides ?? [];
+  const departures = report?.coachDepartures?.map((c) => h('p', { class: 'callout callout-warn' }, `${c.name} ${c.reason === 'resigned' ? 'renunció al cargo de DT de' : 'fue despedido como DT de'} ${names.get(c.teamId) ?? ''}.`));
+  const panels = report ? {
+    summary: [
+      storyCard(story),
+      h('div', { class: 'mc-grid' },
+        h('section', { class: 'panel mc-timeline' }, h('h2', null, 'Minuto a minuto'), momentumBar(report, match.homeId), eventFeed(report, match.homeId), shootoutBoard(state, report, match.homeId), departures),
+        h('div', { class: 'mc-side' },
+          heroPlayerCard(state, report),
+          h('section', { class: 'panel mc-quick' }, h('h2', null, 'En números'), statBars(home, away, ['possession', 'xg', 'shots', 'onTarget']),
+            h('button', { class: 'btn btn-small btn-ghost', type: 'button', onclick: () => document.getElementById('mtab-stats')?.click() }, 'Ver todas', icon('arrow', 16))),
+          injuryReport(state, report))),
+      qualityPanel(state, match), tacticsPanel(state, report)],
+    pitch: h('section', { class: 'panel mpitch-panel' }, h('h2', null, 'Formaciones y notas'), pitchView(state, report, match.homeId)),
+    stats: h('section', { class: 'panel mc-stats' }, h('h2', null, 'Estadísticas del partido'),
+      h('div', { class: 'mc-stats-head' }, crest(state, state.teams.get(home.teamId), 'sm'), h('span', null, home.name), h('span', null, away.name), crest(state, state.teams.get(away.teamId), 'sm')),
+      statBars(home, away), eloSwing(home, away),
+      report.rivalry?.type ? h('p', { class: 'derby-elo derby-elo-note muted small' }, `Clásico: ELO de clubes ×${report.rivalry.factor} · Local ${fmtDelta(report.rivalry.delta)} / visitante ${fmtDelta(-report.rivalry.delta)} · Variación local sin clásico ${fmtDelta(report.rivalry.base)}`) : null),
+    players: report.sides.map((side) => playerSheet(state, side)),
+  } : null;
   return universeShell({ active: 'comps', content: [
-    h('section', { class: 'panel match-detail' },
-      h('a', { class: 'text-link', href: `#/u/${state.meta.id}/season/${season.id}/fixture`,
-        onclick: () => pinFixtureDate(state.meta.id, season.id, match.matchday) }, '‹ Volver al fixture'),
-      h('h1', { id: 'match-heading', tabindex: '-1' }, matchLabel(season, match) ?? `Fecha ${match.matchday}`),
-      derbyBadge(state,match),
-      report?.rivalry?.type?h('p',{class:'derby-elo'},'ELO de clubes ×'+report.rivalry.factor+' · Local '+report.rivalry.delta+' / visitante '+(-report.rivalry.delta)+' · Variación local sin clásico '+report.rivalry.base):null,
-      match.neutral ? h('span', { class: 'chip chip-neutral' }, 'Cancha neutral') : null,
-      host,
-      h('div', { class: 'detail-score' }, team(teams[0]), h('div', { class: 'match-score' },
-        h('span', { class: 'score' }, result ? `${result.home} – ${result.away}` : 'VS'),
-        result?.extraTime ? h('small', null, report ? `90′ · ${report.regular.home}–${report.regular.away} · Prórroga` : 'Prórroga') : null,
-        result?.pens ? h('small', null, `Penales ${result.pens.home}–${result.pens.away}`) : null), team(teams[1])),
-      canPlay ? h('div', { class: 'match-detail-play' }, play) : !result ? h('p', { class: 'muted' }, 'Disponible cuando sea la fecha actual.') : !report ? h('p', { class: 'muted' }, 'Este resultado se registró sin un informe de simulación.') : null),
-    result ? qualityPanel(state, match) : null,
-    report ? [
-      figures.length ? h('section', { class: 'panel career-honors' }, h('h2', null, figures.length > 1 ? 'Figuras del partido' : 'Figura del partido'),
-        figures.map((p, i) => [i ? ' · ' : '', link(`#/u/${state.meta.id}/person/${p.id}/history`, p.name), ` · ${statNumber(p.rating)}`])) : null,
-      matchTimeline(report), injuryReport(state, report), tacticsPanel(state, report), statsTable(...report.sides, report.attendance), report.sides.map((side) => playerTable(state, side)),
-    ] : null,
+    h('div', { class: 'match-detail match-center' }, hero, panels ? matchTabs(id, panels) : result ? qualityPanel(state, match) : previewPanel(state, match)),
   ] });
 }

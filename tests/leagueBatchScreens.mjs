@@ -44,12 +44,11 @@ export async function leagueBatchScreens({base,send,evaluate,wait,viewports}) {
         await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
       }
     };
-    await click('.league-actions summary');await click('.league-options button:last-child');
+    await click('.qa-buttons button:last-child');
     await wait('document.querySelector(".league-report").textContent.includes("2 ligas iniciadas")');
     assert.match(await evaluate('document.querySelector(".league-report").textContent'),/Provincial.*2 equipos/);
-    await click('.league-actions summary');
-    assert.ok(await evaluate('document.querySelector(".league-options").getBoundingClientRect().bottom <= document.querySelector(".grid-comps").getBoundingClientRect().top'));
-    await click('.league-options button');
+    assert.ok(await evaluate('document.querySelector(".league-tools").getBoundingClientRect().bottom <= document.querySelector(".grid-comps").getBoundingClientRect().top'));
+    await click('.qa-buttons button');
     await wait('!!document.querySelector(".championship")');
     const title=await evaluate('document.querySelector(".championship .celebrate-kicker").textContent');
     assert.match(title,/Primera|Segunda/);

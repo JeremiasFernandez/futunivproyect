@@ -6,6 +6,11 @@ import { CLUB_POWERS, DEBT_REASONS, useClubPower, powersLog, powersEnabled, club
 import { teamOf } from '../core/selectors.js';
 import { economyEnabled, money } from '../core/economy.js';
 import { clubLifeEnabled } from '../core/clubTraits.js';
+import { canUseSuperAyudin } from '../core/ayudin.js';
+import { updateTeam } from '../core/teams.js';
+import { guard } from './actions.js';
+import { openPersonTraits, deckPanel, aidPanel } from './traitDeckParts.js';
+import { hasTraits } from '../core/traitDeck.js';
 
 // ---------- Poderes de dios (UI) ----------
 // Botón ✨ en el perfil del club: elegís un poder, completás lo que pida y listo.
@@ -68,21 +73,50 @@ async function cast(team, power) {
   if (done) { toast(`${def.emoji} ${done.text}`, 'ok'); await app.refresh(); }
 }
 
+// Ayudin y super ayudin: antes estaban en la ficha del club. La lógica sigue en core/ayudin.js y updateTeam.
+function aidControls(state, team) {
+  const aidBtn = h('button', { type: 'button', class: 'btn btn-small aid-toggle', 'aria-pressed': String(!!team.ayudin), title: 'Da una pequeña ventaja de suerte en los próximos partidos.' });
+  const superBtn = h('button', { type: 'button', class: 'btn btn-small aid-toggle', title: 'Refuerza ligeramente el ayudin mientras el club esté en descenso.' });
+  const paint = () => {
+    const t = app.session.state.teams.get(team.id);
+    aidBtn.setAttribute('aria-pressed', String(!!t.ayudin));
+    aidBtn.textContent = t.ayudin ? '🍀 ayudin · activado' : '🍀 ayudin · desactivado';
+    superBtn.hidden = !canUseSuperAyudin(app.session.state, team.id);
+    superBtn.setAttribute('aria-pressed', String(!!t.superAyudin));
+    superBtn.textContent = t.superAyudin ? '🍀🍀 super ayudin · activado' : '🍀🍀 super ayudin · desactivado';
+  };
+  aidBtn.onclick = async () => {
+    const t = app.session.state.teams.get(team.id);
+    if (await guard(() => app.session.run((s) => updateTeam(s, team.id, { ayudin: !t.ayudin })))) { paint(); app.refresh(); }
+  };
+  superBtn.onclick = async () => {
+    const t = app.session.state.teams.get(team.id);
+    if (await guard(() => app.session.run((s) => updateTeam(s, team.id, { superAyudin: !t.superAyudin })))) { paint(); app.refresh(); }
+  };
+  paint();
+  return h('div', { class: 'aid-box' }, h('h3', { class: 'pw-sub' }, 'Ayudas'), h('div', { class: 'aid-buttons' }, aidBtn, superBtn),
+    h('p', { class: 'muted small' }, 'El super ayudin aparece cuando el club ya jugó cinco partidos con ayudin y está en zona de descenso.'));
+}
+
 export async function openClubPowers(team) {
   const state = app.session.state;
   let chosen = null;
+  const on = powersEnabled(state);
   const grid = h('div', { class: 'pw-grid' }, Object.entries(CLUB_POWERS).map(([key, def]) => {
     const ok = available(state, team, def);
     return h('button', { type: 'button', class: `pw-card ${KIND[def.kind][1]}`, disabled: ok ? null : true,
       title: ok ? def.text : 'Necesita la economía o la vida de los clubes activadas', onclick: (e) => { chosen = key; e.currentTarget.closest('form')?.requestSubmit?.(); } },
       h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, def.emoji), h('strong', null, def.label), h('small', null, KIND[def.kind][0]));
   }));
-  await formModal({ title: `✨ Poderes sobre ${team.name}`, submitLabel: 'Cerrar', body: [h('p', { class: 'muted small' }, 'Gratis, directos y secretos. Elegí qué hacerle.'), grid], onSubmit: () => true });
+  await formModal({ title: `✨ Poderes sobre ${team.name}`, submitLabel: 'Cerrar', body: [aidControls(state, team),
+    on ? h('h3', { class: 'pw-sub' }, 'Poderes') : null,
+    on ? h('p', { class: 'muted small' }, 'Gratis, directos y secretos. Elegí qué hacerle.') : h('p', { class: 'muted small' }, 'Los demás poderes están desactivados en Configuración.'),
+    on ? grid : null], onSubmit: () => true });
   if (chosen) await cast(team, chosen);
 }
 
 export function clubPowerButton(state, team) {
-  if (!powersEnabled(state) || team.archived) return null;
+  if (team.archived) return null;
   return h('button', { class: 'btn btn-small btn-on-dark pw-button', type: 'button', title: 'Poderes de dios', onclick: () => openClubPowers(team) }, '✨ Poderes');
 }
 
@@ -132,15 +166,18 @@ export async function openPersonPowers(person) {
   const state = app.session.state;
   const powers = personPowersFor(state, person);
   let chosen = null;
-  const grid = h('div', { class: 'pw-grid' }, Object.entries(powers).map(([key, def]) =>
+  const traitsCard = h('button', { type: 'button', class: 'pw-card pw-debt', title: 'Regalale un rasgo de tu cuadrilla o sacale uno regalado.', onclick: (e) => { chosen = '$traits'; e.currentTarget.closest('form')?.requestSubmit?.(); } },
+    h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, '🎁'), h('strong', null, 'Rasgos'), h('small', null, 'Regalar o sacar'));
+  const grid = h('div', { class: 'pw-grid' }, hasTraits(person) ? traitsCard : null, Object.entries(powers).map(([key, def]) =>
     h('button', { type: 'button', class: `pw-card ${KIND[def.kind][1]}`, title: def.text, onclick: (e) => { chosen = key; e.currentTarget.closest('form')?.requestSubmit?.(); } },
       h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, def.emoji), h('strong', null, key === 'prodigy' && person.coachLife?.prodigy ? 'Sacarle el prodigio' : def.label), h('small', null, KIND[def.kind][0]))));
   await formModal({ title: `✨ Poderes sobre ${person.name}`, submitLabel: 'Cerrar', body: [h('p', { class: 'muted small' }, 'Gratis, directos y secretos. Elegí qué hacerle.'), grid], onSubmit: () => true });
-  if (chosen) await castPerson(person, chosen, powers[chosen]);
+  if (chosen === '$traits') await openPersonTraits(person);
+  else if (chosen) await castPerson(person, chosen, powers[chosen]);
 }
 
 export function personPowerButton(state, person) {
-  if (!powersEnabled(state) || !Object.keys(personPowersFor(state, person)).length) return null;
+  if (!powersEnabled(state) || person.archived || (!hasTraits(person) && !Object.keys(personPowersFor(state, person)).length)) return null;
   return h('button', { class: 'btn btn-small btn-on-dark pw-button', type: 'button', title: 'Poderes de dios', onclick: () => openPersonPowers(person) }, '✨ Poderes');
 }
 
@@ -158,7 +195,10 @@ export function powersView() {
     content: [
       h('div', { class: 'page-head' }, h('div', null, h('p', { class: 'kicker' }, 'Lo que solo vos sabés'), h('h1', null, `✨ Poderes (${log.length})`))),
       !powersEnabled(state) ? h('p', { class: 'callout callout-warn' }, 'Los poderes están desactivados en Configuración.') : null,
+      aidPanel(state),
+      deckPanel(state),
       h('section', { class: 'panel' },
+        h('div', { class: 'panel-head' }, h('h2', null, '📜 Historial')),
         h('p', { class: 'muted' }, 'Para usar un poder, entrá al perfil de un club, un jugador o un DT y tocá ✨ Poderes. El mundo no se entera: las noticias cuentan otra historia. Acá queda la verdad.'),
         log.length ? h('ol', { class: 'pw-log' }, log.map((e) => h('li', { class: KIND[e.kind]?.[1] ?? '' },
           h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, e.emoji),

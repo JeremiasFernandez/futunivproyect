@@ -27,7 +27,7 @@ export const COACH_TRAITS = {
   leal: { label: 'Leal', emoji: '🤝', text: 'Si lo quieren, renueva casi siempre.' },
   ambicioso: { label: 'Ambicioso', emoji: '🚀', text: 'Quiere dirigir un grande: en un club chico no renueva fácil y se va si lo llaman.' },
 };
-const CLASHES = [['leal', 'mercenario'], ['leal', 'ambicioso'], ['hijoDelClub', 'mercenario'], ['paciente', 'sanguineo']];
+export const COACH_TRAIT_CLASHES = [['leal', 'mercenario'], ['leal', 'ambicioso'], ['hijoDelClub', 'mercenario'], ['paciente', 'sanguineo']];
 const MERCENARY_CAP = 89; // justo debajo de "Amado" (BOND_LEVELS[5]; se escribe fijo por el import circular)
 const REST_MOOD = 58;
 const GAME_MARKS = [50, 100, 200, 300, 400, 500, 750, 1000];
@@ -39,7 +39,7 @@ function birthTraits(seed, id) {
   const out = [];
   for (const key of rng.shuffle(Object.keys(COACH_TRAITS))) {
     if (out.length >= count) break;
-    if (CLASHES.some(([a, b]) => (a === key && out.includes(b)) || (b === key && out.includes(a)))) continue;
+    if (COACH_TRAIT_CLASHES.some(([a, b]) => (a === key && out.includes(b)) || (b === key && out.includes(a)))) continue;
     out.push(key);
   }
   return out;
@@ -202,8 +202,10 @@ export function coachTitle(state, person, title, seq) {
 }
 
 // Envejecen una vez por año (cuando termina una liga que empezó después de su último cumpleaños).
+// Devuelve los DT que se retiraron.
 export function ageCoaches(state, season) {
-  if (season.structure?.kind !== 'league') return;
+  const retired = [];
+  if (season.structure?.kind !== 'league') return retired;
   for (const person of state.persons.values()) {
     if (!isCoach(person) || person.archived || person.retired || person.secondRole || isPlayerRole(person.role)) continue;
     const life = coachLifeOf(state, person);
@@ -211,17 +213,22 @@ export function ageCoaches(state, season) {
     life.agedSeq = season.finishedSeq ?? state.meta.seq;
     life.age++;
     state.put('persons', person);
-    maybeRetire(state, person, life);
+    if (maybeRetire(state, person, life)) retired.push(person);
   }
+  return retired;
 }
 
+// Probabilidad de retiro de un DT en cada cumpleaños (cambio del 08/12/2026: antes topaba en 80 % y se
+// bloqueaba con menos de 4 DT libres; ahora llega a 100 % y el mercado se repone con DT nuevos).
+export const COACH_RETIRE_TABLE = { 64: 0.15, 65: 0.25, 66: 0.35, 67: 0.5, 68: 0.65, 69: 0.8, 70: 0.9, 71: 0.95 };
+export const coachRetireChance = (age) => (age < 64 ? 0 : age >= 72 ? 1 : COACH_RETIRE_TABLE[age]);
+
 function maybeRetire(state, person, life) {
-  if (state.meta.config.retirement !== true || life.age < 64) return;
+  if (state.meta.config.retirement !== true) return false;
+  const chance = coachRetireChance(life.age);
+  if (!chance) return false;
   const rng = createRng(`${state.meta.seed}|${person.id}|retiro-dt|${life.age}`);
-  if (rng.next() >= Math.min(0.8, (life.age - 63) * 0.15)) return;
-  // Sin reemplazos a mano no se vacía el mercado: tiene que quedar gente libre.
-  const free = [...state.persons.values()].filter((p) => isCoach(p) && !p.archived && !p.retired && !activeStintOf(state, p.id)).length;
-  if (free < 4) return;
+  if (rng.next() >= chance) return false;
   const stint = activeStintOf(state, person.id);
   if (stint) closeStint(state, stint, 'retired');
   person.retired = true;
@@ -231,6 +238,7 @@ function maybeRetire(state, person, life) {
   publish(state, `dt-retiro-${person.id}`, 'Banquillos', `${person.name} se retira`,
     `A los ${life.age} años, ${person.name} deja la dirección técnica después de ${life.played} partidos y ${life.titles} títulos.`,
     stint?.teamId ?? null, person.id, { minor: life.titles < 3 });
+  return true;
 }
 
 // Jugador fetiche: el que más dirigió (con al menos 15 partidos).

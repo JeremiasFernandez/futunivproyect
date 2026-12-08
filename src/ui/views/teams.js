@@ -3,7 +3,8 @@ import { favoriteButton, labelsOf, labelChip, labelFields, manageLabels } from '
 import { h, replace, formModal, toast } from '../dom.js';
 import { app } from '../app-context.js';
 import { universeShell } from '../shell.js';
-import { crest, tierBadge, draftBadge, emptyState, eloBar } from '../components.js';
+import { crest, tierBadge, draftBadge, emptyState, eloBar, levelBadge } from '../components.js';
+import { greatnessOf, greatnessScoreOf, GREATNESS_LEVELS } from '../../core/greatness.js';
 import { activeTeams, tierOf, membersOf } from '../../core/selectors.js';
 import { isPlayerRole } from '../../core/constants.js';
 import { openTeamForm } from '../forms.js';
@@ -12,31 +13,31 @@ import { convertSolo } from '../../core/soloTeams.js';
 
 import { celebrate, achievement } from '../fx.js';
 import { icon } from '../icons.js';
-import { newClubHint, openUniverseIntro, shouldShowIntro } from '../universeIntro.js';
+import { newClubHint } from '../universeIntro.js';
 
 const filters = new WeakMap();
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export function teamsView() {
   const state = app.session.state, uid = state.meta.id;
-  if (shouldShowIntro(state)) setTimeout(openUniverseIntro, 0);
   const viewState=filters.get(state) ?? {search:'',sort:'elo',favorite:false,labels:new Set(),mode:'grid',selected:new Set()};
   filters.set(state,viewState);
   const labels=labelsOf(state), all=activeTeams(state), list=h('div',{class:'grid grid-teams'});
   viewState.labels=new Set([...viewState.labels].filter(id=>labels.some(l=>l.id===id)));
-  const newBtn = () => h('button', { class: 'btn btn-primary' + (newClubHint.on ? ' hint-pulse' : ''), type: 'button', onclick: () => { newClubHint.on = false; openTeamForm().then(afterCreate); } }, icon('plus', 18), 'Nuevo equipo');
+  const newBtn = () => h('button', { class: 'btn btn-primary' + (newClubHint.on ? ' hint-pulse' : ''), type: 'button', onclick: () => { newClubHint.on = false; openTeamForm().then(afterCreate); } }, icon('plus', 18), 'Crear club');
   const bulkBtn=()=>h('button',{class:'btn',type:'button',onclick:bulkCreate},icon('plus',18),'Crear equipos');
   function filtered(){
     let teams=all.filter(t=>norm(t.name).includes(norm(viewState.search.trim())));
     teams=teams.filter(t=>(!viewState.favorite||t.favorite)&&(viewState.sort==='folders'||[...viewState.labels].every(id=>t.labelIds?.includes(id))));
-    return teams.sort((a,b)=>viewState.sort==='name'?a.name.localeCompare(b.name,'es'):b.elo-a.elo||a.name.localeCompare(b.name,'es'));
+    const great=viewState.sort==='level'||viewState.sort==='levels';
+    return teams.sort((a,b)=>viewState.sort==='name'?a.name.localeCompare(b.name,'es'):great?greatnessScoreOf(state,b.id)-greatnessScoreOf(state,a.id)||b.elo-a.elo||a.name.localeCompare(b.name,'es'):b.elo-a.elo||a.name.localeCompare(b.name,'es'));
   }
   function card(t,i,compact=false){
-    const m=membersOf(state,t.id),players=m.filter(p=>isPlayerRole(p.role)).length,tier=tierOf(state,t.id);
+    const m=membersOf(state,t.id),players=m.filter(p=>isPlayerRole(p.role)).length,tier=tierOf(state,t.id),great=greatnessOf(state,t.id);
     return h('article',{class:'organized-team'+(compact?' list-team':'') ,draggable:viewState.sort==='folders'?'true':'false',ondragstart:e=>{e.dataTransfer.setData('text/plain',t.id);e.dataTransfer.effectAllowed='copy';}},
       h('a',{class:`card team-card tile glow-${tier||'none'}`,href:`#/u/${uid}/team/${t.id}`,style:`--i:${Math.min(i,14)}`},
         h('div',{class:'tile-top'},tierBadge(tier),draftBadge(state,t.id),t.fans?h('span',{class:'tile-fans',title:'Hinchada '+teamFanLevel(t).label},teamFanLevel(t).emoji):null),crest(state,t,compact?'sm':'lg'),h('h3',{class:'team-card-name'},t.name),
-        h('p',{class:'muted small'},`${players} ${players===1?'jugador':'jugadores'} · ${m.length} ${m.length===1?'miembro':'miembros'}`),eloBar(t.elo)),
+        h('p',{class:'muted small'},`${players} ${players===1?'jugador':'jugadores'} · ${m.length} ${m.length===1?'miembro':'miembros'}`),eloBar(t.elo,{level:great})),
       h('div',{class:'club-actions'},favoriteButton(t),viewState.sort==='folders'?h('label',{class:'club-select'},h('input',{type:'checkbox',checked:viewState.selected.has(t.id),onchange:e=>{e.target.checked?viewState.selected.add(t.id):viewState.selected.delete(t.id);draw();}}),'Seleccionar'):null,
         viewState.sort==='folders'
           ? h('button',{type:'button',class:'btn btn-small',onclick:async()=>{
@@ -96,13 +97,27 @@ export function teamsView() {
       replace(list,labels.map(l=>section(l,groups.get(l.id))),section(null,unclassified));
       return;
     }
+    if(viewState.sort==='levels'){
+      // Separar por nivel: una sección por nivel de grandeza, del más grande al más chico.
+      list.className='club-categories club-levels';
+      const byLevel=new Map([...GREATNESS_LEVELS].reverse().map(l=>[l.level,[]])),none=[];
+      for(const team of teams){const g=greatnessOf(state,team.id);(g?byLevel.get(g.level):none).push(team);}
+      const block=(title,badge,items,lvl)=>h('section',{class:'club-category level-category great-'+lvl},
+        h('header',null,badge,h('h2',null,title),h('small',null,String(items.length))),
+        items.length?items.map((team,i)=>card(team,i,viewState.mode==='list')):h('p',{class:'muted'},'Sin equipos'));
+      replace(list,[...byLevel].filter(([,items])=>items.length||!none.length).map(([lvl,items])=>{
+        const l=GREATNESS_LEVELS[lvl-1];return block('Nivel '+lvl+' · '+l.label,levelBadge({level:lvl,label:l.label,score:0,rank:0,total:0},'sm'),items,lvl);
+      }),none.length?block('Sin nivel todavía',levelBadge(null,'sm'),none,'none'):null,
+      none.length&&none.length===teams.length?h('p',{class:'muted'},'El nivel sale de la historia: aparece cuando termina la primera temporada.'):null);
+      return;
+    }
     list.className=viewState.mode==='list'?'team-list':'grid grid-teams';
     replace(list,teams.length?teams.map((t,i)=>card(t,i,viewState.mode==='list')):emptyState('Sin equipos para mostrar','Creá un club o ajustá los filtros.',all.length?null:newBtn(),'teams'));
   }
   const layout=h('div',{class:'club-directory'},selection,list);
   const search=h('input',{type:'search',value:viewState.search,placeholder:'Buscar equipo','aria-label':'Buscar equipo',oninput:()=>{viewState.search=search.value;draw();}});
   const sort=h('select',{'aria-label':'Organizar por',onchange:e=>{viewState.sort=e.target.value;viewState.selected.clear();draw();}},
-    [['elo','Mayor ELO'],['name','Nombre'],['folders','Carpetas']].map(([value,name])=>h('option',{value,selected:value===viewState.sort},name)));
+    [['elo','Mayor ELO'],['level','Mayor nivel'],['levels','Separar por nivel'],['name','Nombre'],['folders','Carpetas']].map(([value,name])=>h('option',{value,selected:value===viewState.sort},name)));
   const modes=h('div',{class:'team-view-tabs',role:'group','aria-label':'Visualización'},
     [['grid','Tarjetas'],['list','Lista']].map(([key,name])=>h('button',{class:'btn btn-small',type:'button','aria-pressed':String(viewState.mode===key),
       onclick:e=>{viewState.mode=key;for(const b of modes.children)b.setAttribute('aria-pressed',String(b===e.currentTarget));draw();}},name)));

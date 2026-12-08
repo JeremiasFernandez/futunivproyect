@@ -62,28 +62,34 @@ function seasonTeamResult(state, season, teamId) {
   return `${season.structure.groups[group].name} · ${row.position}.º`;
 }
 
-function pickMovement(state, origin, dest, teamId, promote, count) {
-  if (!count || !origin.participantIds.includes(teamId)) return null;
-  const table = seasonStandings(state, origin);
-  const eligible = promote ? table.slice(0, count) : table.slice(-count);
-  return eligible.some((row) => row.teamId === teamId) ? { origin, dest, type: promote ? 'Ascenso' : 'Descenso' } : null;
+// Ascensos y descensos de un club. Se mira cada temporada de liga que jugó y la liga que jugó justo antes:
+// si cambió de liga, el tipo sale (en este orden) del motivo que guardó el sistema de divisiones,
+// de las reglas de descenso de las ligas o del orden de la pirámide de divisiones.
+function movementType(state, origin, dest, teamId, fromDest) {
+  const reason = dest.divisionReasons?.[teamId] ?? '';
+  if (reason.startsWith('Desciende')) return 'Descenso';
+  if (reason.startsWith('Asciende')) return 'Ascenso';
+  if (origin.config?.relegateTargetId === dest.competitionId) return 'Descenso';
+  const destRules = fromDest?.config ?? dest.config;
+  if (destRules?.relegateTargetId === origin.competitionId) return 'Ascenso';
+  const levels = (state.meta.divisions ?? []).map((level) => level.id);
+  const from = levels.indexOf(origin.competitionId), to = levels.indexOf(dest.competitionId);
+  if (from < 0 || to < 0 || from === to) return null;
+  return to > from ? 'Descenso' : 'Ascenso';
 }
 
 export function leagueMovements(state, id) {
-  const leagues = playedSeasons(state).filter((s) => state.competitions.get(s.competitionId).kind === 'league');
-  return leagues.filter((s) => s.participantIds.includes(id)).flatMap((dest) => {
-    const previous = new Map();
-    for (const s of leagues) {
-      if (s.status !== 'finished' || s.finishedSeq >= dest.startedSeq) continue;
-      if (!previous.has(s.competitionId) || byFinish(s, previous.get(s.competitionId)) > 0) previous.set(s.competitionId, s);
-    }
-    const fromDest = previous.get(dest.competitionId);
-    if (fromDest?.participantIds.includes(id)) return [];
-    return [...previous.values()].filter((origin) => origin.competitionId !== dest.competitionId).flatMap((origin) => {
-      if (origin.config.relegateTargetId === dest.competitionId) return pickMovement(state, origin, dest, id, false, origin.config.relegateCount) ?? [];
-      if (fromDest?.config.relegateTargetId === origin.competitionId) return pickMovement(state, origin, dest, id, true, fromDest.config.relegateCount) ?? [];
-      return [];
-    });
+  const leagues = playedSeasons(state).filter((s) => state.competitions.get(s.competitionId)?.kind === 'league');
+  const own = leagues.filter((s) => s.participantIds.includes(id));
+  return own.flatMap((dest) => {
+    // La última liga que el club terminó antes de que arrancara esta.
+    const origin = own.filter((s) => s.status === 'finished' && s !== dest && (s.finishedSeq ?? 0) < (dest.startedSeq ?? 0))
+      .sort(byFinish).at(-1);
+    if (!origin || origin.competitionId === dest.competitionId) return [];
+    const fromDest = leagues.filter((s) => s.competitionId === dest.competitionId && s.status === 'finished' && (s.finishedSeq ?? 0) < (dest.startedSeq ?? 0))
+      .sort(byFinish).at(-1);
+    const type = movementType(state, origin, dest, id, fromDest);
+    return type ? [{ origin, dest, type }] : [];
   }).sort((a, b) => b.dest.startedSeq - a.dest.startedSeq);
 }
 

@@ -5,7 +5,7 @@ import { membersOf, headCoachOf, activeStintOf, completeness } from './selectors
 import { DomainError } from './errors.js';
 import { publish } from './press.js';
 import { movePerson } from './transfers.js';
-import { lifeOf, bondIndex, isEternal, shiftMood, addMilestone, lastPlayedId } from './lives.js';
+import { lifeOf, bondIndex, isEternal, shiftMood, addMilestone, lastPlayedId, retireNow } from './lives.js';
 import { createPerson } from './people.js';
 import { canAfford, playerValue } from './economy.js';
 import { hasDna, clubLifeEnabled } from './clubTraits.js';
@@ -234,10 +234,10 @@ export function youthName(state, rng) {
   return `${FIRST_NAMES[rng.int(FIRST_NAMES.length)]} ${SURNAMES[rng.int(SURNAMES.length)]} ${SURNAMES[rng.int(SURNAMES.length)]}`;
 }
 
-// Sube un juvenil al primer equipo. Devuelve la persona creada.
-export function promoteYouth(state, team, rng, seq = state.meta.seq) {
+// Sube un juvenil al primer equipo. Devuelve la persona creada. Con role, sube uno de ese puesto.
+export function promoteYouth(state, team, rng, seq = state.meta.seq, forcedRole = null) {
   const squad = membersOf(state, team.id).filter((p) => isPlayerRole(p.role));
-  const role = youthRole(squad, rng);
+  const role = forcedRole ?? youthRole(squad, rng);
   const person = createPerson(state, { name: youthName(state, rng), role, teamId: team.id,
     description: `Surgió de las inferiores de ${team.name}.` });
   const life = lifeOf(state, person, { fresh: true });
@@ -249,6 +249,27 @@ export function promoteYouth(state, team, rng, seq = state.meta.seq) {
   publish(state, `vida-${person.id}-juvenil`, 'Inferiores', `${team.name} sube a un pibe de las inferiores`,
     `${person.name} tiene ${life.age} años y se suma al plantel profesional de ${team.name}.`, team.id, person.id, { minor: true });
   return person;
+}
+
+// Al cerrar una liga: los que ya decidieron retirarse pero son el único arquero (o el único jugador de campo)
+// de su club no quedan atrapados. El club sube un juvenil de las inferiores para ese puesto y el veterano se va.
+export function replaceRetiring(state, match, season) {
+  if (state.meta.config.retirement !== true || season.status !== 'finished' || season.structure?.kind !== 'league') return [];
+  if (lastPlayedId(state, season) !== match.id) return [];
+  const retired = [];
+  for (const person of [...state.persons.values()]) {
+    if (!person.life?.retirePending || person.retired || person.archived || !isPlayerRole(person.role) || isEternal(state, person)) continue;
+    const st = activeStintOf(state, person.id);
+    if (st && !completeness(state, st.teamId, person.id).complete) {
+      const team = state.teams.get(st.teamId);
+      const missingKeeper = completeness(state, st.teamId, person.id).goalkeepers < 1;
+      const rng = createRng(`${state.meta.seed}|${person.id}|reemplazo|${person.life.age}`);
+      promoteYouth(state, team, rng, match.playedSeq ?? state.meta.seq, missingKeeper ? GOALKEEPER : person.role);
+    }
+    retireNow(state, person, person.life);
+    retired.push(person);
+  }
+  return retired;
 }
 
 // Se llama después de cada partido: actúa solo cuando ese partido cerró una liga.

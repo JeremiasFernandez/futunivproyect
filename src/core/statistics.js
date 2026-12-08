@@ -1,3 +1,4 @@
+import { shownTeamElo } from './elo.js';
 import { GOALKEEPER } from './constants.js';
 import { pointsOf } from './compQueries.js';
 import { matchOutcome } from './standings.js';
@@ -133,7 +134,7 @@ export function teamTotals(entries) {
     ...row, gd: row.gf - row.ga, goalsAverage: mean(row.gf, row.played), concededAverage: mean(row.ga, row.played),
     possession: optionalMean(entries, (e) => e.side?.stats?.possession), attendance: optionalMean(entries, (e) => e.attendance),
     distance: optionalMean(entries, (e) => e.side?.stats?.distanceKm), penaltiesFor: optionalSum(entries, (e) => e.penaltiesFor),
-    elo: entries.findLast((e) => numeric(e.side?.eloAfter))?.side.eloAfter ?? null,
+    elo: numeric(entries.findLast((e) => numeric(e.side?.eloAfter))?.side.eloAfter) ? shownTeamElo(entries.findLast((e) => numeric(e.side?.eloAfter)).side.eloAfter) : null,
   };
 }
 

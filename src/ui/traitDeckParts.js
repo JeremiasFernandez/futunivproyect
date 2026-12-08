@@ -1,0 +1,155 @@
+import { h, formModal, toast } from './dom.js';
+import { app } from './app-context.js';
+import { teamLink } from './components.js';
+import { guard } from './actions.js';
+import { teamOf } from '../core/selectors.js';
+import { powersEnabled } from '../core/powers.js';
+import {
+  traitCatalog, deckOf, scratchableTraits, scratchTrait, giftTrait, removeGiftedTrait, giftProblem,
+  personLife, giftedTraitsOf, traitFamily, hasTraits, GIFT_SLOTS,
+} from '../core/traitDeck.js';
+
+// ---------- Rasgos desbloqueables (UI) ----------
+// Rascas en el perfil de cada persona y la cuadrilla (álbum) en Poderes → Rasgos.
+
+const SCRATCH_GOAL = 900; // píxeles de "raspado" para destapar arrastrando
+
+// Tarjetas tapadas en el perfil: una por cada rasgo de la persona que todavía no está en la cuadrilla.
+export function scratchCards(state, person) {
+  const keys = scratchableTraits(state, person);
+  if (!keys.length) return null;
+  const catalog = traitCatalog();
+  return h('div', { class: 'scratch-row' }, keys.map((key) => scratchCard(person, key, catalog[key])));
+}
+
+function scratchCard(person, key, def) {
+  let rubbed = 0, last = null, done = false;
+  const foil = h('span', { class: 'scratch-foil', 'aria-hidden': 'true' }, h('b', null, '🎟️'), h('span', null, 'Rasgo escondido'), h('small', null, 'Raspá para descubrirlo'));
+  const prize = h('span', { class: 'scratch-prize' }, h('b', { 'aria-hidden': 'true' }, def.emoji), h('span', null, def.label));
+  const card = h('button', {
+    type: 'button', class: 'scratch-card', 'aria-label': 'Rasgo escondido: raspá o tocá para descubrirlo',
+    onpointerdown: (e) => { last = [e.clientX, e.clientY]; },
+    onpointerup: () => { last = null; },
+    onpointerleave: () => { last = null; },
+    onpointermove: (e) => {
+      if (!last || done) return;
+      rubbed += Math.hypot(e.clientX - last[0], e.clientY - last[1]);
+      last = [e.clientX, e.clientY];
+      foil.style.opacity = String(Math.max(0, 1 - rubbed / SCRATCH_GOAL));
+      if (rubbed >= SCRATCH_GOAL) reveal();
+    },
+    onclick: () => reveal(),
+  }, prize, foil);
+
+  async function reveal() {
+    if (done) return;
+    done = true;
+    card.classList.add('is-revealed');
+    foil.style.opacity = '0';
+    card.setAttribute('aria-label', `Rasgo: ${def.label}`);
+    const ok = await guard(() => app.session.run((s) => scratchTrait(s, person.id, key)));
+    if (!ok) return;
+    toast(`¡Encontraste ${def.label} ${def.emoji}! Ya está en tu cuadrilla.`, 'ok');
+    setTimeout(() => app.refresh(), 1400);
+  }
+  return card;
+}
+
+// Lista de personas para elegir a quién regalarle un rasgo.
+function personPicker(state, key, onPick) {
+  const catalog = traitCatalog();
+  const def = catalog[key];
+  const fits = (p) => !p.archived && hasTraits(p) && (traitFamily(p) === 'coach' ? def.coach : def.player);
+  const people = [...state.persons.values()].filter(fits).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const list = h('ul', { class: 'trait-pick-list' });
+  const search = h('input', { type: 'search', placeholder: 'Buscar por nombre…', 'aria-label': 'Buscar persona' });
+  const paint = () => {
+    const q = search.value.trim().toLowerCase();
+    const shown = people.filter((p) => !q || p.name.toLowerCase().includes(q)).slice(0, 40);
+    list.replaceChildren(...(shown.length ? shown.map((p) => {
+      const problem = giftProblem(state, p, key);
+      const team = teamOf(state, p.id);
+      return h('li', null, h('button', { type: 'button', class: 'trait-pick', disabled: problem ? true : null, title: problem ?? `Regalarle ${def.label}`, onclick: () => onPick(p) },
+        h('strong', null, p.name), h('small', { class: 'muted' }, [traitFamily(p) === 'coach' ? 'DT' : 'Jugador', team ? ` · ${team.name}` : ' · Sin club', problem ? ` · ${problem}` : ''].join(''))));
+    }) : [h('li', { class: 'muted' }, 'No hay nadie con ese nombre.')]));
+  };
+  search.addEventListener('input', paint);
+  paint();
+  return [search, list];
+}
+
+export async function openGiftTrait(key) {
+  const state = app.session.state;
+  const def = traitCatalog()[key];
+  let chosen = null;
+  const body = [
+    h('p', { class: 'muted' }, def.text),
+    h('p', { class: 'muted small' }, `Gratis. Cada persona puede tener hasta ${GIFT_SLOTS} rasgos regalados además de los de nacimiento.`),
+    ...personPicker(state, key, (p) => { chosen = p; body[0].closest('form')?.requestSubmit?.(); }),
+  ];
+  await formModal({ title: `${def.emoji} Regalar ${def.label}`, submitLabel: 'Cerrar', body, onSubmit: () => true });
+  if (!chosen) return;
+  if (await guard(() => app.session.run((s) => giftTrait(s, chosen.id, key)), `${def.emoji} ${chosen.name} ahora es ${def.label}.`)) await app.refresh();
+}
+
+// Desde el perfil (✨ Poderes de la persona): regalar uno de la cuadrilla o sacar uno regalado.
+export async function openPersonTraits(person) {
+  const state = app.session.state;
+  const catalog = traitCatalog();
+  const life = personLife(state, person);
+  const gifted = giftedTraitsOf(life);
+  const unlocked = Object.keys(deckOf(state).unlocked).filter((k) => catalog[k] && (traitFamily(person) === 'coach' ? catalog[k].coach : catalog[k].player));
+  let action = null;
+  const submit = (e) => e.currentTarget.closest('form')?.requestSubmit?.();
+  const body = [
+    h('p', { class: 'muted small' }, `Regalados: ${gifted.length} de ${GIFT_SLOTS}. Los rasgos de nacimiento no se pueden sacar.`),
+    gifted.length ? h('div', null, h('h3', { class: 'pw-sub' }, 'Sacar un rasgo regalado'),
+      h('div', { class: 'pw-grid' }, gifted.map((k) => h('button', { type: 'button', class: 'pw-card trait-gifted', onclick: (e) => { action = ['remove', k]; submit(e); } },
+        h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, catalog[k].emoji), h('strong', null, catalog[k].label), h('small', null, 'Sacar'))))) : null,
+    h('h3', { class: 'pw-sub' }, 'Regalar de tu cuadrilla'),
+    unlocked.length ? h('div', { class: 'pw-grid' }, unlocked.map((k) => {
+      const problem = giftProblem(state, person, k);
+      return h('button', { type: 'button', class: 'pw-card', disabled: problem ? true : null, title: problem ?? catalog[k].text, onclick: (e) => { action = ['gift', k]; submit(e); } },
+        h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, catalog[k].emoji), h('strong', null, catalog[k].label), h('small', null, problem ? 'No se puede' : 'Regalar'));
+    })) : h('p', { class: 'muted' }, 'Tu cuadrilla está vacía. Rascá rasgos en los perfiles de otras personas para desbloquearlos.'),
+  ];
+  await formModal({ title: `🎁 Rasgos de ${person.name}`, submitLabel: 'Cerrar', body, onSubmit: () => true });
+  if (!action) return;
+  const [what, k] = action;
+  const ok = await guard(() => app.session.run((s) => (what === 'gift' ? giftTrait(s, person.id, k) : removeGiftedTrait(s, person.id, k))),
+    what === 'gift' ? `${catalog[k].emoji} ${person.name} ahora es ${catalog[k].label}.` : `Le sacaste ${catalog[k].label} a ${person.name}.`);
+  if (ok) await app.refresh();
+}
+
+// Poderes → Rasgos: el álbum. Desbloqueados a color, bloqueados tapados.
+export function deckPanel(state) {
+  const catalog = traitCatalog();
+  const { unlocked } = deckOf(state);
+  const keys = Object.keys(catalog);
+  const have = keys.filter((k) => unlocked[k]).length;
+  const on = powersEnabled(state);
+  return h('section', { class: 'panel' },
+    h('div', { class: 'panel-head' }, h('h2', null, `🎴 Rasgos · tu cuadrilla (${have} de ${keys.length})`)),
+    h('p', { class: 'muted' }, 'Los rasgos arrancan bloqueados. Cuando veas una tarjeta 🎟️ en el perfil de un jugador o un DT, raspala: el rasgo pasa a tu cuadrilla. Después tocalo acá para regalárselo a quien quieras. Es gratis, y cada persona puede tener hasta ', String(GIFT_SLOTS), ' rasgos regalados.'),
+    h('div', { class: 'pw-grid trait-album' }, keys.map((k) => {
+      const def = catalog[k];
+      const got = unlocked[k];
+      const who = got ? [def.player ? 'Jugadores' : null, def.coach ? 'DT' : null].filter(Boolean).join(' y ') : null;
+      return got
+        ? h('button', { type: 'button', class: 'pw-card trait-unlocked', disabled: on ? null : true, title: def.text, onclick: () => openGiftTrait(k) },
+          h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, def.emoji), h('strong', null, def.label), h('small', null, who),
+          got.personId && state.persons.get(got.personId) ? h('span', { class: 'trait-found muted' }, 'Rascado en ', state.persons.get(got.personId).name) : null)
+        : h('div', { class: 'pw-card trait-locked', title: 'Todavía no lo encontraste' },
+          h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, '❔'), h('strong', null, 'Sin descubrir'), h('small', null, 'Bloqueado'));
+    })));
+}
+
+// Ayudin activo: lista corta para la página de Poderes.
+export function aidPanel(state) {
+  const teams = [...state.teams.values()].filter((t) => !t.archived && t.ayudin);
+  return h('section', { class: 'panel' },
+    h('div', { class: 'panel-head' }, h('h2', null, '🍀 Ayudas')),
+    h('p', { class: 'muted' }, 'El ayudin y el super ayudin se prenden desde ✨ Poderes en el perfil de cada club.'),
+    teams.length ? h('ul', { class: 'aid-list' }, teams.map((t) => h('li', null, teamLink(state, t.id), h('small', { class: 'muted' }, t.superAyudin ? ' · super ayudin' : ' · ayudin'))))
+      : h('p', { class: 'muted' }, 'Ningún club tiene ayudin activo.'));
+}

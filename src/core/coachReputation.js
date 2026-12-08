@@ -17,10 +17,11 @@ export const REP_LEVELS = [
 ];
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
-// Punto de partida de un DT nuevo: alrededor de 1000, con bastante diferencia entre unos y otros.
+// Punto de partida de un DT sin carrera: entre 500 y 1100 (de Desconocido a Respetado).
+// Nadie arranca como Prestigioso sin haber dirigido: eso se gana con títulos y objetivos.
 export function initialReputation(state, person) {
   const rng = createRng(state.meta.seed + '|reputacion|' + person.id);
-  return Math.round(REP_BASE + (rng.next() + rng.next() - 1) * 700);
+  return Math.round(800 + (rng.next() + rng.next() - 1) * 300);
 }
 
 export function reputationOf(state, person) {
