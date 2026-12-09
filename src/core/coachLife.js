@@ -223,8 +223,11 @@ export function ageCoaches(state, season) {
 export const COACH_RETIRE_TABLE = { 64: 0.15, 65: 0.25, 66: 0.35, 67: 0.5, 68: 0.65, 69: 0.8, 70: 0.9, 71: 0.95 };
 export const coachRetireChance = (age) => (age < 64 ? 0 : age >= 72 ? 1 : COACH_RETIRE_TABLE[age]);
 
+// Retiro de los DT: tiene su propia opción (coachRetirement). Sin configurar, sigue a la de los jugadores.
+export const coachRetirementOn = (config) => (typeof config.coachRetirement === 'boolean' ? config.coachRetirement : config.retirement === true);
+
 function maybeRetire(state, person, life) {
-  if (state.meta.config.retirement !== true) return false;
+  if (!coachRetirementOn(state.meta.config)) return false;
   const chance = coachRetireChance(life.age);
   if (!chance) return false;
   const rng = createRng(`${state.meta.seed}|${person.id}|retiro-dt|${life.age}`);

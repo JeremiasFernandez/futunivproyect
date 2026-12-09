@@ -177,6 +177,11 @@ export const COACH_POWERS = {
   prodigy: { emoji: '🧠', label: 'Prodigio', kind: 'help', text: 'Lee los partidos como nadie: 8 de cada 10 veces elige el planteo (defensa, equilibrio o ataque) que le gana al del rival, sin importar su filosofía. Es para siempre; usalo de nuevo para sacárselo.' },
   hotSeat: { emoji: '🪓', label: 'Silla caliente', kind: 'punish', text: 'La directiva le exige todo (salir campeón en cada torneo) y lo echa con 2 partidos sin ganar. La hinchada lo mira con lupa: cada resultado pega el triple.' },
 };
+// Sirve igual para jugadores y DT (ver personPowersFor).
+export const REJUVENATE = { emoji: '⏳', label: 'Rejuvenecer', kind: 'help', text: 'Le borrás años de encima: vuelve a tener la edad que elijas, hasta un mínimo de 20. Si estaba retirado, vuelve: el jugador queda libre para que lo fiche un club y el DT queda disponible para dirigir. Desde ahí sigue cumpliendo años como cualquiera.' };
+export const REJUVENATE_MIN_AGE = 20;
+const personAge = (state, person) => (isPlayerRole(person.role) ? lifeOf(state, person).age : coachLifeOf(state, person).age);
+
 export const WHISPERS = { happy: 'Ponerlo feliz', sad: 'Bajonearlo', leave: 'Que pida irse', stay: 'Que se quede (y no pida irse por un buen tiempo)' };
 export const SEVERITIES = { leve: 'Leve (1 a 2 partidos)', media: 'Media (2 a 7 partidos)', grave: 'Grave (8 a 24 partidos)' };
 
@@ -186,6 +191,7 @@ export function personPowersFor(state, person) {
   if (isPlayerRole(person.role) && !person.retired) Object.assign(out, PLAYER_POWERS);
   if (isCoach(person) && activeStintOf(state, person.id)) Object.assign(out, COACH_POWERS);
   else if (isCoach(person)) out.prodigy = COACH_POWERS.prodigy;
+  if ((isPlayerRole(person.role) || isCoach(person)) && (person.retired || personAge(state, person) > REJUVENATE_MIN_AGE)) out.rejuvenate = REJUVENATE;
   return out;
 }
 
@@ -241,6 +247,29 @@ export function usePersonPower(state, personId, power, params = {}) {
       news = [`Recuperación milagrosa de ${person.name}`, `${person.name} se recuperó de ${name.toLowerCase()} mucho antes de lo previsto y ya está disponible.`];
     }
     state.put('persons', person);
+  } else if (power === 'rejuvenate') {
+    const before = personAge(state, person);
+    const age = Math.min(Math.max(REJUVENATE_MIN_AGE, before - 1), Math.max(REJUVENATE_MIN_AGE, Math.round(Number(params.age) || REJUVENATE_MIN_AGE)));
+    const comeback = !!person.retired;
+    // Vuelve del retiro: queda libre (los clubes fichan agentes libres y las vacantes de DT se cubren con los libres).
+    if (comeback) person.retired = false;
+    const role = isPlayerRole(person.role) ? 'jugar' : 'dirigir';
+    // Un ex jugador que hoy es DT tiene las dos vidas: se rejuvenecen juntas.
+    if (isPlayerRole(person.role) || person.life) {
+      const life = lifeOf(state, person);
+      life.age = Math.min(life.age, age);
+      delete life.retirePending;
+      shiftMood(life, 15, seq, 'Se siente como un pibe');
+      if (isPlayerRole(person.role)) addMilestone(life, { seq, kind: comeback ? 'comeback' : 'young', teamId, text: comeback ? `Volvió del retiro con ${age} años` : `Volvió a tener ${age} años` });
+    }
+    if (isCoach(person)) {
+      const life = coachLifeOf(state, person);
+      life.age = age;
+      coachMilestone(state, person, { seq, kind: 'renewal', teamId, text: comeback ? `Volvió del retiro con ${age} años` : `Volvió a tener ${age} años` });
+    }
+    state.put('persons', person);
+    text = comeback ? `Lo sacaste del retiro con ${age} años (tenía ${before})` : `Lo rejuveneciste: de ${before} a ${age} años`;
+    news = comeback ? [`¡Vuelve ${person.name}!`, `Nadie lo esperaba: ${person.name} anuncia que vuelve a ${role}. Tiene ${before} años, pero parece de ${age}.`] : [`${person.name}, como nuevo`, `A los ${before} años, ${person.name} parece de ${age}. Nadie se explica cómo${club ? ` y en ${club} no lo pueden creer` : ''}.`];
   } else if (power === 'whisper') {
     const life = lifeOf(state, person);
     const mode = WHISPERS[params.mode] ? params.mode : 'happy';

@@ -177,3 +177,24 @@ test('Un DT de 71 se retira aunque no queden DT libres: llega uno nuevo al merca
   }
   assert.ok([...s.persons.values()].filter((p) => p.role === 'dt' && !p.retired).length >= 2, 'llegaron DT nuevos');
 });
+
+test('Retiro separado: con el de técnicos apagado los DT no se retiran, aunque los jugadores sí', async () => {
+  const { session } = await newSession();
+  const s = session.state;
+  s.meta.config.departures = 'off';
+  s.meta.config.retirement = true;
+  s.meta.config.coachRetirement = false;
+  const teams = ['A', 'B'].map((n) => fullTeam(s, 'Club ' + n, 500, 5));
+  const old = teams.map((t) => createPerson(s, { name: `DT ${t.name}`, role: 'dt', teamId: t.id }));
+  for (const c of old) coachLifeOf(s, c).age = 71;
+  const vet = s.persons.get([...s.stints.values()].find((st) => st.teamId === teams[0].id && st.personId !== old[0].id).personId);
+  lifeOf(s, vet).age = 45;
+  const comp = createCompetition(s, { name: 'Liga', kind: 'league', config: { legs: 1 } });
+  const season = startSeason(s, createSeason(s, comp.id, { participantIds: teams.map((t) => t.id) }).id);
+  while (season.status === 'active') simulateMatchday(s, season.id);
+  for (const c of old) {
+    assert.equal(coachLifeOf(s, c).age, 72, 'igual cumplen años');
+    assert.notEqual(c.retired, true, `${c.name} sigue dirigiendo`);
+  }
+  assert.ok(vet.retired || lifeOf(s, vet).retirePending, 'el jugador de 46 sí se retira');
+});

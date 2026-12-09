@@ -2,8 +2,9 @@ import { h, field, formModal, toast } from './dom.js';
 import { app } from './app-context.js';
 import { universeShell } from './shell.js';
 import { crest, teamLink, personLink } from './components.js';
-import { CLUB_POWERS, DEBT_REASONS, useClubPower, powersLog, powersEnabled, clubScale, personPowersFor, usePersonPower, WHISPERS, SEVERITIES } from '../core/powers.js';
+import { CLUB_POWERS, DEBT_REASONS, useClubPower, powersLog, powersEnabled, clubScale, personPowersFor, usePersonPower, WHISPERS, SEVERITIES, REJUVENATE_MIN_AGE } from '../core/powers.js';
 import { teamOf } from '../core/selectors.js';
+import { isPlayerRole } from '../core/constants.js';
 import { economyEnabled, money } from '../core/economy.js';
 import { clubLifeEnabled } from '../core/clubTraits.js';
 import { canUseSuperAyudin } from '../core/ayudin.js';
@@ -139,6 +140,12 @@ function personParams(state, person, power) {
     const sync = () => { yearsField.hidden = mode.value !== 'young'; };
     mode.addEventListener('change', sync); sync();
     return { body: [field('¿Qué milagro?', mode), yearsField], read: () => ({ mode: mode.value, years: years.value }) };
+  }
+  if (power === 'rejuvenate') {
+    const now = isPlayerRole(person.role) ? person.life?.age : person.coachLife?.age;
+    const age = num(REJUVENATE_MIN_AGE, REJUVENATE_MIN_AGE, Math.max(REJUVENATE_MIN_AGE, (now ?? 99) - 1));
+    const back = person.retired ? ` Está retirado: vuelve y queda libre para ${isPlayerRole(person.role) ? 'que lo fiche un club' : 'dirigir'}.` : '';
+    return { body: [field('¿Hasta qué edad?', age, `Hoy tiene ${now ?? '—'} años. Mínimo ${REJUVENATE_MIN_AGE}.${back}`)], read: () => ({ age: age.value }) };
   }
   if (power === 'whisper') {
     const mode = h('select', null, Object.entries(WHISPERS).map(([k, v]) => h('option', { value: k }, v)));

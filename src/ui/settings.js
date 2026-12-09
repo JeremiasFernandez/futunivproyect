@@ -4,6 +4,7 @@ import { app } from './app-context.js';
 import { COACH_STABILITY, MATCH_BALANCE, matchBalance } from '../core/simulation.js';
 import { DEPARTURE_RATES, DEPARTURE_MODES, departureRate, departureMode } from '../core/decisions.js';
 import { COACH_CREATION, coachCreation } from '../core/coachOrigins.js';
+import { coachRetirementOn } from '../core/coachLife.js';
 import { sfx } from './sound.js';
 import { icon } from './icons.js';
 import { openCredits } from './credits.js';
@@ -146,13 +147,15 @@ function peopleTab(state) {
         select('Quién decide las salidas', Object.entries(DEPARTURE_MODES), departureMode(state), (v) => saveUniverse((s) => { s.meta.config.departureMode = v; }))),
       option('Fichajes de agentes libres', 'Los clubes que compiten fichan jugadores sin club cuando les faltan: al empezar cada temporada eligen por turnos (los grandes van por los de mejor media, los chicos apuestan por los nuevos) y durante la temporada pueden sumar a alguien suelto. Un club incompleto se completa solo.',
         configToggle(state, 'freeAgents', 'Fichajes de agentes libres')),
-      option('Retiro por edad', 'Cada jugador cumple un año por cada año del universo. Desde los 32 baja su nivel; desde los 35 puede colgar los botines, y a los 40 casi todos ya se retiraron (también los libres). Los de clubes de jugador único son eternos.',
-        configToggle(state, 'retirement', 'Retiro por edad', { on: (v) => v === true }))),
+      option('Retiro de jugadores', 'Cada jugador cumple un año por cada año del universo. Desde los 32 baja su nivel; desde los 35 puede colgar los botines, y a los 40 casi todos ya se retiraron (también los libres). Los de clubes de jugador único son eternos.',
+        configToggle(state, 'retirement', 'Retiro de jugadores', { on: (v) => v === true }))),
     group('Técnicos',
       option('Estabilidad de los técnicos', 'Qué tan seguido hay renuncias y despidos.',
         select('Estabilidad de los técnicos', Object.entries(COACH_STABILITY), state.meta.config.coachStability ?? 'normal', (v) => saveUniverse((s) => { s.meta.config.coachStability = v; }))),
       option('DTs nuevos', 'Los DT que cargaste vos van primero cuando un club busca técnico. "Solo si faltan": el juego inventa un DT únicamente cuando no queda ninguno libre. "Nunca": no aparece ningún DT inventado; las vacantes se cubren con los DT que ya existen y con ex jugadores, y si no hay nadie el club espera.',
-        select('DTs nuevos', Object.entries(COACH_CREATION), coachCreation(state), (v) => saveUniverse((s) => { s.meta.config.coachCreation = v; })))),
+        select('DTs nuevos', Object.entries(COACH_CREATION), coachCreation(state), (v) => saveUniverse((s) => { s.meta.config.coachCreation = v; }))),
+      option('Retiro de técnicos', 'Desde los 64 años un DT puede dejar la dirección técnica, y a los 72 ya se retiraron todos. También se retiran los que pasan muchos años sin club. Apagado: ningún DT se retira, aunque los jugadores sí. Independiente del retiro de jugadores.',
+        toggle('Retiro de técnicos', coachRetirementOn(state.meta.config), (value) => saveUniverse((s) => { s.meta.config.coachRetirement = value; })))),
   ];
 }
 

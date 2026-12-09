@@ -3309,7 +3309,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.16.6';
+const APP_VERSION = '0.16.7';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -6414,8 +6414,11 @@ function ageCoaches(state, season) {
 const COACH_RETIRE_TABLE = { 64: 0.15, 65: 0.25, 66: 0.35, 67: 0.5, 68: 0.65, 69: 0.8, 70: 0.9, 71: 0.95 };
 const coachRetireChance = (age) => (age < 64 ? 0 : age >= 72 ? 1 : COACH_RETIRE_TABLE[age]);
 
+// Retiro de los DT: tiene su propia opción (coachRetirement). Sin configurar, sigue a la de los jugadores.
+const coachRetirementOn = (config) => (typeof config.coachRetirement === 'boolean' ? config.coachRetirement : config.retirement === true);
+
 function maybeRetire(state, person, life) {
-  if (state.meta.config.retirement !== true) return false;
+  if (!coachRetirementOn(state.meta.config)) return false;
   const chance = coachRetireChance(life.age);
   if (!chance) return false;
   const rng = createRng(`${state.meta.seed}|${person.id}|retiro-dt|${life.age}`);
@@ -6488,7 +6491,7 @@ function migrateCoachLives(state) {
   return true;
 }
 
-return { COACH_TRAITS: COACH_TRAITS, COACH_TRAIT_CLASHES: COACH_TRAIT_CLASHES, coachLifeOf: coachLifeOf, coachTrait: coachTrait, coachMoodLevel: coachMoodLevel, coachMilestone: coachMilestone, originClub: originClub, moveCoachBond: moveCoachBond, coachLivesAfterMatch: coachLivesAfterMatch, coachTitle: coachTitle, ageCoaches: ageCoaches, COACH_RETIRE_TABLE: COACH_RETIRE_TABLE, coachRetireChance: coachRetireChance, feticheOf: feticheOf, coachRivals: coachRivals, feticheFollows: feticheFollows, migrateCoachLives: migrateCoachLives };
+return { COACH_TRAITS: COACH_TRAITS, COACH_TRAIT_CLASHES: COACH_TRAIT_CLASHES, coachLifeOf: coachLifeOf, coachTrait: coachTrait, coachMoodLevel: coachMoodLevel, coachMilestone: coachMilestone, originClub: originClub, moveCoachBond: moveCoachBond, coachLivesAfterMatch: coachLivesAfterMatch, coachTitle: coachTitle, ageCoaches: ageCoaches, COACH_RETIRE_TABLE: COACH_RETIRE_TABLE, coachRetireChance: coachRetireChance, coachRetirementOn: coachRetirementOn, feticheOf: feticheOf, coachRivals: coachRivals, feticheFollows: feticheFollows, migrateCoachLives: migrateCoachLives };
 };
 __defs["core/identityArt.js"] = function () {
 // Original vector kit. One stored integer selects a reproducible combination.
@@ -8249,6 +8252,7 @@ function finishedLeagueYears(state) {
 }
 
 function retireIdleCoaches(state) {
+  if (state.meta.config.coachRetirement === false) return [];
   const years=finishedLeagueYears(state);
   if (!years.length) return [];
   const out=[];
@@ -10860,6 +10864,7 @@ const { app } = __req("ui/app-context.js");
 const { COACH_STABILITY, MATCH_BALANCE, matchBalance } = __req("core/simulation.js");
 const { DEPARTURE_RATES, DEPARTURE_MODES, departureRate, departureMode } = __req("core/decisions.js");
 const { COACH_CREATION, coachCreation } = __req("core/coachOrigins.js");
+const { coachRetirementOn } = __req("core/coachLife.js");
 const { sfx } = __req("ui/sound.js");
 const { icon } = __req("ui/icons.js");
 const { openCredits } = __req("ui/credits.js");
@@ -11002,13 +11007,15 @@ function peopleTab(state) {
         select('Quién decide las salidas', Object.entries(DEPARTURE_MODES), departureMode(state), (v) => saveUniverse((s) => { s.meta.config.departureMode = v; }))),
       option('Fichajes de agentes libres', 'Los clubes que compiten fichan jugadores sin club cuando les faltan: al empezar cada temporada eligen por turnos (los grandes van por los de mejor media, los chicos apuestan por los nuevos) y durante la temporada pueden sumar a alguien suelto. Un club incompleto se completa solo.',
         configToggle(state, 'freeAgents', 'Fichajes de agentes libres')),
-      option('Retiro por edad', 'Cada jugador cumple un año por cada año del universo. Desde los 32 baja su nivel; desde los 35 puede colgar los botines, y a los 40 casi todos ya se retiraron (también los libres). Los de clubes de jugador único son eternos.',
-        configToggle(state, 'retirement', 'Retiro por edad', { on: (v) => v === true }))),
+      option('Retiro de jugadores', 'Cada jugador cumple un año por cada año del universo. Desde los 32 baja su nivel; desde los 35 puede colgar los botines, y a los 40 casi todos ya se retiraron (también los libres). Los de clubes de jugador único son eternos.',
+        configToggle(state, 'retirement', 'Retiro de jugadores', { on: (v) => v === true }))),
     group('Técnicos',
       option('Estabilidad de los técnicos', 'Qué tan seguido hay renuncias y despidos.',
         select('Estabilidad de los técnicos', Object.entries(COACH_STABILITY), state.meta.config.coachStability ?? 'normal', (v) => saveUniverse((s) => { s.meta.config.coachStability = v; }))),
       option('DTs nuevos', 'Los DT que cargaste vos van primero cuando un club busca técnico. "Solo si faltan": el juego inventa un DT únicamente cuando no queda ninguno libre. "Nunca": no aparece ningún DT inventado; las vacantes se cubren con los DT que ya existen y con ex jugadores, y si no hay nadie el club espera.',
-        select('DTs nuevos', Object.entries(COACH_CREATION), coachCreation(state), (v) => saveUniverse((s) => { s.meta.config.coachCreation = v; })))),
+        select('DTs nuevos', Object.entries(COACH_CREATION), coachCreation(state), (v) => saveUniverse((s) => { s.meta.config.coachCreation = v; }))),
+      option('Retiro de técnicos', 'Desde los 64 años un DT puede dejar la dirección técnica, y a los 72 ya se retiraron todos. También se retiran los que pasan muchos años sin club. Apagado: ningún DT se retira, aunque los jugadores sí. Independiente del retiro de jugadores.',
+        toggle('Retiro de técnicos', coachRetirementOn(state.meta.config), (value) => saveUniverse((s) => { s.meta.config.coachRetirement = value; })))),
   ];
 }
 
@@ -11507,6 +11514,11 @@ const COACH_POWERS = {
   prodigy: { emoji: '🧠', label: 'Prodigio', kind: 'help', text: 'Lee los partidos como nadie: 8 de cada 10 veces elige el planteo (defensa, equilibrio o ataque) que le gana al del rival, sin importar su filosofía. Es para siempre; usalo de nuevo para sacárselo.' },
   hotSeat: { emoji: '🪓', label: 'Silla caliente', kind: 'punish', text: 'La directiva le exige todo (salir campeón en cada torneo) y lo echa con 2 partidos sin ganar. La hinchada lo mira con lupa: cada resultado pega el triple.' },
 };
+// Sirve igual para jugadores y DT (ver personPowersFor).
+const REJUVENATE = { emoji: '⏳', label: 'Rejuvenecer', kind: 'help', text: 'Le borrás años de encima: vuelve a tener la edad que elijas, hasta un mínimo de 20. Si estaba retirado, vuelve: el jugador queda libre para que lo fiche un club y el DT queda disponible para dirigir. Desde ahí sigue cumpliendo años como cualquiera.' };
+const REJUVENATE_MIN_AGE = 20;
+const personAge = (state, person) => (isPlayerRole(person.role) ? lifeOf(state, person).age : coachLifeOf(state, person).age);
+
 const WHISPERS = { happy: 'Ponerlo feliz', sad: 'Bajonearlo', leave: 'Que pida irse', stay: 'Que se quede (y no pida irse por un buen tiempo)' };
 const SEVERITIES = { leve: 'Leve (1 a 2 partidos)', media: 'Media (2 a 7 partidos)', grave: 'Grave (8 a 24 partidos)' };
 
@@ -11516,6 +11528,7 @@ function personPowersFor(state, person) {
   if (isPlayerRole(person.role) && !person.retired) Object.assign(out, PLAYER_POWERS);
   if (isCoach(person) && activeStintOf(state, person.id)) Object.assign(out, COACH_POWERS);
   else if (isCoach(person)) out.prodigy = COACH_POWERS.prodigy;
+  if ((isPlayerRole(person.role) || isCoach(person)) && (person.retired || personAge(state, person) > REJUVENATE_MIN_AGE)) out.rejuvenate = REJUVENATE;
   return out;
 }
 
@@ -11571,6 +11584,29 @@ function usePersonPower(state, personId, power, params = {}) {
       news = [`Recuperación milagrosa de ${person.name}`, `${person.name} se recuperó de ${name.toLowerCase()} mucho antes de lo previsto y ya está disponible.`];
     }
     state.put('persons', person);
+  } else if (power === 'rejuvenate') {
+    const before = personAge(state, person);
+    const age = Math.min(Math.max(REJUVENATE_MIN_AGE, before - 1), Math.max(REJUVENATE_MIN_AGE, Math.round(Number(params.age) || REJUVENATE_MIN_AGE)));
+    const comeback = !!person.retired;
+    // Vuelve del retiro: queda libre (los clubes fichan agentes libres y las vacantes de DT se cubren con los libres).
+    if (comeback) person.retired = false;
+    const role = isPlayerRole(person.role) ? 'jugar' : 'dirigir';
+    // Un ex jugador que hoy es DT tiene las dos vidas: se rejuvenecen juntas.
+    if (isPlayerRole(person.role) || person.life) {
+      const life = lifeOf(state, person);
+      life.age = Math.min(life.age, age);
+      delete life.retirePending;
+      shiftMood(life, 15, seq, 'Se siente como un pibe');
+      if (isPlayerRole(person.role)) addMilestone(life, { seq, kind: comeback ? 'comeback' : 'young', teamId, text: comeback ? `Volvió del retiro con ${age} años` : `Volvió a tener ${age} años` });
+    }
+    if (isCoach(person)) {
+      const life = coachLifeOf(state, person);
+      life.age = age;
+      coachMilestone(state, person, { seq, kind: 'renewal', teamId, text: comeback ? `Volvió del retiro con ${age} años` : `Volvió a tener ${age} años` });
+    }
+    state.put('persons', person);
+    text = comeback ? `Lo sacaste del retiro con ${age} años (tenía ${before})` : `Lo rejuveneciste: de ${before} a ${age} años`;
+    news = comeback ? [`¡Vuelve ${person.name}!`, `Nadie lo esperaba: ${person.name} anuncia que vuelve a ${role}. Tiene ${before} años, pero parece de ${age}.`] : [`${person.name}, como nuevo`, `A los ${before} años, ${person.name} parece de ${age}. Nadie se explica cómo${club ? ` y en ${club} no lo pueden creer` : ''}.`];
   } else if (power === 'whisper') {
     const life = lifeOf(state, person);
     const mode = WHISPERS[params.mode] ? params.mode : 'happy';
@@ -11625,7 +11661,7 @@ function usePersonPower(state, personId, power, params = {}) {
   return recordPower(state, { target: { type: 'person', id: person.id }, power, emoji: def.emoji, kind: def.kind === 'mixed' ? (params.mode === 'happy' || params.mode === 'stay' ? 'help' : 'punish') : def.kind, label: def.label, text });
 }
 
-return { powersEnabled: powersEnabled, CLUB_POWERS: CLUB_POWERS, DEBT_REASONS: DEBT_REASONS, clubScale: clubScale, recordPower: recordPower, useClubPower: useClubPower, powersLog: powersLog, PLAYER_POWERS: PLAYER_POWERS, COACH_POWERS: COACH_POWERS, WHISPERS: WHISPERS, SEVERITIES: SEVERITIES, personPowersFor: personPowersFor, usePersonPower: usePersonPower };
+return { powersEnabled: powersEnabled, CLUB_POWERS: CLUB_POWERS, DEBT_REASONS: DEBT_REASONS, clubScale: clubScale, recordPower: recordPower, useClubPower: useClubPower, powersLog: powersLog, PLAYER_POWERS: PLAYER_POWERS, COACH_POWERS: COACH_POWERS, REJUVENATE: REJUVENATE, REJUVENATE_MIN_AGE: REJUVENATE_MIN_AGE, WHISPERS: WHISPERS, SEVERITIES: SEVERITIES, personPowersFor: personPowersFor, usePersonPower: usePersonPower };
 };
 __defs["ui/fx.js"] = function () {
 const { h } = __req("ui/dom.js");
@@ -12194,8 +12230,9 @@ const { h, field, formModal, toast } = __req("ui/dom.js");
 const { app } = __req("ui/app-context.js");
 const { universeShell } = __req("ui/shell.js");
 const { crest, teamLink, personLink } = __req("ui/components.js");
-const { CLUB_POWERS, DEBT_REASONS, useClubPower, powersLog, powersEnabled, clubScale, personPowersFor, usePersonPower, WHISPERS, SEVERITIES } = __req("core/powers.js");
+const { CLUB_POWERS, DEBT_REASONS, useClubPower, powersLog, powersEnabled, clubScale, personPowersFor, usePersonPower, WHISPERS, SEVERITIES, REJUVENATE_MIN_AGE } = __req("core/powers.js");
 const { teamOf } = __req("core/selectors.js");
+const { isPlayerRole } = __req("core/constants.js");
 const { economyEnabled, money } = __req("core/economy.js");
 const { clubLifeEnabled } = __req("core/clubTraits.js");
 const { canUseSuperAyudin } = __req("core/ayudin.js");
@@ -12331,6 +12368,12 @@ function personParams(state, person, power) {
     const sync = () => { yearsField.hidden = mode.value !== 'young'; };
     mode.addEventListener('change', sync); sync();
     return { body: [field('¿Qué milagro?', mode), yearsField], read: () => ({ mode: mode.value, years: years.value }) };
+  }
+  if (power === 'rejuvenate') {
+    const now = isPlayerRole(person.role) ? person.life?.age : person.coachLife?.age;
+    const age = num(REJUVENATE_MIN_AGE, REJUVENATE_MIN_AGE, Math.max(REJUVENATE_MIN_AGE, (now ?? 99) - 1));
+    const back = person.retired ? ` Está retirado: vuelve y queda libre para ${isPlayerRole(person.role) ? 'que lo fiche un club' : 'dirigir'}.` : '';
+    return { body: [field('¿Hasta qué edad?', age, `Hoy tiene ${now ?? '—'} años. Mínimo ${REJUVENATE_MIN_AGE}.${back}`)], read: () => ({ age: age.value }) };
   }
   if (power === 'whisper') {
     const mode = h('select', null, Object.entries(WHISPERS).map(([k, v]) => h('option', { value: k }, v)));

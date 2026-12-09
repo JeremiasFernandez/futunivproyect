@@ -479,6 +479,7 @@ function finishedLeagueYears(state) {
 }
 
 export function retireIdleCoaches(state) {
+  if (state.meta.config.coachRetirement === false) return [];
   const years=finishedLeagueYears(state);
   if (!years.length) return [];
   const out=[];
