@@ -1,4 +1,4 @@
-import { assignYear } from './years.js';
+import { assignYear, yearOf } from './years.js';
 import { recopaEntrants } from './recopa.js';
 import { applyLabelPlaces } from './labelPlaces.js';
 import { awardQualifications, qualificationRoutes } from './qualification.js';
@@ -630,6 +630,7 @@ export function suggestParticipants(state, competitionId) {
 
   const latestDest = seasonsOf(state,competitionId).at(-1);
   const destNumber = latestDest?.status==='setup' ? latestDest.number : (latestDest?.number || 0)+1;
+  const lastYearOnly = (latestDest?.status==='setup' ? latestDest.config : comp.config)?.lastYearOnly === true;
   const origins = [];
   const incoming = new Set();
   let hasSource = false;
@@ -641,7 +642,11 @@ export function suggestParticipants(state, competitionId) {
       ids.push(...table(finished).slice(-rules.relegateCount));
     }
     const editions = seasonsOf(state,source.id);
+    const awardsHere = (edition) => (edition.qualificationAwards || []).some(a=>a.targetId===competitionId && a.targetNumber===destNumber);
+    // "Clasificación del último año": si la copa se juega cada varios años, solo cuenta la última temporada de cada liga.
+    const lastYear = lastYearOnly ? Math.max(0, ...editions.filter(awardsHere).map(yearOf)) : null;
     for (const edition of editions) {
+      if (lastYear != null && yearOf(edition) !== lastYear) continue;
       for (const a of edition.qualificationAwards || []) {
         if (a.targetId!==competitionId || a.targetNumber!==destNumber || !alive(a.teamId)) continue;
         incoming.add(a.teamId);

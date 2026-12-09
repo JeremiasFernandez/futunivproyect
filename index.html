@@ -3309,7 +3309,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.16.5';
+const APP_VERSION = '0.16.6';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -8425,6 +8425,8 @@ function normalizeConfig(kind, input = {}) {
       // El campeón de la copa clasifica a otra competición. Si ya estaba clasificado, el cupo
       // pasa al subcampeón ('runnerUp') o al siguiente de la liga que clasifica ahí ('league').
       ...(c.cupTargetId ? { cupTargetId: c.cupTargetId, cupSlotRule: oneOf(c.cupSlotRule ?? 'runnerUp', Object.keys(CUP_SLOT_RULES), 'cupo libre') } : {}),
+      // Copa que se juega cada varios años: solo cuentan los clasificados de la última temporada de cada liga.
+      ...(c.lastYearOnly === true ? { lastYearOnly: true } : {}),
     };
   }
   throw new DomainError('Tipo de competición inválido.', 'BAD_KIND');
@@ -9659,7 +9661,7 @@ function potsByTier(ids, tierOf, rng) {
 return { roundRobin: roundRobin, nextPow2: nextPow2, seedOrder: seedOrder, roundName: roundName, legsFor: legsFor, roundFormat: roundFormat, qualifiersPerGroup: qualifiersPerGroup, groupQualifierSlots: groupQualifierSlots, isNeutral: isNeutral, groupLetter: groupLetter, potsByTier: potsByTier };
 };
 __defs["core/seasons.js"] = function () {
-const { assignYear } = __req("core/years.js");
+const { assignYear, yearOf } = __req("core/years.js");
 const { recopaEntrants } = __req("core/recopa.js");
 const { applyLabelPlaces } = __req("core/labelPlaces.js");
 const { awardQualifications, qualificationRoutes } = __req("core/qualification.js");
@@ -10291,6 +10293,7 @@ function suggestParticipants(state, competitionId) {
 
   const latestDest = seasonsOf(state,competitionId).at(-1);
   const destNumber = latestDest?.status==='setup' ? latestDest.number : (latestDest?.number || 0)+1;
+  const lastYearOnly = (latestDest?.status==='setup' ? latestDest.config : comp.config)?.lastYearOnly === true;
   const origins = [];
   const incoming = new Set();
   let hasSource = false;
@@ -10302,7 +10305,11 @@ function suggestParticipants(state, competitionId) {
       ids.push(...table(finished).slice(-rules.relegateCount));
     }
     const editions = seasonsOf(state,source.id);
+    const awardsHere = (edition) => (edition.qualificationAwards || []).some(a=>a.targetId===competitionId && a.targetNumber===destNumber);
+    // "Clasificación del último año": si la copa se juega cada varios años, solo cuenta la última temporada de cada liga.
+    const lastYear = lastYearOnly ? Math.max(0, ...editions.filter(awardsHere).map(yearOf)) : null;
     for (const edition of editions) {
+      if (lastYear != null && yearOf(edition) !== lastYear) continue;
       for (const a of edition.qualificationAwards || []) {
         if (a.targetId!==competitionId || a.targetNumber!==destNumber || !alive(a.teamId)) continue;
         incoming.add(a.teamId);
@@ -17981,8 +17988,14 @@ function configFields(kind, cfg, { selfId = null, season = null } = {}) {
   const cupSlotBox = h('div', { class: 'stack' },
     subhead('Cupo del campeón', 'Qué pasa si el campeón ya tenía lugar en esa competición.'),
     field('Si ya estaba clasificado', cupSlot, 'Subcampeón: entra el que perdió la final. Liga: entra el siguiente de la tabla de la liga que clasifica a ese torneo.'));
+  const lastYear = h('input', { type: 'checkbox', checked: c.lastYearOnly === true, class: 'switch' });
+  const lastYearBox = h('div', { class: 'stack' },
+    subhead('Clasificación del último año', 'Para copas que se juegan cada varios años.'),
+    h('label', { class: 'switch-row' }, lastYear, h('span', null, 'Contar solo la clasificación del último año')),
+    h('p', { class: 'field-hint' }, 'Si la copa es cada 4 años, entran los que clasificaron en la última temporada de cada liga, no todos los de esos 4 años.'));
   const adv = advancedBox([
     advGroups,
+    lastYearBox,
     subhead('Cruces y final', 'Variantes de cancha y una regla propia para la final.'),
     h('div', { class: 'field-row' }, field('Variante de los cruces', variant), field('Formato de la final', finalFormat)),
     h('div', { class: 'field-row' }, field('Si un cruce termina empatado', tieRule), field('Si la final termina empatada', finalRule)),
@@ -17992,7 +18005,7 @@ function configFields(kind, cfg, { selfId = null, season = null } = {}) {
   ], () => {
     const g = structure.value === 'groups';
     return [g && Number(groupLegs.value) !== 1, g && pointsCustom(gWin, gDraw, gLoss), variant.value !== FAMILIES[family.value][0],
-      finalFormat.value !== 'same', tieRule.value !== 'extra_pens', finalRule.value !== 'extra_pens', !!cupTarget.value && cupSlot.value !== 'runnerUp', labelIds().length > 0].filter(Boolean).length;
+      finalFormat.value !== 'same', tieRule.value !== 'extra_pens', finalRule.value !== 'extra_pens', !!cupTarget.value && cupSlot.value !== 'runnerUp', labelIds().length > 0, lastYear.checked].filter(Boolean).length;
   });
 
   let perGroup = [];
@@ -18056,7 +18069,7 @@ function configFields(kind, cfg, { selfId = null, season = null } = {}) {
       groupAdvanceByGroup: groupCount() && perGroup.length ? perGroup.map((input, i) => input.value || groupDraft[i] || c.groupAdvance) : null,
       groupPointsWin: gWin.value, groupPointsDraw: gDraw.value, groupPointsLoss: gLoss.value, format: variant.value,
       finalFormat: finalFormat.value === 'same' ? variant.value : finalFormat.value, tieRule: tieRule.value, finalTieRule: finalRule.value,
-      cupTargetId: cupTarget.value || null, cupSlotRule: cupSlot.value,
+      cupTargetId: cupTarget.value || null, cupSlotRule: cupSlot.value, lastYearOnly: lastYear.checked,
     }),
   };
 }

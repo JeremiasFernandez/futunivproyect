@@ -252,8 +252,14 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
   const cupSlotBox = h('div', { class: 'stack' },
     subhead('Cupo del campeón', 'Qué pasa si el campeón ya tenía lugar en esa competición.'),
     field('Si ya estaba clasificado', cupSlot, 'Subcampeón: entra el que perdió la final. Liga: entra el siguiente de la tabla de la liga que clasifica a ese torneo.'));
+  const lastYear = h('input', { type: 'checkbox', checked: c.lastYearOnly === true, class: 'switch' });
+  const lastYearBox = h('div', { class: 'stack' },
+    subhead('Clasificación del último año', 'Para copas que se juegan cada varios años.'),
+    h('label', { class: 'switch-row' }, lastYear, h('span', null, 'Contar solo la clasificación del último año')),
+    h('p', { class: 'field-hint' }, 'Si la copa es cada 4 años, entran los que clasificaron en la última temporada de cada liga, no todos los de esos 4 años.'));
   const adv = advancedBox([
     advGroups,
+    lastYearBox,
     subhead('Cruces y final', 'Variantes de cancha y una regla propia para la final.'),
     h('div', { class: 'field-row' }, field('Variante de los cruces', variant), field('Formato de la final', finalFormat)),
     h('div', { class: 'field-row' }, field('Si un cruce termina empatado', tieRule), field('Si la final termina empatada', finalRule)),
@@ -263,7 +269,7 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
   ], () => {
     const g = structure.value === 'groups';
     return [g && Number(groupLegs.value) !== 1, g && pointsCustom(gWin, gDraw, gLoss), variant.value !== FAMILIES[family.value][0],
-      finalFormat.value !== 'same', tieRule.value !== 'extra_pens', finalRule.value !== 'extra_pens', !!cupTarget.value && cupSlot.value !== 'runnerUp', labelIds().length > 0].filter(Boolean).length;
+      finalFormat.value !== 'same', tieRule.value !== 'extra_pens', finalRule.value !== 'extra_pens', !!cupTarget.value && cupSlot.value !== 'runnerUp', labelIds().length > 0, lastYear.checked].filter(Boolean).length;
   });
 
   let perGroup = [];
@@ -327,7 +333,7 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
       groupAdvanceByGroup: groupCount() && perGroup.length ? perGroup.map((input, i) => input.value || groupDraft[i] || c.groupAdvance) : null,
       groupPointsWin: gWin.value, groupPointsDraw: gDraw.value, groupPointsLoss: gLoss.value, format: variant.value,
       finalFormat: finalFormat.value === 'same' ? variant.value : finalFormat.value, tieRule: tieRule.value, finalTieRule: finalRule.value,
-      cupTargetId: cupTarget.value || null, cupSlotRule: cupSlot.value,
+      cupTargetId: cupTarget.value || null, cupSlotRule: cupSlot.value, lastYearOnly: lastYear.checked,
     }),
   };
 }

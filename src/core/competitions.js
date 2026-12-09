@@ -93,6 +93,8 @@ export function normalizeConfig(kind, input = {}) {
       // El campeón de la copa clasifica a otra competición. Si ya estaba clasificado, el cupo
       // pasa al subcampeón ('runnerUp') o al siguiente de la liga que clasifica ahí ('league').
       ...(c.cupTargetId ? { cupTargetId: c.cupTargetId, cupSlotRule: oneOf(c.cupSlotRule ?? 'runnerUp', Object.keys(CUP_SLOT_RULES), 'cupo libre') } : {}),
+      // Copa que se juega cada varios años: solo cuentan los clasificados de la última temporada de cada liga.
+      ...(c.lastYearOnly === true ? { lastYearOnly: true } : {}),
     };
   }
   throw new DomainError('Tipo de competición inválido.', 'BAD_KIND');

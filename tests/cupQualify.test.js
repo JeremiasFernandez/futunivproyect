@@ -53,3 +53,24 @@ test('la copa no puede clasificar a sí misma y la regla se puede sacar', async 
   updateCompetition(s, copa.id, { config: { cupTargetId: null } });
   assert.equal(s.competitions.get(copa.id).config.cupTargetId, undefined);
 });
+
+test('copa cada varios años: con "Clasificación del último año" solo cuenta la última temporada', async () => {
+  const { session } = await newSession(); const s = session.state;
+  const teams = Array.from({ length: 9 }, (_, i) => fullTeam(s, 'Club ' + i, 400 + i * 30));
+  const gloria = createCompetition(s, { name: 'Gloria', kind: 'knockout' });
+  const liga = createCompetition(s, { name: 'Liga', kind: 'league', config: { splitSeason: true, phaseRoutes: [{ scope: 'annual', first: 1, count: 2, targetId: gloria.id }] } });
+  const tops = [];
+  for (let year = 0; year < 3; year++) {
+    const season = startSeason(s, createSeason(s, liga.id, { participantIds: teams.slice(year * 3, year * 3 + 3).map((t) => t.id) }).id);
+    while (season.status === 'active') simulateMatchday(s, season.id);
+    tops.push(seasonStandings(s, season).slice(0, 2).map((r) => r.teamId));
+  }
+  const all = suggestParticipants(s, gloria.id).ids;
+  assert.deepEqual(new Set(all), new Set(tops.flat()), 'sin la opción se suman los tres años');
+  assert.equal(all.length, 6);
+  updateCompetition(s, gloria.id, { config: { lastYearOnly: true } });
+  assert.equal(s.competitions.get(gloria.id).config.lastYearOnly, true);
+  assert.deepEqual(new Set(suggestParticipants(s, gloria.id).ids), new Set(tops.at(-1)));
+  updateCompetition(s, gloria.id, { config: { lastYearOnly: false } });
+  assert.equal(s.competitions.get(gloria.id).config.lastYearOnly, undefined);
+});
