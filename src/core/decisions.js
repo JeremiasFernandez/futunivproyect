@@ -1,7 +1,7 @@
 import { GOALKEEPER, isPlayerRole } from './constants.js';
 import { createRng } from './prng.js';
 import { rivalryType } from './rivalries.js';
-import { membersOf, headCoachOf, activeStintOf, completeness } from './selectors.js';
+import { membersOf, headCoachOf, activeStintOf, completeness, squadFull, SQUAD_LIMIT } from './selectors.js';
 import { DomainError } from './errors.js';
 import { publish } from './press.js';
 import { movePerson } from './transfers.js';
@@ -53,7 +53,7 @@ export function pickDestination(state, person, life, fromTeam, rng) {
   let best = null;
   const fee = playerValue(state, person, { team: fromTeam });
   for (const team of state.teams.values()) {
-    if (team.archived || team.soloPlayerId || team.id === fromTeam.id) continue;
+    if (team.archived || team.soloPlayerId || team.id === fromTeam.id || squadFull(state, team.id)) continue;
     const bond = life.bonds[team.id];
     if (bond !== undefined && bondIndex(bond) <= 1) continue; // donde lo odian no vuelve
     if (rivalryType(state, fromTeam.id, team.id) && !has(life, 'mercenario')) continue;
@@ -210,7 +210,7 @@ export function answerRequest(state, personId, accept) {
 // (en promedio, uno cada dos temporadas). Solo funciona con las salidas activadas: sin salidas
 // los planteles no se vacían y no hace falta renovarlos.
 const YOUTH_CHANCE = 0.5;
-const MAX_SQUAD = 30;
+const MAX_SQUAD = SQUAD_LIMIT; // mismo tope que todas las altas (antes 30)
 const FIRST_NAMES = ['Thiago', 'Bautista', 'Benjamín', 'Mateo', 'Valentín', 'Santino', 'Joaquín', 'Lautaro', 'Tomás', 'Bruno', 'Felipe', 'Ian', 'Lisandro', 'Gael', 'Facundo', 'Nicolás', 'Agustín', 'Franco', 'Ramiro', 'Máximo', 'Lucas', 'Juan Cruz', 'Ignacio', 'Santiago', 'Dante', 'Ciro', 'Bastián', 'Alejo', 'Enzo', 'Gonzalo', 'Kevin', 'Brian', 'Jonathan', 'Ezequiel', 'Matías', 'Tiziano', 'Simón', 'Elías', 'Julián', 'Lorenzo', 'Benicio', 'Thiago Nahuel', 'Claudio', 'Leandro', 'Emiliano', 'Rodrigo', 'Gastón', 'Axel', 'Iván', 'Nahuel'];
 const SURNAMES = ['González', 'Rodríguez', 'Gómez', 'Fernández', 'López', 'Díaz', 'Martínez', 'Pérez', 'Romero', 'Sánchez', 'Álvarez', 'Torres', 'Ruiz', 'Ramírez', 'Flores', 'Benítez', 'Acosta', 'Medina', 'Herrera', 'Suárez', 'Aguirre', 'Giménez', 'Gutiérrez', 'Pereyra', 'Rojas', 'Molina', 'Castro', 'Ortiz', 'Silva', 'Núñez', 'Luna', 'Juárez', 'Cabrera', 'Ríos', 'Ferreyra', 'Godoy', 'Morales', 'Domínguez', 'Moreno', 'Peralta', 'Vega', 'Carrizo', 'Quiroga', 'Castillo', 'Ledesma', 'Muñoz', 'Ojeda', 'Ponce', 'Vera', 'Vázquez', 'Villalba', 'Cardozo', 'Navarro', 'Ramos', 'Arias', 'Coronel', 'Córdoba', 'Figueroa', 'Correa', 'Cáceres', 'Paz', 'Mansilla', 'Sosa', 'Maldonado', 'Ibáñez', 'Barrios', 'Toledo', 'Funes', 'Bustos', 'Lescano'];
 const ROLE_NEED = [['arquero', 2], ['defensor', 5], ['mediocampista', 5], ['delantero', 4]];
@@ -232,6 +232,42 @@ export function youthName(state, rng) {
     if (!taken.has(name)) return name;
   }
   return `${FIRST_NAMES[rng.int(FIRST_NAMES.length)]} ${SURNAMES[rng.int(SURNAMES.length)]} ${SURNAMES[rng.int(SURNAMES.length)]}`;
+}
+
+// ---------- Generar jugador (botón de la ficha del club) ----------
+// Un toque, un jugador. Sin arquero, el primero es arquero; después, el puesto que más falte respecto del ideal
+// (ROLE_NEED: 2 arqueros, 5 defensores, 5 mediocampistas, 4 delanteros); con todo cubierto, el puesto con menos
+// jugadores. Los empates se resuelven en el orden de ROLE_NEED, sin azar.
+// El nombre sale de youthName con una semilla propia (seed|club|generar|contador): reproducible y sin tocar
+// el azar de los partidos. El jugador se crea con createPerson, igual que un alta a mano.
+export function nextGeneratedRole(squad) {
+  const count = (role) => squad.filter((p) => p.role === role).length;
+  if (count(GOALKEEPER) === 0) return GOALKEEPER;
+  const gaps = ROLE_NEED.map(([role, ideal]) => [role, ideal - count(role)]);
+  const best = Math.max(...gaps.map(([, gap]) => gap));
+  if (best > 0) return gaps.find(([, gap]) => gap === best)[0];
+  const fewest = Math.min(...ROLE_NEED.map(([role]) => count(role)));
+  return ROLE_NEED.find(([role]) => count(role) === fewest)[0];
+}
+
+export function canGeneratePlayer(state, team) {
+  if (!team || team.archived || team.soloPlayerId) return false;
+  return !squadFull(state, team.id);
+}
+
+export function generatePlayerForTeam(state, teamId) {
+  const team = state.teams.get(teamId);
+  if (!team || team.archived) throw new DomainError('No se encontró el club.', 'NOT_FOUND');
+  if (team.soloPlayerId) throw new DomainError('Este club admite solo a su jugador único.', 'SOLO_TEAM');
+  if (squadFull(state, team.id)) throw new DomainError(`Plantel completo: ${SQUAD_LIMIT} jugadores.`, 'SQUAD_FULL');
+  const squad = membersOf(state, team.id).filter((p) => isPlayerRole(p.role));
+  const role = nextGeneratedRole(squad);
+  const n = (team.generated ?? 0) + 1;
+  const rng = createRng(`${state.meta.seed}|${team.id}|generar|${n}`);
+  const person = createPerson(state, { name: youthName(state, rng), role, teamId: team.id });
+  team.generated = n;
+  state.put('teams', team);
+  return person;
 }
 
 // Sube un juvenil al primer equipo. Devuelve la persona creada. Con role, sube uno de ese puesto.
@@ -260,13 +296,14 @@ export function replaceRetiring(state, match, season) {
   for (const person of [...state.persons.values()]) {
     if (!person.life?.retirePending || person.retired || person.archived || !isPlayerRole(person.role) || isEternal(state, person)) continue;
     const st = activeStintOf(state, person.id);
-    if (st && !completeness(state, st.teamId, person.id).complete) {
-      const team = state.teams.get(st.teamId);
-      const missingKeeper = completeness(state, st.teamId, person.id).goalkeepers < 1;
-      const rng = createRng(`${state.meta.seed}|${person.id}|reemplazo|${person.life.age}`);
-      promoteYouth(state, team, rng, match.playedSeq ?? state.meta.seq, missingKeeper ? GOALKEEPER : person.role);
-    }
+    const gap = st && !completeness(state, st.teamId, person.id).complete
+      ? { team: state.teams.get(st.teamId), keeper: completeness(state, st.teamId, person.id).goalkeepers < 1 } : null;
+    // Primero se retira y después sube el reemplazo: así un club con 25 no queda bloqueado por el tope.
     retireNow(state, person, person.life);
+    if (gap) {
+      const rng = createRng(`${state.meta.seed}|${person.id}|reemplazo|${person.life.age}`);
+      promoteYouth(state, gap.team, rng, match.playedSeq ?? state.meta.seq, gap.keeper ? GOALKEEPER : person.role);
+    }
     retired.push(person);
   }
   return retired;

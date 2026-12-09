@@ -145,3 +145,15 @@ export function imageOf(state, entity) {
   if (!entity || !entity.imageId) return null;
   return state.assets.get(entity.imageId)?.dataUrl || null;
 }
+
+// ---------- Tope de plantel ----------
+// Un club tiene como máximo 25 jugadores (el personal y los DT no cuentan). Vale para todas las altas:
+// generar jugador, juveniles, altas a mano, fichajes y movimientos automáticos.
+// Excepción: un club incompleto (sin arquero o sin jugador de campo) siempre puede sumar lo que le falta.
+// Un universo viejo con más de 25 no pierde a nadie: solo se bloquean las altas nuevas.
+export const SQUAD_LIMIT = 25;
+export const squadSize = (state, teamId) => membersOf(state, teamId).filter((p) => isPlayerRole(p.role)).length;
+export function squadFull(state, teamId) {
+  if (squadSize(state, teamId) < SQUAD_LIMIT) return false;
+  return completeness(state, teamId).complete;
+}

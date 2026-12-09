@@ -3,7 +3,7 @@ import { newsroom,publish } from './press.js';
 import { isPrincipalDerby, qualityLine } from './matchAlerts.js';
 import { matchQuality } from './matchQuality.js';
 import { createRng } from './prng.js';
-import { membersOf,activeStintOf,incompleteAfterLeaving } from './selectors.js';
+import { membersOf,activeStintOf,incompleteAfterLeaving,squadFull } from './selectors.js';
 import { isPlayerRole,isCoach } from './constants.js';
 import { movePerson } from './transfers.js';
 import { updatePerson } from './people.js';
@@ -37,9 +37,9 @@ function generate(state,desk,rng,key) {
     const players=shuffled(membersOf(state,team.id).filter(p=>isPlayerRole(p.role)&&!isCoach(p)&&!pending.some(e=>e.personId===p.id)));
     for(const p of players){
       const mobile=!team.soloPlayerId&&!incompleteAfterLeaving(state,p.id);
-      const targets=shuffled(teams.filter(t=>t!==team&&!t.soloPlayerId)).slice(0,2);
+      const targets=shuffled(teams.filter(t=>t!==team&&!t.soloPlayerId&&!squadFull(state,t.id))).slice(0,2);
       const priorClub=(state.index().stintsByPerson.get(p.id)??[]).slice().reverse()
-        .map(st=>state.teams.get(st.teamId)).find(t=>t&&!t.archived&&!t.soloPlayerId&&t.id!==team.id);
+        .map(st=>state.teams.get(st.teamId)).find(t=>t&&!t.archived&&!t.soloPlayerId&&t.id!==team.id&&!squadFull(state,t.id));
       const kinds=stories.filter(([k])=> k==='return'?mobile&&priorClub:k==='captain'?team.captainStint!==activeStintOf(state,p.id).id:k==='market'?mobile&&targets.length:k==='release'?mobile:k==='position'?p.role!=='arquero':k==='derby'?team.principalId:true);
       const [kind,title,lead]=shuffled(kinds).sort((a,b)=>recent.filter(e=>e.kind===a[0]).length-recent.filter(e=>e.kind===b[0]).length)[0];
       let choices;

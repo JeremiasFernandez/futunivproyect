@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { openStint } from '../src/core/stints.js';
 import assert from 'node:assert/strict';
 import { newSession, throwsDomain } from './helpers.js';
 import { createTeam } from '../src/core/teams.js';
@@ -101,7 +102,8 @@ test('un plantel grande y un DT con despidos desactivados siguen siendo válidos
   const { state, season, teams } = await setup('league', { legs: 2 }, 6);
   state.meta.config.coachStability = 'off';
   const coach = createPerson(state, { name: 'DT', role: 'dt', teamId: teams[0].id });
-  for (let i = 0; i < 35; i++) createPerson(state, { name: `Jugador ${i}`, role: 'defensor', teamId: teams[0].id });
+  // Plantel de un universo viejo, de antes del tope de 25: se arma por fuera de las altas normales.
+  for (let i = 0; i < 35; i++) openStint(state, createPerson(state, { name: `Jugador ${i}`, role: 'defensor' }), teams[0].id, 'created');
   while (currentMatchday(state, season)) simulateMatchday(state, season.id).forEach(checkReport);
   assert.equal(activeStintOf(state, coach.id).teamId, teams[0].id);
   assert.equal(membersOf(state, teams[0].id).length, 38);

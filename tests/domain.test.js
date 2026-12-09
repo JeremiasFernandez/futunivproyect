@@ -36,8 +36,10 @@ test('plantillas flexibles: borrador hasta tener 1 arquero + 1 jugador de campo'
   assert.deepEqual(completeness(s, t.id).missing, ['un jugador de campo']);
   createPerson(s, { name: 'Del', role: 'delantero', teamId: t.id });
   assert.equal(completeness(s, t.id).complete, true); // 2 jugadores alcanzan
-  for (let i = 0; i < 60; i++) createPerson(s, { name: `Defensor ${i}`, role: 'defensor', teamId: t.id });
-  assert.equal(completeness(s, t.id).players, 62); // sin límite de tamaño
+  for (let i = 0; i < 23; i++) createPerson(s, { name: `Defensor ${i}`, role: 'defensor', teamId: t.id });
+  assert.equal(completeness(s, t.id).players, 25); // tope de 25 jugadores (cambio del 08/12/2026)
+  throwsDomain(() => createPerson(s, { name: 'Uno más', role: 'defensor', teamId: t.id }), 'SQUAD_FULL');
+  createPerson(s, { name: 'Utilero', role: 'aguatero', teamId: t.id }); // el personal no cuenta
   assert.deepEqual(checkInvariants(s), []);
 });
 

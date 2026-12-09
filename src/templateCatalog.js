@@ -10,6 +10,11 @@ export const templateSources = [{
   description: '¿Cómo sería el fútbol argentino con una Primera de 20 equipos? Jugá fecha a fecha, peleá el ascenso desde la B y descubrí quién se gana un lugar en la Libertadores.',
   image: 'superliga-argentina.webp',
   file: 'afa-sonada.json',
+}, {
+  title: 'UniChamp Universe',
+  description: 'Cuarenta clubes inventados, de los Electro Gatitos al Banco Central, pelean la UniChamp League, sobreviven en la B Universal y buscan la corona en el Campeón de Campeones, la SuperCopa y la Copa Todos.',
+  image: 'unichamp.webp',
+  file: 'unichamp.json',
 }];
 export async function loadTemplates() {
   return templateSources.map(item=>({...item,image:'templates/'+item.image,

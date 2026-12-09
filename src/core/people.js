@@ -3,7 +3,7 @@ import { assignArt } from './identityArt.js';
 import { newId } from './ids.js';
 import { DomainError } from './errors.js';
 import { ROLES, DEFAULT_ELO, HEAD_COACH, isPlayerRole } from './constants.js';
-import { personHasHistory, headCoachOf, activeStintOf } from './selectors.js';
+import { personHasHistory, headCoachOf, activeStintOf, squadFull, squadSize, completeness, SQUAD_LIMIT } from './selectors.js';
 import { getTeam } from './teams.js';
 import { openStint, closeStint, recordTransfer } from './stints.js';
 import { setEntityImage, validateImage } from './assets.js';
@@ -90,6 +90,7 @@ export function createPerson(state, input) {
   validateImage(input.image);
   const team = input.teamId ? getTeam(state, input.teamId) : null;
   if (team?.soloPlayerId) throw new DomainError('Este club admite solo a su jugador único.', 'SOLO_TEAM');
+  if (team && isPlayerRole(role) && squadFull(state, team.id)) throw new DomainError(`Plantel completo: ${team.name} ya tiene ${SQUAD_LIMIT} jugadores.`, 'SQUAD_FULL');
   const replaced = team ? checkHeadCoach(state, team.id, secondRole==="dt"?"dt":role, null, !!input.replaceDT) : null;
 
   const coachElo = (role === HEAD_COACH || secondRole==="dt") ? initialCoachElo(input.coachElo) : null;
@@ -126,6 +127,10 @@ export function createPlayersBulk(state, { teamId, names, role }) {
   const team = getTeam(state, teamId);
   const clean = names.map((n) => String(n ?? '').trim()).filter(Boolean).map(cleanName);
   if (!clean.length) throw new DomainError('Escribí al menos un nombre.', 'NAME_REQUIRED');
+  const room = SQUAD_LIMIT - squadSize(state, team.id);
+  if (clean.length > room && completeness(state, team.id).complete) {
+    throw new DomainError(room > 0 ? `Solo entran ${room} jugadores más: el tope es ${SQUAD_LIMIT}.` : `Plantel completo: ${team.name} ya tiene ${SQUAD_LIMIT} jugadores.`, 'SQUAD_FULL');
+  }
   return clean.map((name) => createPerson(state, { name, role, teamId: team.id }));
 }
 
@@ -170,6 +175,9 @@ export function updatePerson(state, id, patch) {
 
   const stint = activeStintOf(state, id);
   const roleChanged = role !== person.role || secondRole !== (person.secondRole ?? null);
+  if (stint && isPlayerRole(role) && !isPlayerRole(person.role) && squadFull(state, stint.teamId)) {
+    throw new DomainError(`Plantel completo: ya hay ${SQUAD_LIMIT} jugadores en el club.`, 'SQUAD_FULL');
+  }
   const club=stint && state.teams.get(stint.teamId);
   if (club?.soloPlayerId===id && (!isPlayerRole(role) || name!==club.name)) throw new DomainError('El jugador único lleva el nombre del club y necesita una posición deportiva.', 'SOLO_TEAM');
   const replaced = stint && roleChanged ? checkHeadCoach(state, stint.teamId, secondRole==="dt"?"dt":role, id, !!patch.replaceDT) : null;

@@ -6,7 +6,7 @@ import { disableSolo } from '../../core/soloTeams.js';
 import { favoriteButton } from '../teamOrganization.js';
 import { clubCoaches } from './coaches.js';
 import { derbies } from '../derbies.js';
-import { h, confirmDialog } from '../dom.js';
+import { h, confirmDialog, toast } from '../dom.js';
 import { app } from '../app-context.js';
 import { universeShell } from '../shell.js';
 import { crest, avatar, tierBadge, draftBadge, emptyState, link, personLink, teamLink, playerCard, eloBar, posClass, ROLE_SHORT, showElo, levelBadge } from '../components.js';
@@ -16,7 +16,8 @@ import { openTeamForm, openPersonForm, openBulkForm } from '../forms.js';
 import { icon } from '../icons.js';
 import { removeTeam } from '../../core/teams.js';
 import { isPlayerRole } from '../../core/constants.js';
-import { completeness, tierOf, rankOf, membersOf, membersByGroup, headCoachOf, transfersOfTeam } from '../../core/selectors.js';
+import { completeness, tierOf, rankOf, membersOf, membersByGroup, headCoachOf, transfersOfTeam, squadSize, squadFull, SQUAD_LIMIT } from '../../core/selectors.js';
+import { generatePlayerForTeam } from '../../core/decisions.js';
 import { teamCareerPanel } from '../careerParts.js';
 import { fanChip, fansPanel } from '../fansParts.js';
 import { moneyChip, economyPanel } from '../economyParts.js';
@@ -64,6 +65,7 @@ export function teamView(teamId, tab) {
         const done=team.soloPlayerId ? await guard(()=>app.session.run(s=>disableSolo(s,team.id))) : await offerSolo(team);
         if(done) await app.refresh();
       }},team.soloPlayerId?'Jugador único · Volver a plantilla normal':'Activar jugador único'),
+      generatePlayerButton(state, team),
       h('button', { class: 'btn btn-small btn-on-dark', type: 'button', onclick: () => openTeamForm({ team }).then((r) => r && app.refresh()) }, icon('edit', 16), 'Editar equipo'),
       h('button', { class: 'btn btn-small btn-on-dark', type: 'button', onclick: () => deleteTeam(team) }, icon('trash', 16), 'Eliminar equipo'),
     ),
@@ -199,3 +201,23 @@ function membersTab(state, team) {
       : emptyState('Este club todavía no tiene miembros', 'Sumá jugadores, un director técnico, directivos y a quien quieras. Para competir necesita al menos un arquero y un jugador de campo.', h('button', { class: 'btn btn-primary btn-lg', type: 'button', onclick: () => openPersonForm({ teamId: team.id }).then((r) => r && app.refresh()) }, icon('plus', 20), 'Agregar el primer miembro'), 'free'),
   );
 }
+
+// Botón "Generar jugador": un toque, un jugador (puesto y nombre automáticos). Con 25, queda deshabilitado.
+function generatePlayerButton(state, team) {
+  if (team.soloPlayerId) return null;
+  const size = squadSize(state, team.id);
+  const full = squadFull(state, team.id);
+  const label = full ? (size > SQUAD_LIMIT ? `Plantel completo: ${size} de ${SQUAD_LIMIT}` : `Plantel completo: ${SQUAD_LIMIT} jugadores`) : 'Generar jugador';
+  return h('button', {
+    class: 'btn btn-small btn-on-dark', type: 'button', disabled: full ? true : null,
+    title: full ? 'No entran más jugadores. Se libera lugar con salidas o retiros.' : `Crea un jugador con nombre y puesto automáticos (${size} de ${SQUAD_LIMIT}).`,
+    onclick: async () => {
+      let person = null;
+      if (await guard(() => app.session.run((s) => { person = generatePlayerForTeam(s, team.id); }))) {
+        toast(`Llegó ${person.name} (${ROLE_LABEL[person.role] ?? person.role}).`, 'ok');
+        await app.refresh();
+      }
+    },
+  }, icon('plus', 16), label);
+}
+const ROLE_LABEL = { arquero: 'arquero', defensor: 'defensor', mediocampista: 'mediocampista', delantero: 'delantero' };

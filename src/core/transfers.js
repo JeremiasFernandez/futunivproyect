@@ -2,7 +2,8 @@ import { isCoach } from './constants.js';
 import { DomainError } from './errors.js';
 import { getPerson, checkHeadCoach, releaseReplacedCoach } from './people.js';
 import { getTeam } from './teams.js';
-import { activeStintOf } from './selectors.js';
+import { activeStintOf, squadFull, SQUAD_LIMIT } from './selectors.js';
+import { isPlayerRole } from './constants.js';
 import { assertStaysComplete } from './locks.js';
 import { openStint, closeStint, recordTransfer } from './stints.js';
 import { noteJoin, noteMove } from './lives.js';
@@ -25,6 +26,7 @@ export function movePerson(state, personId, toTeamId, { replaceDT = false } = {}
     );
   }
   if (toTeam?.soloPlayerId) throw new DomainError('Este club admite solo a su jugador único.', 'SOLO_TEAM');
+  if (toTeam && isPlayerRole(person.role) && squadFull(state, toTeam.id)) throw new DomainError(`Plantel completo: ${toTeam.name} ya tiene ${SQUAD_LIMIT} jugadores.`, 'SQUAD_FULL');
   const replaced = toTeam ? checkHeadCoach(state, toTeam.id, isCoach(person)?"dt":person.role, person.id, replaceDT) : null;
   if (toTeam && stint && isCoach(person) && !replaceDT) {
     throw new DomainError('El DT tiene contrato. Liberalo antes de firmar con otro club.', 'COACH_UNAVAILABLE');
