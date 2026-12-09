@@ -166,7 +166,7 @@ function clubsTab(state) {
     group('Clubes',
       option('Economía', 'Los clubes cobran entradas, socios, sponsors y premios, y pagan sueldos. Los pases tienen precio y un club inhibido no puede fichar. La plata nunca cambia los partidos.',
         configToggle(state, 'economy', 'Economía de los clubes')),
-      option('Vida de los clubes', 'ADN del club, presidentes con estilo y elecciones, estadios que se agrandan, épocas, eventos sorpresa y semana de clásico. Tampoco cambia los partidos.',
+      option('Vida de los clubes', 'ADN del club, presidentes con ideales, rasgos y elecciones, estadios que se agrandan, épocas, eventos sorpresa y semana de clásico. Tampoco cambia los partidos.',
         configToggle(state, 'clubLife', 'Vida de los clubes')),
       option('Poderes de dios', 'Botón ✨ Poderes en cada club, jugador y DT: lluvia de dólares, deudas, escándalos, sanciones de la AFA, bendiciones, maldiciones, rayos, milagros y más. Gratis y en secreto: el mundo nunca sabe que fuiste vos.',
         configToggle(state, 'powers', 'Poderes de dios'))),

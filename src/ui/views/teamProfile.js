@@ -22,6 +22,7 @@ import { teamCareerPanel } from '../careerParts.js';
 import { fanChip, fansPanel } from '../fansParts.js';
 import { moneyChip, economyPanel } from '../economyParts.js';
 import { eraChip, derbyWeekStrip, identityPanel } from '../clubParts.js';
+import { presidentPanel } from '../presidentParts.js';
 import { economyEnabled, economyOf, money } from '../../core/economy.js';
 import { teamYearMatches } from '../yearMatches.js';
 
@@ -81,7 +82,7 @@ export function teamView(teamId, tab) {
   );
 
   return universeShell({ active: 'teams', content: [banner, derbyWeekStrip(state, team), tabs, current === 'summary' ? clubCoaches(state,team) : null, current === 'members' ? membersTab(state, team) :
-    current==='derbies'?derbies(state,team):current === 'history' ? [teamCareerPanel(state, team.id), teamYearMatches(state, team)] : [identityPanel(state, team), fansPanel(state, team), economyPanel(state, team), summaryTab(state, team)]] });
+    current==='derbies'?derbies(state,team):current === 'history' ? [teamCareerPanel(state, team.id), teamYearMatches(state, team)] : [identityPanel(state, team), presidentPanel(state, team), fansPanel(state, team), economyPanel(state, team), summaryTab(state, team)]] });
 }
 
 async function deleteTeam(team) {

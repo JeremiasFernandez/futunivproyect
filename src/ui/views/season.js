@@ -1,3 +1,4 @@
+import { seasonCoaches } from '../../core/coachRivals.js';
 import { shownTeamElo } from '../../core/elo.js';
 import { greatnessScoreOf } from '../../core/greatness.js';
 import { yearOf, setSeasonYear } from '../../core/years.js';
@@ -318,7 +319,15 @@ function tableLayoutControl(state, season, render) {
     const saved = localStorage.getItem(key);
     if ([...select.options].some(option => option.value === saved)) select.value = saved;
   } catch {}
-  return {select, label:h('label',{class:'standings-layout'},'Vista', select)};
+  // Nombres en la tabla: los clubes o sus DT (se recuerda por universo).
+  const namesKey = 'tuligaza:table-names:' + state.meta.id;
+  const names = h('select', {'aria-label':'Nombres en la tabla', onchange: () => {
+    try { localStorage.setItem(namesKey, names.value); } catch {}
+    render();
+  }}, [['teams','Equipos'],['coaches','DT']].map(([value,label]) => h('option',{value},label)));
+  try { if (localStorage.getItem(namesKey) === 'coaches') names.value = 'coaches'; } catch {}
+  const coachNames = () => names.value === 'coaches' ? seasonCoaches(state, season) : null;
+  return {select, names, coachNames, label:[h('label',{class:'standings-layout'},'Vista', select), h('label',{class:'standings-layout'},'Nombres', names)]};
 }
 
 function tableTab(state, season) {
@@ -352,7 +361,7 @@ function tableTab(state, season) {
       rows=computeVenueStandings(season.participantIds,matches,view,pointsOf(season,'league'),new Map([...state.teams.values()].map(t=>[t.id,t.name])));
     }
     lastRows = rows;
-    replace(table,standingsTable(state,rows,{routes, layout:layout.select.value, form:recentResults(matches,view), previous:previousPositions(state, season, matches, view), leagueLeader:!phase?.finalOrder && season.status!=='finished',qualify:official?c.qualifyCount:0,secondary:official&&c.secondaryEnabled?c.secondaryCount:0,relegate:official?c.relegateCount:0,championId:view==='global' ? (phase?.award?.teamId ?? (official ? season.championId : null)) : null}));
+    replace(table,standingsTable(state,rows,{routes, coachNames:layout.coachNames(), layout:layout.select.value, form:recentResults(matches,view), previous:previousPositions(state, season, matches, view), leagueLeader:!phase?.finalOrder && season.status!=='finished',qualify:official?c.qualifyCount:0,secondary:official&&c.secondaryEnabled?c.secondaryCount:0,relegate:official?c.relegateCount:0,championId:view==='global' ? (phase?.award?.teamId ?? (official ? season.championId : null)) : null}));
   };
   const controls=h('div',{class:'table-view-tabs','role':'group','aria-label':'Vista de tabla'},[['global','Global'],['home','Local'],['away','Visitante']].map(([id,label])=>h('button',{class:'btn btn-small',type:'button','aria-pressed':String(view===id),onclick:e=>{view=id;controls.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget)));render();}},label)));
   render();
@@ -378,7 +387,7 @@ function groupsTab(state, season) {
   const tables = h('div');
   const matches = seasonMatches(state,season.id).filter(m=>m.stage==='group' && m.result).sort((a,b)=>a.matchday-b.matchday || a.playedSeq-b.playedSeq);
   const layout = tableLayoutControl(state,season,() => render());
-  const render = () => replace(tables,h('div', { class: 'grid grid-groups' }, st.groups.map((g, gi) => h('section', { class: 'panel group-panel', style: `--i:${gi}` }, h('h3', null, g.name), standingsTable(state, seasonStandings(state, season, gi), { qualify: counts[gi], compact: true, layout:layout.select.value, form:recentResults(matches.filter(m=>m.groupIndex===gi),'global'), previous:previousPositions(state, season, matches.filter(m=>m.groupIndex===gi), 'global', g) })))));
+  const render = () => replace(tables,h('div', { class: 'grid grid-groups' }, st.groups.map((g, gi) => h('section', { class: 'panel group-panel', style: `--i:${gi}` }, h('h3', null, g.name), standingsTable(state, seasonStandings(state, season, gi), { qualify: counts[gi], compact: true, coachNames:layout.coachNames(), layout:layout.select.value, form:recentResults(matches.filter(m=>m.groupIndex===gi),'global'), previous:previousPositions(state, season, matches.filter(m=>m.groupIndex===gi), 'global', g) })))));
   render();
   return h(
     'div',

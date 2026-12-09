@@ -12,7 +12,7 @@ export function derbyBadge(state,match) {
 const plural=(n,one,many)=>n+' '+(n===1?one:many);
 // Diferencia con signo: +4, −6 o 0.
 export const signed=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
-const tone=n=>n>0?'is-up':n<0?'is-down':'is-even';
+export const tone=n=>n>0?'is-up':n<0?'is-down':'is-even';
 const OUTCOME={win:['G','Victoria'],draw:['E','Empate'],loss:['P','Derrota']};
 
 // Historial contra cada rival, del mejor al peor balance.
@@ -27,7 +27,7 @@ function streakText(p,team,rival) {
   return plural(p.streak,'victoria','victorias')+' de '+(p.last==='win'?team:rival).name;
 }
 
-function duelDetail(state,team,rival,p) {
+export function duelDetail(state,team,rival,p) {
   const total=p.logs.length,diff=p.wins-p.losses,last=p.logs.at(-1);
   const pct=n=>(n/total*100).toFixed(2)+'%';
   const verdict=diff>0?team.name+' manda en el clásico':diff<0?rival.name+' manda en el clásico':'Clásico parejo';

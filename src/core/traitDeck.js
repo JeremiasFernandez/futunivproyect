@@ -3,6 +3,7 @@ import { isPlayerRole, isCoach } from './constants.js';
 import { TRAITS, TRAIT_CLASHES, lifeOf } from './lives.js';
 import { COACH_TRAITS, COACH_TRAIT_CLASHES, coachLifeOf } from './coachLife.js';
 import { powersEnabled, recordPower } from './powers.js';
+import { PRESIDENT_TRAITS, presidentTraitsOf, migratePresident, clubLifeEnabled } from './clubTraits.js';
 
 // ---------- Rasgos desbloqueables (rascas y cuadrilla) ----------
 // Todos los rasgos arrancan bloqueados. Para desbloquear uno hay que encontrar a alguien que lo tenga y
@@ -27,6 +28,8 @@ export function traitCatalog() {
     if (out[key]) out[key].coach = true;
     else out[key] = { key, ...def, player: false, coach: true };
   }
+  // Rasgos de presidente: van al mismo álbum. Se rascan en la ficha del club y se regalan a clubes.
+  for (const [key, def] of Object.entries(PRESIDENT_TRAITS)) out[key] = { key, ...def, player: false, coach: false, president: true };
   return out;
 }
 
@@ -120,4 +123,71 @@ export function removeGiftedTrait(state, personId, key) {
   state.put('persons', person);
   const def = defsFor(person)[key];
   return recordPower(state, { target: { type: 'person', id: person.id }, power: 'ungift', emoji: def.emoji, kind: 'mixed', label: 'Sacar rasgo', text: `Le sacaste el rasgo ${def.label}` });
+}
+
+// ---------- Rasgos de presidente ----------
+// Mismo sistema: los de "nacimiento" del presidente se rascan en la ficha del club; los de la cuadrilla
+// se le regalan (hasta GIFT_SLOTS) y se le sacan. Viven en club.president.traits (+ .gifted).
+
+function presidentFor(state, teamId) {
+  const team = state.teams.get(teamId);
+  const pres = team?.club?.president;
+  if (!team || team.archived || !pres) throw new DomainError('Ese club todavía no tiene presidente.', 'NO_PRESIDENT');
+  migratePresident(pres);
+  pres.traits ??= [];
+  return { team, pres };
+}
+const presidentGifted = (pres) => (pres.gifted ?? []).filter((k) => pres.traits.includes(k));
+
+export function scratchablePresidentTraits(state, team) {
+  const pres = team?.club?.president;
+  if (!pres || team.archived || !powersEnabled(state) || !clubLifeEnabled(state)) return [];
+  const gifted = pres.gifted ?? [];
+  return presidentTraitsOf(pres).filter((k) => !gifted.includes(k) && !isUnlocked(state, k));
+}
+
+export function scratchPresidentTrait(state, teamId, key) {
+  if (!powersEnabled(state)) throw new DomainError('Los poderes están desactivados en Configuración.', 'POWERS_OFF');
+  const { team, pres } = presidentFor(state, teamId);
+  if (!presidentTraitsOf(pres).includes(key) || presidentGifted(pres).includes(key)) throw new DomainError(`${pres.name} no tiene ese rasgo.`, 'NO_TRAIT');
+  const deck = deckOf(state);
+  if (deck.unlocked[key]) return { key, already: true };
+  const n = deck.count + 1;
+  writeDeck(state, { unlocked: { ...deck.unlocked, [key]: { seq: state.meta.seq, teamId: team.id, name: pres.name, n } }, count: n });
+  return { key, already: false };
+}
+
+export function presidentGiftProblem(state, team, key) {
+  const pres = team?.club?.president;
+  if (!pres) return 'Ese club todavía no tiene presidente.';
+  if (!Object.hasOwn(PRESIDENT_TRAITS, key)) return 'Ese rasgo no es de presidente.';
+  if (!isUnlocked(state, key)) return 'Ese rasgo todavía está bloqueado: rascalo en un presidente que lo tenga.';
+  const traits = migratePresident({ ...pres }).traits ?? [];
+  if (traits.includes(key)) return `${pres.name} ya tiene ese rasgo.`;
+  if ((pres.gifted ?? []).filter((k) => traits.includes(k)).length >= GIFT_SLOTS) return `${pres.name} ya tiene ${GIFT_SLOTS} rasgos regalados. Sacale uno para hacer lugar.`;
+  return null;
+}
+
+export function giftPresidentTrait(state, teamId, key) {
+  if (!powersEnabled(state)) throw new DomainError('Los poderes están desactivados en Configuración.', 'POWERS_OFF');
+  const { team, pres } = presidentFor(state, teamId);
+  const problem = presidentGiftProblem(state, team, key);
+  if (problem) throw new DomainError(problem, 'BAD_GIFT');
+  pres.traits = [...pres.traits, key];
+  pres.gifted = [...presidentGifted(pres), key];
+  state.put('teams', team);
+  const def = PRESIDENT_TRAITS[key];
+  return recordPower(state, { target: { type: 'team', id: team.id }, power: 'gift', emoji: def.emoji, kind: 'mixed', label: 'Regalar rasgo', text: `Le diste a ${pres.name} el rasgo ${def.label}` });
+}
+
+export function removePresidentTrait(state, teamId, key) {
+  if (!powersEnabled(state)) throw new DomainError('Los poderes están desactivados en Configuración.', 'POWERS_OFF');
+  const { team, pres } = presidentFor(state, teamId);
+  if (!presidentGifted(pres).includes(key)) throw new DomainError('Solo se pueden sacar los rasgos regalados.', 'NOT_GIFTED');
+  pres.traits = pres.traits.filter((k) => k !== key);
+  pres.gifted = presidentGifted(pres).filter((k) => k !== key);
+  if (!pres.gifted.length) delete pres.gifted;
+  state.put('teams', team);
+  const def = PRESIDENT_TRAITS[key];
+  return recordPower(state, { target: { type: 'team', id: team.id }, power: 'ungift', emoji: def.emoji, kind: 'mixed', label: 'Sacar rasgo', text: `Le sacaste a ${pres.name} el rasgo ${def.label}` });
 }

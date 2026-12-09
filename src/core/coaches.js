@@ -14,6 +14,8 @@ import { publish } from './press.js';
 import { DomainError } from './errors.js';
 import { reputationOf, shiftReputation, coachSalary, reputationLevel } from './coachReputation.js';
 import { economyEnabled, squadValue, wageBill } from './economy.js';
+import { presidentStyle } from './clubTraits.js';
+import { isDevoted, FAN_PATIENCE } from './fanClubs.js';
 import { supporters } from './prestige.js';
 import { importanceOf } from './importance.js';
 import { coachLifeOf, coachTrait, coachMilestone, coachTitle, ageCoaches, feticheFollows, originClub, migrateCoachLives } from './coachLife.js';
@@ -76,7 +78,7 @@ export function fillVacancies(state) {
   for (let i=0;i<queue.length;i++) {
     const team=queue[i];
     if (!vacant(team)) continue;
-    const r=rank(team.id), target=wantedReputation(r);
+    const r=rank(team.id), target=wantedReputation(r)+(economyEnabled(state) ? presidentStyle(team).coachRep : 0);
     let best=null, cheapest=null, anyone=null;
     for (const p of free) {
       if (taken.has(p.id)) continue;
@@ -127,7 +129,8 @@ export const wantedReputation=r=>Math.round(700+(1-r)*1800);
 function canAfford(state,team,salary) {
   if (!economyEnabled(state) || !team.economy) return true;
   const squad=squadValue(state,team.id);
-  return salary<=wageBill(squad)*0.25+Math.max(0,team.economy.money)*0.1;
+  // El ideal del presidente decide cuánto se estira por un DT (el económico ajusta, el resultadista paga lo que sea).
+  return salary<=(wageBill(squad)*0.25+Math.max(0,team.economy.money)*0.1)*presidentStyle(team).coach;
 }
 
 // Un grande sin DT puede romperle el contrato a uno que trabaja en un club mucho más chico,
@@ -253,7 +256,9 @@ export function evaluateCoaches(state, season, match) {
       if (m.coaches?.some(c=>c?.stintId===stint.id) || m.report?.sides?.some(s=>s.coach?.stintId===stint.id)) recent.push(m);
     }
     const losses=recent.filter(m=>(m.result.home-m.result.away)*(m.homeId===teamId?1:-1)<0).length;
-    contract.confidence=clamp(round(contract.confidence + (surprise*13 + gap*3 + (margin<0?-2:1) - (losses>=3?3:0))*(coachTrait(state,person,'sanguineo')?1.5:1)),0,100);
+    const swing=(surprise*13 + gap*3 + (margin<0?-2:1) - (losses>=3?3:0))*(coachTrait(state,person,'sanguineo')?1.5:1);
+    // Al hincha del club (o leyenda) la directiva le perdona la mitad de las malas.
+    contract.confidence=clamp(round(contract.confidence + (swing<0 && isDevoted(person,teamId) ? swing/2 : swing)),0,100);
     snap.eloAfter=changeRating(state,person,clamp(surprise*3+gap*0.35,-3,3));
     contract.consecutiveLosses=margin<0 ? (contract.consecutiveLosses??0)+1 : 0;
     snap.confidence=contract.confidence;
@@ -296,7 +301,8 @@ export function winlessLimit(state,teamId,stability='normal',person=null) {
   const ranks=gloryRanks(state);
   const r=ranks.get(teamId) ?? 1;
   const base=r<0.1 ? 5 : r<0.25 ? 6 : r<0.5 ? 7 : 8;
-  return Math.max(3,base+(PATIENCE[stability]??0)+(coachTrait(state,person,'paciente')?2:0));
+  // Si dirige a su club del corazón (o es leyenda del club), la directiva lo banca más.
+  return Math.max(3,base+(PATIENCE[stability]??0)+(coachTrait(state,person,'paciente')?2:0)+(isDevoted(person,teamId)?FAN_PATIENCE:0));
 }
 export function gloryRanks(state) {
   let finished=0; for (const s of state.seasons.values()) if (s.status==='finished') finished++;
@@ -337,7 +343,7 @@ export function contractReview(state,stint) {
   const coach=state.persons.get(stint.personId);
   const bond=coachLifeOf(state,coach).bonds[teamId] ?? 0;
   const trait=k=>coachTrait(state,coach,k);
-  const chance=clamp(0.1+(c.confidence-50)/70+Math.min(0.5,glory*0.05)+(ratio-0.5)*0.5+fans/400+clamp(bond,-150,250)/500,0.03,0.97);
+  const chance=clamp(0.1+(c.confidence-50)/70+Math.min(0.5,glory*0.05)+(ratio-0.5)*0.5+fans/400+clamp(bond,-150,250)/500+(isDevoted(coach,teamId)?0.15:0),0.03,0.97);
   const small=(gloryRanks(state).get(teamId)??1)>0.5;
   const rng=createRng(state.meta.seed+'|renovacion|'+stint.id+'|'+(c.renewals??0));
   const offer=rng.next()<chance;

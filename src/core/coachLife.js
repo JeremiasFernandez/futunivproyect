@@ -72,7 +72,9 @@ export function originClub(state, personId) {
 }
 
 function startingBond(state, person, life, teamId) {
-  return life.traits.includes('hijoDelClub') && originClub(state, person.id) === teamId ? 60 : 0;
+  // Hijo del club, o hincha del club: la tribuna lo recibe con cariño.
+  if (life.traits.includes('hijoDelClub') && originClub(state, person.id) === teamId) return 60;
+  return person.fan?.teamId === teamId ? 40 : 0;
 }
 
 export function moveCoachBond(state, person, teamId, delta, seq, { live = true, matchId = null } = {}) {

@@ -10,7 +10,7 @@ import { clubLifeEnabled } from '../core/clubTraits.js';
 import { canUseSuperAyudin } from '../core/ayudin.js';
 import { updateTeam } from '../core/teams.js';
 import { guard } from './actions.js';
-import { openPersonTraits, deckPanel, aidPanel } from './traitDeckParts.js';
+import { openPersonTraits, openPresidentTraits, canEditPresidentTraits, deckPanel, aidPanel } from './traitDeckParts.js';
 import { hasTraits } from '../core/traitDeck.js';
 
 // ---------- Poderes de dios (UI) ----------
@@ -103,7 +103,11 @@ export async function openClubPowers(team) {
   const state = app.session.state;
   let chosen = null;
   const on = powersEnabled(state);
-  const grid = h('div', { class: 'pw-grid' }, Object.entries(CLUB_POWERS).map(([key, def]) => {
+  const presCard = canEditPresidentTraits(state, team)
+    ? h('button', { type: 'button', class: 'pw-card pw-debt', title: `Regalale un rasgo de tu cuadrilla a ${team.club.president.name} o sacale uno regalado.`, onclick: (e) => { chosen = '$president'; e.currentTarget.closest('form')?.requestSubmit?.(); } },
+      h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, '🎁'), h('strong', null, 'Rasgos del presidente'), h('small', null, 'Regalar o sacar'))
+    : null;
+  const grid = h('div', { class: 'pw-grid' }, presCard, Object.entries(CLUB_POWERS).map(([key, def]) => {
     const ok = available(state, team, def);
     return h('button', { type: 'button', class: `pw-card ${KIND[def.kind][1]}`, disabled: ok ? null : true,
       title: ok ? def.text : 'Necesita la economía o la vida de los clubes activadas', onclick: (e) => { chosen = key; e.currentTarget.closest('form')?.requestSubmit?.(); } },
@@ -113,7 +117,8 @@ export async function openClubPowers(team) {
     on ? h('h3', { class: 'pw-sub' }, 'Poderes') : null,
     on ? h('p', { class: 'muted small' }, 'Gratis, directos y secretos. Elegí qué hacerle.') : h('p', { class: 'muted small' }, 'Los demás poderes están desactivados en Configuración.'),
     on ? grid : null], onSubmit: () => true });
-  if (chosen) await cast(team, chosen);
+  if (chosen === '$president') await openPresidentTraits(team);
+  else if (chosen) await cast(team, chosen);
 }
 
 export function clubPowerButton(state, team) {

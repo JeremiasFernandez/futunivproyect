@@ -1,3 +1,4 @@
+import { isPlayerRole } from '../src/core/constants.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newSession, fullTeam, throwsDomain } from './helpers.js';
@@ -61,7 +62,7 @@ test('Una temporada actualiza ánimo, vínculo, hitos y edad; la historia se pue
   const ages = new Map(teams.flatMap((t) => membersOf(s, t.id)).map((p) => [p.id, lifeOf(s, p).age]));
   playLeague(s, teams);
   let benchSeen = false;
-  for (const t of teams) for (const p of membersOf(s, t.id)) {
+  for (const t of teams) for (const p of membersOf(s, t.id).filter((x) => isPlayerRole(x.role))) {
     const life = p.life;
     const logs = historyIndex(s).byPlayer.get(p.id) ?? [];
     assert.equal(life.apps, logs.length);
@@ -80,7 +81,7 @@ test('Una temporada actualiza ánimo, vínculo, hitos y edad; la historia se pue
     assert.deepEqual(plain(again.milestones), plain(life.milestones));
   }
   assert.ok(benchSeen, 'los suplentes pierden ánimo');
-  const champions = teams.flatMap((t) => membersOf(s, t.id)).filter((p) => p.life.titles > 0);
+  const champions = teams.flatMap((t) => membersOf(s, t.id)).filter((p) => p.life?.titles > 0);
   assert.ok(champions.length > 0);
   await session.flush();
   await session.close();

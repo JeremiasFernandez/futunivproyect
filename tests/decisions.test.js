@@ -44,7 +44,7 @@ test('Desactivado: nadie pide irse aunque esté destruido', async () => {
   unhappy(s, teams);
   league(s, teams);
   assert.equal(pendingRequests(s).length, 0);
-  for (const t of teams) assert.equal(membersOf(s, t.id).length, 11);
+  for (const t of teams) assert.equal(membersOf(s, t.id).filter((p) => p.role !== 'presidente').length, 11); // el presidente es miembro aparte
 });
 
 test('Te piden permiso: el pedido se acepta o se rechaza', async () => {

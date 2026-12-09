@@ -1,0 +1,133 @@
+# Clubes vivos: presidentes, ideales, rasgos y elecciones
+
+Estado: construido el 09/12/2026.
+
+- Código: `src/core/presidents.js` (elecciones, robo, nota) y `src/core/clubTraits.js` (ideales, rasgos, migración).
+- Textos: `src/core/presidentTexts.js`.
+- UI: `src/ui/presidentParts.js` y `src/ui/traitDeckParts.js`.
+- Pruebas: `tests/presidents.test.js`.
+
+## Ideales (reemplazan a los 5 estilos)
+
+Cada presidente tiene un ideal. `presidentStyle(team)` lo traduce a los mismos parámetros que ya usaban la economía, el mercado y el estadio, así que no hay mecánicas paralelas.
+
+| Ideal | wages | sponsors | risk | build | approval | coach | coachRep |
+|---|---|---|---|---|---|---|---|
+| 🧮 Económico | 0,90 | 1,05 | −0,1 | 0,6 | −5 | ×0,7 | −200 |
+| 📣 Resultadista | 1,15 | 1,00 | 1,2 | 1,4 | +8 | ×1,5 | +300 |
+| ⚖️ Equilibrado | 1,00 | 1,10 | 0,5 (0,9 «al límite») | 1,0 | 0 | ×1,0 | 0 |
+
+- **wages / sponsors:** multiplican los sueldos y los sponsors de cada partido.
+- **risk:** cuánta deuda se banca para fichar, medida en años de sueldo (`canAfford` del mercado). Si es negativo, exige un colchón: el económico casi no compra.
+- **build:** las ganas de ampliar el estadio.
+- **approval:** puntos de aprobación en las elecciones.
+- **coach:** multiplica cuánto se anima a pagarle a un DT (`canAfford` de `coaches.js`).
+- **coachRep:** reputación de más (o de menos) que busca al elegir DT. Solo aplica con la economía activada.
+- **Equilibrado «al límite»:** 1 de cada 3 mandatos equilibrados juega con el balance al límite (risk 0,9). Se decide con una semilla propia al asumir.
+- **Sin economía:** wages, sponsors, risk, coach y coachRep no tienen efecto. El ideal pesa en la nota deportiva, y build y approval siguen como antes.
+
+## Rasgos de presidente
+
+No son excluyentes con el ideal. Un presidente nace con 0 a 2.
+
+| Rasgo | Chance al nacer | Efecto |
+|---|---|---|
+| 🕵️ Corrupto | 12 % | Roba cada temporada el 8 % de la masa salarial más el 5 % de la caja positiva («Gastos sin justificar», en Deudas). Si va por la reelección, gana como mucho el 5 %. Resta 15 a la nota económica. |
+| ❤️ Hincha del club | 8 % (2 % en la tercera fuerza) | Gana como mínimo el 85 %. Si el club tiene un ídolo retirado (vínculo ≥ Ídolo), el candidato es esa persona. Suma +15 de approval. |
+| 🎤 Mediático | 10 % | Sponsors ×1,15. |
+| 🏗️ Constructor (clave `obras`) | 8 % | build ×1,6. |
+| 🏷️ Mercader | 8 % | Vende jugadores un 10 % más caro. |
+| 🪑 Atornillado | 8 % | +15 puntos de chance si va por la reelección (tope 95 %). |
+
+- Si un candidato es hincha y corrupto a la vez, queda en 30 %.
+- La corrupción de un candidato de afuera no se conoce: solo pesa la del presidente en ejercicio.
+
+**Desbloqueo (cuadrilla):** los rasgos de presidente están en el mismo álbum, que pasa de 20 a 26 figuritas.
+
+- Se rascan en la ficha del club, en el panel 🏛️ Presidencia.
+- Se regalan y se sacan desde ✨ Poderes del club → 🎁 Rasgos del presidente, o tocando la figurita en el álbum, que abre un buscador de clubes.
+- Cada presidente puede tener hasta 2 regalados, como las personas. Los rasgos propios no se sacan.
+
+## Elecciones
+
+Cada 4 temporadas de liga, igual que antes, hay elecciones con 3 candidatos:
+
+1. **Oficialismo:** el presidente actual.
+2. **Oposición:** siempre con un ideal distinto al del oficialismo.
+3. **Tercera fuerza:** cualquiera de los 3 ideales.
+
+**Chances:**
+
+- **Tercera fuerza:** 6 %, o 15 % si el club está en crisis.
+- **Oficialismo:** `(1 − tercera) × clamp(0,5 + aprobación/120, 0,05, 0,95)`. La aprobación es la misma de antes: humor de la hinchada + approval + 15 por título en el mandato + 12 por nivel de caja sobre Ajustado.
+- **Oposición:** el resto.
+- **Rasgos:** el hincha, el corrupto y el atornillado fijan su chance como se indica arriba, y el resto se reparte en proporción.
+
+**Votos:**
+
+- Los porcentajes que se muestran son las chances con ruido.
+- El ganador siempre es el más votado.
+
+**Consecuencias:** las mismas de antes.
+
+- Si cambia el presidente: +5 de hinchada.
+- Noticia, que ahora incluye los votos de los 3 candidatos.
+- Entrada en el log del club.
+- Un presidente cargado como persona queda libre y el ganador entra como persona nueva, salvo que sea una leyenda retirada: en ese caso queda enlazado a su perfil.
+
+**Escándalo (poder):** cae el presidente y asume otro con un ideal distinto. El mandato que termina pasa al historial.
+
+**Azar:** semillas propias (`…|elecciones`, `…|presidente`, `…|escandalo`). No se agregan tiradas al azar de los partidos.
+
+## Nota de mandato
+
+| Parte | Cálculo |
+|---|---|
+| Deportivo (0 a 100) | 50 + 20 por título en el mandato (máximo +40) + (nivel de hinchada − 3) × 8 − 15 por descenso + 10 por ascenso |
+| Económico (0 a 100) | Nivel de caja: Inhibido 0, En deuda 25, Ajustado 50, Saneado 75, Millonario 100. ±10 si mejoró o empeoró desde que asumió. −15 si es corrupto |
+| Nota | Con economía: (deportivo + económico) / 2. Sin economía: solo deportivo |
+
+| Nota | Rango |
+|---|---|
+| 0 a 24 | 💀 Desastroso |
+| 25 a 44 | 👎 Flojo |
+| 45 a 59 | 🤝 Aceptable |
+| 60 a 79 | 👍 Bueno |
+| 80 o más | 🏛️ Histórico |
+
+- La nota abarca toda la presidencia, con reelecciones incluidas, desde `from`.
+- El estado inicial queda guardado en `president.start`.
+- El "estado con los hinchas" del panel muestra solo el nivel de la hinchada.
+
+**Dónde se ve:**
+
+- **Ficha del club (panel 🏛️ Presidencia):**
+  - Presidente, ideal, rasgos y rascas.
+  - Mandato, títulos, hinchas, notas deportiva y económica, y nota final.
+  - Plata robada, si hay.
+  - Fórmula desplegable.
+  - Últimas elecciones.
+  - Los últimos 5 presidentes anteriores.
+- **Perfil de la persona:** un panel Presidencia con sus mandatos, el actual y los pasados.
+
+## Datos
+
+- `club.president`: `{ personId, legendId, name, ideal, traits, gifted?, edge?, since, from, titles, terms, start, stolen? }`.
+- `club.presidents`: historial con un máximo de 10 entradas, cada una con `{ name, personId, legendId, ideal, traits, from, to, terms, titles, sport, eco, grade, stolen, reason, seq }`.
+- `club.lastElection`: `{ seq, leagues, winner, candidates[{ side, name, ideal, traits, legendId, votes }] }`.
+- Todo vive en `team.club`, así que sobrevive a guardar, exportar e importar.
+
+## Migración de universos viejos
+
+| Estilo viejo | Ideal nuevo | Rasgo |
+|---|---|---|
+| populista | Resultadista | — |
+| derrochón | Resultadista | — |
+| ahorrativo | Económico | — |
+| empresario | Equilibrado | — |
+| hincha | Equilibrado | Hincha del club |
+
+- Al leer, `currentPresident` migra una copia sin escribir nada.
+- Al cerrar la próxima liga, `ensurePresident` migra el presidente guardado: pone `ideal`, `traits`, `from` y `start`, y deja el estilo viejo en `legacyStyle`.
+- El log, las elecciones anteriores y el resto de la historia no se tocan.
+- El modo clásico no se toca.

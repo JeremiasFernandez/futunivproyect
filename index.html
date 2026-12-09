@@ -2830,6 +2830,35 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 /* Nombre a confirmar en los diálogos de eliminar: bien visible para no equivocarse. */
 .confirm-name { color: var(--yellow); font-weight: 800; }
 
+/* Presidencia */
+.pres-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.pres-name { font-size: 1.15rem; }
+.pres-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pres-chips .trait-chips { margin: 0; }
+.pres-panel .quick-facts { margin: 10px 0; }
+.pres-formula { margin: 8px 0; }
+.pres-formula summary { cursor: pointer; color: var(--muted, #9aa); font-size: 0.85rem; }
+.pres-formula th { text-align: left; padding-right: 10px; white-space: nowrap; vertical-align: top; }
+.pres-election { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.pres-election li { display: flex; align-items: baseline; gap: 6px; }
+.pres-election li.is-winner strong { color: var(--yellow); }
+.pres-votes { margin-left: auto; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pres-history li { align-items: center; }
+.pres-history .grade-chip { margin-left: auto; }
+.pres-row + .pres-row { border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 10px; margin-top: 10px; }
+.grade-desastroso.life-chip { background: rgba(255, 75, 92, 0.2); border-color: rgba(255, 75, 92, 0.55); }
+.grade-flojo.life-chip { background: rgba(255, 159, 67, 0.18); border-color: rgba(255, 159, 67, 0.5); }
+.grade-aceptable.life-chip { background: rgba(255, 201, 40, 0.14); border-color: rgba(255, 201, 40, 0.4); }
+.grade-bueno.life-chip { background: rgba(38, 196, 105, 0.2); border-color: rgba(38, 196, 105, 0.5); }
+.grade-histórico.life-chip { background: rgba(76, 184, 255, 0.2); border-color: rgba(76, 184, 255, 0.5); }
+
+/* Club del corazón */
+.fan-fact strong { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fan-devoted { color: var(--yellow); font-weight: 700; }
+.fan-change { background: none; border: 0; padding: 0; cursor: pointer; color: inherit; text-decoration: underline; }
+/* Tabla con nombres de DT */
+.team-cell.is-coach small { display: block; font-size: 0.72rem; opacity: 0.7; font-weight: 500; }
+
 </style>
 </head>
 <body>
@@ -3312,7 +3341,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.17.0';
+const APP_VERSION = '0.18.0';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -5915,9 +5944,69 @@ function aidWeight(side) {
 
 return { canUseSuperAyudin: canUseSuperAyudin, aidWeight: aidWeight };
 };
+__defs["core/presidentTexts.js"] = function () {
+// ---------- Textos de presidentes ----------
+// Todo lo que se lee de presidentes, ideales, rasgos, elecciones y notas de mandato está acá,
+// junto, para la futura traducción. Sin dependencias.
+
+const IDEAL_TEXTS = {
+  economico: { label: 'Económico', emoji: '🧮', text: 'Cuida la caja: gasta poco en DT y en jugadores, y mantiene el balance.' },
+  resultadista: { label: 'Resultadista', emoji: '📣', text: 'Populista y gastador: compra caro y paga lo que sea con tal de ganar.' },
+  equilibrado: { label: 'Equilibrado', emoji: '⚖️', text: 'Busca buena economía y buen proyecto deportivo. A veces juega con el balance al límite.' },
+};
+const EDGE_TEXT = 'Este mandato juega con el balance al límite.';
+
+const PRESIDENT_TRAIT_TEXTS = {
+  corrupto: { label: 'Corrupto', emoji: '🕵️', text: 'Se queda con plata de la caja todas las temporadas. Muy difícil que lo reelijan.' },
+  hincha: { label: 'Hincha del club', emoji: '❤️', text: 'Ídolo o leyenda de la casa. Casi siempre gana las elecciones.' },
+  mediatico: { label: 'Mediático', emoji: '🎤', text: 'Vive en la tele: consigue un 15 % más de sponsors.' },
+  obras: { label: 'Constructor', emoji: '🏗️', text: 'Obsesionado con la cancha: amplía el estadio mucho más seguido.' },
+  mercader: { label: 'Mercader', emoji: '🏷️', text: 'Negocia como nadie: vende jugadores un 10 % más caro.' },
+  atornillado: { label: 'Atornillado', emoji: '🪑', text: 'No suelta el sillón: tiene más chances de ser reelecto.' },
+};
+
+const SIDE_TEXTS = { oficialismo: 'Oficialismo', oposicion: 'Oposición', tercera: 'Tercera fuerza' };
+
+// Rangos de la nota de mandato (de menor a mayor).
+const GRADE_BANDS = [
+  { min: 0, label: 'Desastroso', emoji: '💀' },
+  { min: 25, label: 'Flojo', emoji: '👎' },
+  { min: 45, label: 'Aceptable', emoji: '🤝' },
+  { min: 60, label: 'Bueno', emoji: '👍' },
+  { min: 80, label: 'Histórico', emoji: '🏛️' },
+];
+
+const END_REASONS = { elecciones: 'Perdió las elecciones', escandalo: 'Cayó por un escándalo', migracion: 'Antes de las elecciones nuevas' };
+
+const pct = (n) => `${Math.round(n * 100)} %`;
+const listVotes = (cands) => cands.map((c) => `${c.name} (${SIDE_TEXTS[c.side].toLowerCase()}, ${IDEAL_TEXTS[c.ideal].label.toLowerCase()}) ${pct(c.votes)}`).join(', ');
+
+const ELECTION_NEWS = {
+  reelectedLog: (name, votes) => `${name} fue reelecto con el ${pct(votes)}`,
+  reelectedTitle: (team, name) => `${team}: ${name} sigue`,
+  reelectedBody: (team, cands) => `Los socios de ${team} votaron por la continuidad. Resultados: ${listVotes(cands)}.`,
+  wonLog: (name, ideal, third) => `Elecciones: ganó ${name} (${IDEAL_TEXTS[ideal].label}${third ? ', tercera fuerza' : ''})`,
+  wonTitle: (team, third) => third ? `Batacazo en ${team}: gana la tercera fuerza` : `Cambio de mando en ${team}`,
+  wonBody: (winner, oldName, cands) => `${winner.name} ganó las elecciones y es el nuevo presidente: termina la era de ${oldName}. Ideal: ${IDEAL_TEXTS[winner.ideal].label.toLowerCase()}. Resultados: ${listVotes(cands)}.`,
+  theft: 'Gastos sin justificar',
+  ousted: (why, oldName, name) => `${why}: renunció ${oldName} y asumió ${name}`,
+};
+
+const MANDATE_TEXTS = {
+  formula: [
+    ['Deportivo', 'Arranca en 50. +20 por título (hasta +40). Hinchada: (nivel − 3) × 8. −15 por descenso, +10 por ascenso.'],
+    ['Económico', 'Nivel de caja: Inhibido 0, En deuda 25, Ajustado 50, Saneado 75, Millonario 100. ±10 si mejoró o empeoró desde que asumió. −15 si es corrupto.'],
+    ['Nota', 'Con economía: mitad deportivo, mitad económico. Sin economía: solo lo deportivo.'],
+  ],
+  noEconomy: 'Sin economía: la nota es solo deportiva.',
+};
+
+return { IDEAL_TEXTS: IDEAL_TEXTS, EDGE_TEXT: EDGE_TEXT, PRESIDENT_TRAIT_TEXTS: PRESIDENT_TRAIT_TEXTS, SIDE_TEXTS: SIDE_TEXTS, GRADE_BANDS: GRADE_BANDS, END_REASONS: END_REASONS, ELECTION_NEWS: ELECTION_NEWS, MANDATE_TEXTS: MANDATE_TEXTS };
+};
 __defs["core/clubTraits.js"] = function () {
 // ---------- Constantes de la vida de los clubes ----------
-// Sin dependencias: las usan la economía, las decisiones y la vida de los clubes.
+// Sin dependencias (salvo los textos): las usan la economía, las decisiones y la vida de los clubes.
+const { IDEAL_TEXTS, PRESIDENT_TRAIT_TEXTS } = __req("core/presidentTexts.js");
 
 const clubLifeEnabled = (state) => state.meta.config.clubLife !== false;
 
@@ -5935,16 +6024,76 @@ const CLUB_DNA = {
 };
 const hasDna = (team, id) => !!team?.club?.dna?.includes(id);
 
-// Estilos de presidente. wages/sponsors multiplican; risk = cuánta deuda se banca para fichar (en años de sueldo).
-const PRESIDENT_STYLES = {
-  populista: { label: 'Populista', emoji: '📣', text: 'Promete todo. La hinchada lo banca, la caja no tanto.', wages: 1.05, sponsors: 1, risk: 0.8, build: 1.2, approval: 10 },
-  ahorrativo: { label: 'Ahorrativo', emoji: '🧮', text: 'Cuida cada peso: paga menos sueldos y arriesga poco.', wages: 0.9, sponsors: 1, risk: 0.2, build: 0.6, approval: -5 },
-  derrochon: { label: 'Derrochón', emoji: '🍾', text: 'Gasta como si no hubiera mañana.', wages: 1.15, sponsors: 1, risk: 1.2, build: 1.5, approval: 0 },
-  empresario: { label: 'Empresario', emoji: '💼', text: 'Consigue sponsors como nadie.', wages: 1, sponsors: 1.2, risk: 0.5, build: 1, approval: -3 },
-  hincha: { label: 'Hincha de toda la vida', emoji: '❤️', text: 'Uno más de la tribuna: la gente lo quiere.', wages: 1, sponsors: 0.95, risk: 0.5, build: 1, approval: 15 },
+// ---------- Presidentes: ideales y rasgos ----------
+// Cada presidente tiene un ideal (económico, resultadista o equilibrado) y rasgos opcionales.
+// presidentStyle(team) junta todo en los mismos parámetros de siempre:
+// wages/sponsors multiplican; risk = cuánta deuda se banca para fichar (en años de sueldo; negativo = exige colchón);
+// build = ganas de ampliar el estadio; approval = puntos de aprobación en las elecciones;
+// coach = cuánto más (o menos) se anima a pagarle al DT; coachRep = reputación extra que busca en un DT;
+// sale = multiplica lo que cobra al vender. Los textos están en presidentTexts.js.
+const IDEALS = {
+  economico: { ...IDEAL_TEXTS.economico, wages: 0.9, sponsors: 1.05, risk: -0.1, build: 0.6, approval: -5, coach: 0.7, coachRep: -200 },
+  resultadista: { ...IDEAL_TEXTS.resultadista, wages: 1.15, sponsors: 1, risk: 1.2, build: 1.4, approval: 8, coach: 1.5, coachRep: 300 },
+  equilibrado: { ...IDEAL_TEXTS.equilibrado, wages: 1, sponsors: 1.1, risk: 0.5, build: 1, approval: 0, coach: 1, coachRep: 0 },
 };
-const DEFAULT_STYLE = { label: 'Sin presidente', emoji: '🏛️', text: '', wages: 1, sponsors: 1, risk: 0.5, build: 1, approval: 0 };
-const presidentStyle = (team) => PRESIDENT_STYLES[team?.club?.president?.style] ?? DEFAULT_STYLE;
+const EDGE_RISK = 0.9; // el equilibrado "al límite"
+
+// Rasgos de presidente: no excluyentes con el ideal. Cada uno toca un parámetro (o las elecciones).
+const PRESIDENT_TRAITS = {
+  corrupto: { ...PRESIDENT_TRAIT_TEXTS.corrupto },
+  hincha: { ...PRESIDENT_TRAIT_TEXTS.hincha, approval: 15 },
+  mediatico: { ...PRESIDENT_TRAIT_TEXTS.mediatico, sponsors: 1.15 },
+  obras: { ...PRESIDENT_TRAIT_TEXTS.obras, build: 1.6 }, // clave 'obras': 'constructor' choca con Object.prototype
+  mercader: { ...PRESIDENT_TRAIT_TEXTS.mercader, sale: 1.1 },
+  atornillado: { ...PRESIDENT_TRAIT_TEXTS.atornillado },
+};
+
+// Universos viejos: estilo → ideal (+ rasgo).
+const LEGACY_STYLES = {
+  populista: { ideal: 'resultadista', traits: [] },
+  derrochon: { ideal: 'resultadista', traits: [] },
+  ahorrativo: { ideal: 'economico', traits: [] },
+  empresario: { ideal: 'equilibrado', traits: [] },
+  hincha: { ideal: 'equilibrado', traits: ['hincha'] },
+};
+
+// Pasa un presidente viejo (con style) al formato nuevo. Idempotente. Devuelve el mismo objeto.
+function migratePresident(pres) {
+  if (!pres || pres.ideal) return pres;
+  const legacy = LEGACY_STYLES[pres.style] ?? { ideal: 'equilibrado', traits: [] };
+  pres.ideal = legacy.ideal;
+  pres.traits = [...new Set([...(pres.traits ?? []), ...legacy.traits])];
+  pres.from ??= pres.since ?? 0;
+  pres.legacyStyle = pres.style;
+  delete pres.style;
+  return pres;
+}
+
+const presidentTraitsOf = (pres) => (pres?.traits ?? []).filter((k) => Object.hasOwn(PRESIDENT_TRAITS, k));
+const hasPresidentTrait = (team, key) => presidentTraitsOf(currentPresident(team)).includes(key);
+// El presidente del club, ya migrado (sin escribir nada si era viejo: se guarda al cerrar la liga).
+function currentPresident(team) {
+  const pres = team?.club?.president;
+  if (!pres) return null;
+  return pres.ideal ? pres : migratePresident({ ...pres, traits: [...(pres.traits ?? [])] });
+}
+
+const DEFAULT_STYLE = { label: 'Sin presidente', emoji: '🏛️', text: '', wages: 1, sponsors: 1, risk: 0.5, build: 1, approval: 0, coach: 1, coachRep: 0, sale: 1 };
+function presidentStyle(team) {
+  const pres = currentPresident(team);
+  const ideal = IDEALS[pres?.ideal];
+  if (!ideal) return DEFAULT_STYLE;
+  const out = { ...DEFAULT_STYLE, ...ideal };
+  if (pres.edge && pres.ideal === 'equilibrado') out.risk = EDGE_RISK;
+  for (const key of presidentTraitsOf(pres)) {
+    const t = PRESIDENT_TRAITS[key];
+    if (t.sponsors) out.sponsors *= t.sponsors;
+    if (t.build) out.build *= t.build;
+    if (t.sale) out.sale *= t.sale;
+    if (t.approval) out.approval += t.approval;
+  }
+  return out;
+}
 
 // Épocas del club.
 const CLUB_ERAS = {
@@ -5964,7 +6113,7 @@ const stadiumCapacity = (state, team) => {
   return st.damage?.matches > 0 ? Math.round(st.capacity * (1 - st.damage.pct)) : st.capacity;
 };
 
-return { clubLifeEnabled: clubLifeEnabled, CLUB_DNA: CLUB_DNA, hasDna: hasDna, PRESIDENT_STYLES: PRESIDENT_STYLES, DEFAULT_STYLE: DEFAULT_STYLE, presidentStyle: presidentStyle, CLUB_ERAS: CLUB_ERAS, stadiumCapacity: stadiumCapacity };
+return { clubLifeEnabled: clubLifeEnabled, CLUB_DNA: CLUB_DNA, hasDna: hasDna, IDEALS: IDEALS, EDGE_RISK: EDGE_RISK, PRESIDENT_TRAITS: PRESIDENT_TRAITS, LEGACY_STYLES: LEGACY_STYLES, migratePresident: migratePresident, presidentTraitsOf: presidentTraitsOf, hasPresidentTrait: hasPresidentTrait, currentPresident: currentPresident, DEFAULT_STYLE: DEFAULT_STYLE, presidentStyle: presidentStyle, CLUB_ERAS: CLUB_ERAS, stadiumCapacity: stadiumCapacity };
 };
 __defs["core/economy.js"] = function () {
 const { isPlayerRole } = __req("core/constants.js");
@@ -6200,7 +6349,7 @@ function settleTransfer(state, person, fromTeamId, toTeamId) {
   const seller = state.teams.get(fromTeamId);
   const buyer = state.teams.get(toTeamId);
   if (!seller || !buyer || seller.soloPlayerId || buyer.soloPlayerId) return 0;
-  const fee = sig2(playerValue(state, person, { team: seller }) * (hasDna(seller, 'exportador') ? 1.1 : 1));
+  const fee = sig2(playerValue(state, person, { team: seller }) * (hasDna(seller, 'exportador') ? 1.1 : 1) * presidentStyle(seller).sale);
   if (!fee) return 0;
   const record = [...state.transfers.values()].reduce((max, x) => Math.max(max, x.fee ?? 0), 0);
   if (fee > record && record > 0) publish(state, `venta-record-${person.id}-${state.meta.seq}`, 'Mercado', `Venta récord: ${person.name} a ${buyer.name}`,
@@ -6265,6 +6414,365 @@ function money(n) {
 }
 
 return { economyEnabled: economyEnabled, FAN_SPEND: FAN_SPEND, CATEGORIES: CATEGORIES, INCOME: INCOME, EXPENSES: EXPENSES, playerValue: playerValue, squadValue: squadValue, mostValuable: mostValuable, economyOf: economyOf, wageBill: wageBill, ECONOMY_LEVELS: ECONOMY_LEVELS, economyLevelIndex: economyLevelIndex, economyLevel: economyLevel, coachSalaryOf: coachSalaryOf, economyAfterMatch: economyAfterMatch, canAfford: canAfford, settleTransfer: settleTransfer, bookClub: bookClub, marketRankings: marketRankings, money: money };
+};
+__defs["core/coachGoals.js"] = function () {
+const { expectedScore } = __req("core/elo.js");
+const { seasonTies } = __req("core/compQueries.js");
+
+// ---------- Objetivos de copa para los DT ----------
+// En una liga el objetivo es un puesto ("Top 4"). En una copa no hay puestos: el objetivo es hasta dónde
+// llegar. Se cuenta en "pasos": pasar la fase de grupos (si hay) y cada ronda ganada. Salir campeón son
+// todos los pasos. La directiva pide más pasos cuanto más fuerte es el club comparado con el resto.
+
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+
+const isCup = (season) => season?.structure?.kind === 'knockout';
+
+function shape(season) {
+  const groups = season.structure.groups?.length ? 1 : 0;
+  const rounds = season.structure.rounds ?? [];
+  return { groups, rounds, total: groups + rounds.length };
+}
+
+// Cuántos pasos le pide la directiva al DT.
+function cupGoal(state, season, teamId) {
+  const { total } = shape(season);
+  if (!total) return 1;
+  const team = state.teams.get(teamId);
+  const others = season.participantIds.filter((id) => id !== teamId).map((id) => state.teams.get(id)?.elo ?? 500);
+  const avg = others.length ? others.reduce((a, b) => a + b, 0) / others.length : team.elo;
+  // Probabilidad de superar cada paso contra un rival promedio: los pasos que espera dar con 50 % de chance.
+  const p = clamp(expectedScore(team?.elo ?? 500, avg), 0.05, 0.95);
+  return clamp(Math.round(Math.log(0.5) / Math.log(p)), 1, total);
+}
+
+// Pasos que ya dio el equipo y si sigue en carrera.
+function cupReached(state, season, teamId) {
+  const { groups, rounds, total } = shape(season);
+  const ties = seasonTies(state, season.id);
+  const inRound = (r) => ties.some((t) => t.round === r && (t.a === teamId || t.b === teamId));
+  const qualified = groups ? inRound(0) : true;
+  const wins = ties.filter((t) => t.winnerId === teamId).length;
+  const lost = ties.some((t) => t.winnerId && t.winnerId !== teamId && (t.a === teamId || t.b === teamId));
+  const groupsDone = !groups || !!season.finalGroupOrder;
+  const steps = (groups && qualified ? 1 : 0) + wins;
+  const out = (groups && groupsDone && !qualified) || lost;
+  return { steps, out, champion: steps >= total && total > 0, alive: !out && season.status !== 'finished' && steps < total };
+}
+
+const articled = (name) => (name === 'Final' ? 'la final' : name.charAt(0).toLowerCase() + name.slice(1));
+
+// "Pasar la fase de grupos", "Llegar a semifinales", "Salir campeón".
+function cupGoalText(season, k) {
+  const { groups, rounds, total } = shape(season);
+  if (k >= total) return 'Salir campeón';
+  if (groups && k === 1) return 'Pasar la fase de grupos';
+  const wins = k - groups;
+  return wins <= 0 ? 'Jugar la copa' : `Llegar a ${articled(rounds[wins]?.name ?? 'la siguiente ronda')}`;
+}
+
+// "Campeón", "Final", "Semifinales", "Fase de grupos".
+function cupReachedText(season, reached) {
+  const { groups, rounds, total } = shape(season);
+  if (reached.steps >= total) return 'Campeón';
+  if (groups && reached.steps === 0) return 'Fase de grupos';
+  return rounds[reached.steps - groups]?.name ?? 'Primera ronda';
+}
+
+// Para la evaluación del DT después de cada partido de copa: entre −0,7 y +0,5.
+function cupGap(state, season, teamId, goal, tie) {
+  if (!tie?.winnerId) return 0;
+  if (tie.winnerId === teamId) return 0.5;
+  return cupReached(state, season, teamId).steps >= goal ? -0.1 : -0.7;
+}
+
+return { isCup: isCup, cupGoal: cupGoal, cupReached: cupReached, cupGoalText: cupGoalText, cupReachedText: cupReachedText, cupGap: cupGap };
+};
+__defs["core/greatness.js"] = function () {
+const { seasonTitles } = __req("core/titles.js");
+const { importanceOf } = __req("core/importance.js");
+const { seasonStandings } = __req("core/compQueries.js");
+const { cupReached } = __req("core/coachGoals.js");
+
+// ---------- Nivel del club: su grandeza histórica ----------
+// El nivel NO depende del ELO (el ELO sigue mandando en los tiers S/A/B/C). Mide lo que el club
+// hizo en la historia del universo y se recalcula siempre desde el historial, así que no se guarda
+// nada y funciona igual con partidas viejas.
+//
+// Grandeza = gloria de sus títulos + puntos de campaña de cada edición terminada.
+//   · Gloria: lo de siempre (Menor 1, Común 2, Importante 4, Grande 8, Máxima 15).
+//   · Campaña: cada edición terminada suma  peso × (1 + 2 × rendimiento) / 4,
+//     donde peso es la gloria de esa competición y rendimiento va de 0 (último / eliminado de entrada)
+//     a 1 (primero / campeón). Jugar la primera ya suma algo; quedar arriba suma el triple.
+//     Ejemplo en una liga Importante (peso 4): campeón 4 + 3 = 7, mitad de tabla 2, último 1.
+//     En una de ascenso (peso 2): campeón 2 + 1,5 = 3,5, mitad de tabla 1.
+// El nivel es relativo al resto del universo (una pirámide): pocos gigantes y muchos chicos.
+
+const GREATNESS_LEVELS = [
+  { level: 1, id: 'chico', label: 'Chico', upTo: 1 },
+  { level: 2, id: 'mediano', label: 'Mediano', upTo: 0.8 },
+  { level: 3, id: 'tradicional', label: 'Tradicional', upTo: 0.5 },
+  { level: 4, id: 'grande', label: 'Grande', upTo: 0.25 },
+  { level: 5, id: 'gigante', label: 'Gigante', upTo: 0.08 },
+];
+const greatnessLevel = (level) => GREATNESS_LEVELS[level - 1] ?? null;
+
+// Rendimiento de cada equipo en una edición terminada: Map(teamId -> 0..1). Una edición terminada no
+// cambia más, así que se guarda en memoria (no en la partida) por id y cierre.
+const performanceCache = new Map();
+function seasonPerformance(state, season) {
+  const key = season.id + '|' + (season.finishedSeq ?? '') + '|' + season.participantIds.length;
+  const hit = performanceCache.get(key);
+  if (hit) return hit;
+  const out = new Map();
+  try {
+    const comp = state.competitions.get(season.competitionId);
+    if (comp?.kind === 'league') {
+      const rows = seasonStandings(state, season);
+      const n = rows.length;
+      for (const row of rows) out.set(row.teamId, n > 1 ? (n - row.position) / (n - 1) : 1);
+    } else {
+      for (const id of season.participantIds) {
+        const r = cupReached(state, season, id);
+        const total = (season.structure?.groups?.length ? 1 : 0) + (season.structure?.rounds?.length ?? 0);
+        out.set(id, season.championId === id ? 1 : total ? Math.min(1, r.steps / total) : 0);
+      }
+    }
+  } catch {
+    // Una edición rara o incompleta de una versión vieja no rompe el cálculo: solo no suma campaña.
+    for (const id of season.participantIds) if (!out.has(id)) out.set(id, 0);
+  }
+  if (performanceCache.size > 5000) performanceCache.clear();
+  performanceCache.set(key, out);
+  return out;
+}
+
+const campaignPoints = (weight, performance) => weight * (1 + 2 * performance) / 4;
+
+// Grandeza de todos los equipos: Map(teamId -> { glory, campaign, score, seasons, titles }).
+function greatnessScores(state) {
+  const out = new Map();
+  const row = (id) => {
+    if (!out.has(id)) out.set(id, { glory: 0, campaign: 0, score: 0, seasons: 0, titles: 0 });
+    return out.get(id);
+  };
+  for (const season of state.seasons.values()) {
+    if (season.status === 'setup') continue;
+    const weight = importanceOf(state, season.competitionId).glory;
+    for (const t of seasonTitles(season)) if (t.championId) { const r = row(t.championId); r.glory += weight; r.titles++; }
+    if (season.status !== 'finished') continue;
+    for (const [id, perf] of seasonPerformance(state, season)) { const r = row(id); r.campaign += campaignPoints(weight, perf); r.seasons++; }
+  }
+  for (const r of out.values()) r.score = Math.round((r.glory + r.campaign) * 10) / 10;
+  return out;
+}
+
+// Reparte niveles 1..5 según el puesto en la tabla de grandeza. Los empatados comparten nivel.
+// Si nadie tiene historia todavía, nadie tiene nivel (sería arbitrario).
+// teams: [{id, name}], scores: Map(id -> number) -> Map(id -> {level, rank, total, score})
+function computeGreatnessLevels(teams, scores) {
+  const out = new Map();
+  const score = (t) => scores.get(t.id) ?? 0;
+  if (!teams.length || teams.every((t) => score(t) === score(teams[0]))) return out;
+  const sorted = [...teams].sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name, 'es'));
+  const n = sorted.length;
+  sorted.forEach((t) => {
+    const rank = 1 + sorted.filter((o) => score(o) > score(t)).length;
+    const share = (rank - 1) / n;
+    const lvl = [...GREATNESS_LEVELS].reverse().find((l) => share < l.upTo) ?? GREATNESS_LEVELS[0];
+    out.set(t.id, { level: lvl.level, rank, total: n, score: score(t) });
+  });
+  return out;
+}
+
+const cache = new WeakMap();
+function greatnessData(state) {
+  const hit = cache.get(state);
+  if (hit && hit.version === state.version) return hit;
+  const scores = greatnessScores(state);
+  const teams = [...state.teams.values()].filter((t) => !t.archived);
+  // Las selecciones se comparan entre ellas, los clubes entre ellos.
+  const levels = new Map();
+  for (const pool of [teams.filter((t) => !t.national), teams.filter((t) => t.national)]) {
+    const plain = new Map(pool.map((t) => [t.id, scores.get(t.id)?.score ?? 0]));
+    for (const [id, v] of computeGreatnessLevels(pool, plain)) levels.set(id, v);
+  }
+  const data = { version: state.version, scores, levels };
+  cache.set(state, data);
+  return data;
+}
+
+// { level, label, rank, total, score, glory, campaign, seasons, titles } o null si todavía no hay historia.
+function greatnessOf(state, teamId) {
+  const d = greatnessData(state);
+  const lv = d.levels.get(teamId);
+  if (!lv) return null;
+  const s = d.scores.get(teamId) ?? { glory: 0, campaign: 0, seasons: 0, titles: 0 };
+  return { ...lv, ...s, score: lv.score, label: greatnessLevel(lv.level).label, id: greatnessLevel(lv.level).id };
+}
+
+const greatnessScoreOf = (state, teamId) => greatnessData(state).scores.get(teamId)?.score ?? 0;
+
+return { GREATNESS_LEVELS: GREATNESS_LEVELS, greatnessLevel: greatnessLevel, seasonPerformance: seasonPerformance, campaignPoints: campaignPoints, greatnessScores: greatnessScores, computeGreatnessLevels: computeGreatnessLevels, greatnessOf: greatnessOf, greatnessScoreOf: greatnessScoreOf };
+};
+__defs["core/fanClubs.js"] = function () {
+const { createRng } = __req("core/prng.js");
+const { isPlayerRole, isCoach } = __req("core/constants.js");
+const { greatnessOf } = __req("core/greatness.js");
+const { bondIndex, lastPlayedId } = __req("core/lives.js");
+const { DomainError } = __req("core/errors.js");
+const { membersOf } = __req("core/selectors.js");
+
+// ---------- Club del corazón ----------
+// Cada jugador y DT es hincha de un club (person.fan = { teamId, why, seq }).
+// Al nacer: el club de sus inferiores, o uno al azar según el nivel de grandeza (FAN_LEVEL_ODDS).
+// Más adelante, si se vuelve leyenda de un club o pasa LONG_STAY temporadas de liga ahí, se hace hincha de
+// ese club y ya no cambia más. Elegido a mano, no cambia nunca.
+// Un DT que dirige al club del que es hincha (o del que es leyenda) tiene más paciencia de la directiva.
+// Usa su propia semilla (…|hincha): no toca el azar de los partidos.
+
+const FAN_LEVEL_ODDS = { 5: 0.5, 4: 0.25, 3: 0.12, 2: 0.07, 1: 0.06 };
+const LONG_STAY = 6; // temporadas de liga en el club
+const LEGEND_BOND = 7; // índice del vínculo "Leyenda"
+const FAN_PATIENCE = 3; // partidos sin ganar de más antes de echarlo
+const FAN_WHY = {
+  azar: 'Lo eligió de chico',
+  inferiores: 'Surgió de sus inferiores',
+  tiempo: `Pasó ${LONG_STAY} temporadas en el club`,
+  leyenda: 'Es leyenda del club',
+  manual: 'Elegido a mano',
+};
+const LOCKED = new Set(['manual', 'leyenda', 'tiempo']);
+
+const canBeFan = (person) => !!person && !person.archived && (isPlayerRole(person.role) || isCoach(person) || !!person.life || !!person.coachLife);
+const fanClubOf = (person) => person?.fan?.teamId ?? null;
+
+// Leyenda del club: como jugador o como DT.
+function isClubLegend(person, teamId) {
+  return bondIndex(person?.life?.bonds?.[teamId] ?? 0) >= LEGEND_BOND || bondIndex(person?.coachLife?.bonds?.[teamId] ?? 0) >= LEGEND_BOND;
+}
+// Dirige a su club del corazón (o a uno del que es leyenda): más paciencia.
+const isDevoted = (person, teamId) => !!person && !!teamId && (fanClubOf(person) === teamId || isClubLegend(person, teamId));
+
+function eligibleClubs(state) {
+  return [...state.teams.values()].filter((t) => !t.archived && !t.soloPlayerId && !t.national);
+}
+
+function context(state) {
+  const ends = new Map(); // teamId → finishedSeq de cada liga terminada
+  for (const s of state.seasons.values()) {
+    if (s.status !== 'finished' || s.structure?.kind !== 'league') continue;
+    for (const id of s.participantIds ?? []) (ends.get(id) ?? ends.set(id, []).get(id)).push(s.finishedSeq ?? 0);
+  }
+  return { ends, pool: null };
+}
+
+function legendClub(state, person) {
+  let best = null;
+  for (const bonds of [person.life?.bonds, person.coachLife?.bonds]) {
+    for (const [teamId, score] of Object.entries(bonds ?? {})) {
+      if (bondIndex(score) < LEGEND_BOND || !state.teams.get(teamId) || state.teams.get(teamId).archived) continue;
+      if (!best || score > best.score) best = { teamId, score };
+    }
+  }
+  return best?.teamId ?? null;
+}
+
+// El club donde estuvo LONG_STAY temporadas de liga o más en una misma etapa (el de la etapa más larga).
+function stayClub(state, person, ctx) {
+  let best = null;
+  for (const st of state.index().stintsByPerson.get(person.id) ?? []) {
+    const team = state.teams.get(st.teamId);
+    if (!team || team.archived) continue;
+    const to = st.toSeq ?? Infinity;
+    const n = (ctx.ends.get(st.teamId) ?? []).filter((seq) => seq > st.fromSeq && seq <= to).length;
+    if (n >= LONG_STAY && (!best || n > best.n)) best = { teamId: st.teamId, n };
+  }
+  return best?.teamId ?? null;
+}
+
+// Sorteo por nivel de grandeza: primero el nivel (FAN_LEVEL_ODDS, entre los niveles que tienen clubes), después un club de ese nivel.
+// pool: [{ id, level }]. Sin niveles todavía (universo sin historia), cualquiera por igual.
+function pickFanClub(pool, rng) {
+  if (!pool.length) return null;
+  if (pool.every((c) => c.level == null)) return pool[rng.int(pool.length)].id;
+  const byLevel = new Map();
+  for (const c of pool) { const l = c.level ?? 1; (byLevel.get(l) ?? byLevel.set(l, []).get(l)).push(c.id); }
+  const levels = [...byLevel.keys()].sort((a, b) => b - a);
+  const total = levels.reduce((s, l) => s + (FAN_LEVEL_ODDS[l] ?? 0), 0);
+  let roll = rng.next() * total, level = levels.at(-1);
+  for (const l of levels) if ((roll -= FAN_LEVEL_ODDS[l] ?? 0) < 0) { level = l; break; }
+  const ids = byLevel.get(level);
+  return ids[rng.int(ids.length)];
+}
+
+function randomClub(state, person, ctx) {
+  ctx.pool ??= eligibleClubs(state).map((t) => ({ id: t.id, level: greatnessOf(state, t.id)?.level ?? null }));
+  return pickFanClub(ctx.pool, createRng(`${state.meta.seed}|${person.id}|hincha`));
+}
+
+function setFan(state, person, teamId, why) {
+  if (person.fan?.teamId === teamId && person.fan?.why === why) return false;
+  person.fan = { teamId, why, seq: state.meta.seq ?? 0 };
+  state.put('persons', person);
+  return true;
+}
+
+// Decide (o actualiza) el club de una persona. Devuelve true si cambió algo.
+function settleFan(state, person, ctx = context(state), { onlyNew = false } = {}) {
+  if (!canBeFan(person)) return false;
+  const fan = person.fan;
+  if (fan && (onlyNew || LOCKED.has(fan.why))) return false;
+  const legend = legendClub(state, person);
+  if (legend) return setFan(state, person, legend, 'leyenda');
+  const stay = stayClub(state, person, ctx);
+  if (stay) return setFan(state, person, stay, 'tiempo');
+  if (fan) return false;
+  const youth = person.life?.youth;
+  if (youth && state.teams.get(youth) && !state.teams.get(youth).archived) return setFan(state, person, youth, 'inferiores');
+  const pick = randomClub(state, person, ctx);
+  return pick ? setFan(state, person, pick, 'azar') : false;
+}
+
+// Todos: al abrir el universo y al cerrar cada liga. Devuelve cuántos cambiaron.
+function settleFans(state) {
+  const ctx = context(state);
+  let n = 0;
+  for (const person of state.persons.values()) if (!person.retired && settleFan(state, person, ctx)) n++;
+  // Los retirados conservan lo que tenían; si nunca tuvieron, se les asigna igual (para mostrarlo en el perfil).
+  for (const person of state.persons.values()) if (person.retired && !person.fan && settleFan(state, person, ctx)) n++;
+  return n;
+}
+
+// Después de cada partido: los que todavía no eligieron, de los dos clubes. Al cerrar una liga, todos.
+function fanClubsAfterMatch(state, match, season) {
+  if (!match.result) return;
+  if (season.status === 'finished' && season.structure?.kind === 'league' && lastPlayedId(state, season) === match.id) { settleFans(state); return; }
+  let ctx = null;
+  for (const id of [match.homeId, match.awayId]) for (const p of membersOf(state, id)) {
+    if (p.fan || !canBeFan(p)) continue;
+    settleFan(state, p, ctx ??= context(state), { onlyNew: true });
+  }
+}
+
+// A mano (perfil): teamId = null vuelve a dejar que lo elija solo.
+function chooseFanClub(state, personId, teamId) {
+  const person = state.persons.get(personId);
+  if (!canBeFan(person)) throw new DomainError('Solo los jugadores y los DT son hinchas de un club.', 'NOT_FAN');
+  if (teamId) {
+    const team = state.teams.get(teamId);
+    if (!team || team.archived) throw new DomainError('Elegí un club activo de este universo.', 'BAD_TEAM');
+    person.fan = { teamId, why: 'manual', seq: state.meta.seq ?? 0 };
+    state.put('persons', person);
+  } else {
+    delete person.fan;
+    state.put('persons', person);
+    settleFan(state, person);
+  }
+  return person.fan ?? null;
+}
+
+return { FAN_LEVEL_ODDS: FAN_LEVEL_ODDS, LONG_STAY: LONG_STAY, LEGEND_BOND: LEGEND_BOND, FAN_PATIENCE: FAN_PATIENCE, FAN_WHY: FAN_WHY, canBeFan: canBeFan, fanClubOf: fanClubOf, isClubLegend: isClubLegend, isDevoted: isDevoted, pickFanClub: pickFanClub, settleFan: settleFan, settleFans: settleFans, fanClubsAfterMatch: fanClubsAfterMatch, chooseFanClub: chooseFanClub };
 };
 __defs["core/coachLife.js"] = function () {
 const { isCoach, isPlayerRole } = __req("core/constants.js");
@@ -6341,7 +6849,9 @@ function originClub(state, personId) {
 }
 
 function startingBond(state, person, life, teamId) {
-  return life.traits.includes('hijoDelClub') && originClub(state, person.id) === teamId ? 60 : 0;
+  // Hijo del club, o hincha del club: la tribuna lo recibe con cariño.
+  if (life.traits.includes('hijoDelClub') && originClub(state, person.id) === teamId) return 60;
+  return person.fan?.teamId === teamId ? 40 : 0;
 }
 
 function moveCoachBond(state, person, teamId, delta, seq, { live = true, matchId = null } = {}) {
@@ -7778,79 +8288,6 @@ function currentYear(state) {
 
 return { assignYear: assignYear, migrateYears: migrateYears, yearOf: yearOf, setSeasonYear: setSeasonYear, currentYear: currentYear };
 };
-__defs["core/coachGoals.js"] = function () {
-const { expectedScore } = __req("core/elo.js");
-const { seasonTies } = __req("core/compQueries.js");
-
-// ---------- Objetivos de copa para los DT ----------
-// En una liga el objetivo es un puesto ("Top 4"). En una copa no hay puestos: el objetivo es hasta dónde
-// llegar. Se cuenta en "pasos": pasar la fase de grupos (si hay) y cada ronda ganada. Salir campeón son
-// todos los pasos. La directiva pide más pasos cuanto más fuerte es el club comparado con el resto.
-
-const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
-
-const isCup = (season) => season?.structure?.kind === 'knockout';
-
-function shape(season) {
-  const groups = season.structure.groups?.length ? 1 : 0;
-  const rounds = season.structure.rounds ?? [];
-  return { groups, rounds, total: groups + rounds.length };
-}
-
-// Cuántos pasos le pide la directiva al DT.
-function cupGoal(state, season, teamId) {
-  const { total } = shape(season);
-  if (!total) return 1;
-  const team = state.teams.get(teamId);
-  const others = season.participantIds.filter((id) => id !== teamId).map((id) => state.teams.get(id)?.elo ?? 500);
-  const avg = others.length ? others.reduce((a, b) => a + b, 0) / others.length : team.elo;
-  // Probabilidad de superar cada paso contra un rival promedio: los pasos que espera dar con 50 % de chance.
-  const p = clamp(expectedScore(team?.elo ?? 500, avg), 0.05, 0.95);
-  return clamp(Math.round(Math.log(0.5) / Math.log(p)), 1, total);
-}
-
-// Pasos que ya dio el equipo y si sigue en carrera.
-function cupReached(state, season, teamId) {
-  const { groups, rounds, total } = shape(season);
-  const ties = seasonTies(state, season.id);
-  const inRound = (r) => ties.some((t) => t.round === r && (t.a === teamId || t.b === teamId));
-  const qualified = groups ? inRound(0) : true;
-  const wins = ties.filter((t) => t.winnerId === teamId).length;
-  const lost = ties.some((t) => t.winnerId && t.winnerId !== teamId && (t.a === teamId || t.b === teamId));
-  const groupsDone = !groups || !!season.finalGroupOrder;
-  const steps = (groups && qualified ? 1 : 0) + wins;
-  const out = (groups && groupsDone && !qualified) || lost;
-  return { steps, out, champion: steps >= total && total > 0, alive: !out && season.status !== 'finished' && steps < total };
-}
-
-const articled = (name) => (name === 'Final' ? 'la final' : name.charAt(0).toLowerCase() + name.slice(1));
-
-// "Pasar la fase de grupos", "Llegar a semifinales", "Salir campeón".
-function cupGoalText(season, k) {
-  const { groups, rounds, total } = shape(season);
-  if (k >= total) return 'Salir campeón';
-  if (groups && k === 1) return 'Pasar la fase de grupos';
-  const wins = k - groups;
-  return wins <= 0 ? 'Jugar la copa' : `Llegar a ${articled(rounds[wins]?.name ?? 'la siguiente ronda')}`;
-}
-
-// "Campeón", "Final", "Semifinales", "Fase de grupos".
-function cupReachedText(season, reached) {
-  const { groups, rounds, total } = shape(season);
-  if (reached.steps >= total) return 'Campeón';
-  if (groups && reached.steps === 0) return 'Fase de grupos';
-  return rounds[reached.steps - groups]?.name ?? 'Primera ronda';
-}
-
-// Para la evaluación del DT después de cada partido de copa: entre −0,7 y +0,5.
-function cupGap(state, season, teamId, goal, tie) {
-  if (!tie?.winnerId) return 0;
-  if (tie.winnerId === teamId) return 0.5;
-  return cupReached(state, season, teamId).steps >= goal ? -0.1 : -0.7;
-}
-
-return { isCup: isCup, cupGoal: cupGoal, cupReached: cupReached, cupGoalText: cupGoalText, cupReachedText: cupReachedText, cupGap: cupGap };
-};
 __defs["core/coaches.js"] = function () {
 const { seasonTitles } = __req("core/titles.js");
 const { historyIndex } = __req("core/statistics.js");
@@ -7868,6 +8305,8 @@ const { publish } = __req("core/press.js");
 const { DomainError } = __req("core/errors.js");
 const { reputationOf, shiftReputation, coachSalary, reputationLevel } = __req("core/coachReputation.js");
 const { economyEnabled, squadValue, wageBill } = __req("core/economy.js");
+const { presidentStyle } = __req("core/clubTraits.js");
+const { isDevoted, FAN_PATIENCE } = __req("core/fanClubs.js");
 const { supporters } = __req("core/prestige.js");
 const { importanceOf } = __req("core/importance.js");
 const { coachLifeOf, coachTrait, coachMilestone, coachTitle, ageCoaches, feticheFollows, originClub, migrateCoachLives } = __req("core/coachLife.js");
@@ -7930,7 +8369,7 @@ function fillVacancies(state) {
   for (let i=0;i<queue.length;i++) {
     const team=queue[i];
     if (!vacant(team)) continue;
-    const r=rank(team.id), target=wantedReputation(r);
+    const r=rank(team.id), target=wantedReputation(r)+(economyEnabled(state) ? presidentStyle(team).coachRep : 0);
     let best=null, cheapest=null, anyone=null;
     for (const p of free) {
       if (taken.has(p.id)) continue;
@@ -7981,7 +8420,8 @@ const wantedReputation=r=>Math.round(700+(1-r)*1800);
 function canAfford(state,team,salary) {
   if (!economyEnabled(state) || !team.economy) return true;
   const squad=squadValue(state,team.id);
-  return salary<=wageBill(squad)*0.25+Math.max(0,team.economy.money)*0.1;
+  // El ideal del presidente decide cuánto se estira por un DT (el económico ajusta, el resultadista paga lo que sea).
+  return salary<=(wageBill(squad)*0.25+Math.max(0,team.economy.money)*0.1)*presidentStyle(team).coach;
 }
 
 // Un grande sin DT puede romperle el contrato a uno que trabaja en un club mucho más chico,
@@ -8107,7 +8547,9 @@ function evaluateCoaches(state, season, match) {
       if (m.coaches?.some(c=>c?.stintId===stint.id) || m.report?.sides?.some(s=>s.coach?.stintId===stint.id)) recent.push(m);
     }
     const losses=recent.filter(m=>(m.result.home-m.result.away)*(m.homeId===teamId?1:-1)<0).length;
-    contract.confidence=clamp(round(contract.confidence + (surprise*13 + gap*3 + (margin<0?-2:1) - (losses>=3?3:0))*(coachTrait(state,person,'sanguineo')?1.5:1)),0,100);
+    const swing=(surprise*13 + gap*3 + (margin<0?-2:1) - (losses>=3?3:0))*(coachTrait(state,person,'sanguineo')?1.5:1);
+    // Al hincha del club (o leyenda) la directiva le perdona la mitad de las malas.
+    contract.confidence=clamp(round(contract.confidence + (swing<0 && isDevoted(person,teamId) ? swing/2 : swing)),0,100);
     snap.eloAfter=changeRating(state,person,clamp(surprise*3+gap*0.35,-3,3));
     contract.consecutiveLosses=margin<0 ? (contract.consecutiveLosses??0)+1 : 0;
     snap.confidence=contract.confidence;
@@ -8150,7 +8592,8 @@ function winlessLimit(state,teamId,stability='normal',person=null) {
   const ranks=gloryRanks(state);
   const r=ranks.get(teamId) ?? 1;
   const base=r<0.1 ? 5 : r<0.25 ? 6 : r<0.5 ? 7 : 8;
-  return Math.max(3,base+(PATIENCE[stability]??0)+(coachTrait(state,person,'paciente')?2:0));
+  // Si dirige a su club del corazón (o es leyenda del club), la directiva lo banca más.
+  return Math.max(3,base+(PATIENCE[stability]??0)+(coachTrait(state,person,'paciente')?2:0)+(isDevoted(person,teamId)?FAN_PATIENCE:0));
 }
 function gloryRanks(state) {
   let finished=0; for (const s of state.seasons.values()) if (s.status==='finished') finished++;
@@ -8191,7 +8634,7 @@ function contractReview(state,stint) {
   const coach=state.persons.get(stint.personId);
   const bond=coachLifeOf(state,coach).bonds[teamId] ?? 0;
   const trait=k=>coachTrait(state,coach,k);
-  const chance=clamp(0.1+(c.confidence-50)/70+Math.min(0.5,glory*0.05)+(ratio-0.5)*0.5+fans/400+clamp(bond,-150,250)/500,0.03,0.97);
+  const chance=clamp(0.1+(c.confidence-50)/70+Math.min(0.5,glory*0.05)+(ratio-0.5)*0.5+fans/400+clamp(bond,-150,250)/500+(isDevoted(coach,teamId)?0.15:0),0.03,0.97);
   const small=(gloryRanks(state).get(teamId)??1)>0.5;
   const rng=createRng(state.meta.seed+'|renovacion|'+stint.id+'|'+(c.renewals??0));
   const offer=rng.next()<chance;
@@ -9075,27 +9518,314 @@ function coverMatch(state,season,m) {
 
 return { resolveEvent: resolveEvent, coverMatch: coverMatch };
 };
+__defs["core/presidents.js"] = function () {
+const { createRng } = __req("core/prng.js");
+const { fansOf, fanLevelIndex, shiftFans } = __req("core/fans.js");
+const { publish } = __req("core/press.js");
+const { createPerson } = __req("core/people.js");
+const { movePerson } = __req("core/transfers.js");
+const { youthName } = __req("core/decisions.js");
+const { economyEnabled, economyOf, economyLevelIndex, squadValue, wageBill, bookClub } = __req("core/economy.js");
+const { leagueMovements } = __req("core/history.js");
+const { bondIndex } = __req("core/lives.js");
+const { membersOf, activeStintOf } = __req("core/selectors.js");
+const { clubLifeEnabled, IDEALS, presidentStyle, presidentTraitsOf, migratePresident, currentPresident } = __req("core/clubTraits.js");
+const { ELECTION_NEWS, GRADE_BANDS } = __req("core/presidentTexts.js");
+
+// ---------- Presidentes: elecciones, robos y nota de mandato ----------
+// Cada club tiene un presidente (club.president) con ideal y rasgos. Cada ELECTION_EVERY ligas hay elecciones
+// con 3 candidatos: oficialismo (el que está), oposición (siempre con otro ideal) y tercera fuerza (cualquiera).
+// Todo usa semillas propias (…|elecciones, …|presidente): no toca el azar de los partidos.
+// Ver claude/diseno-clubes-vivos.md.
+
+const ELECTION_EVERY = 4; // temporadas de liga por mandato
+const THIRD_WIN = 0.06; // la tercera fuerza gana poco…
+const THIRD_WIN_CRISIS = 0.15; // …salvo con el club en crisis
+const HINCHA_WIN = 0.85; // el hincha del club casi siempre gana
+const CORRUPT_REELECT = 0.05; // el corrupto casi nunca es reelecto
+const HINCHA_CORRUPT = 0.3; // si es las dos cosas, la gente duda
+const SCREW_BONUS = 0.15; // el atornillado, si va por la reelección
+const EDGE_ODDS = 1 / 3; // equilibrado que juega al límite
+const THIRD_HINCHA = 0.25; // un hincha de la casa casi nunca va por afuera de los dos grandes
+const TRAIT_ODDS = { corrupto: 0.12, hincha: 0.08, mediatico: 0.1, obras: 0.08, mercader: 0.08, atornillado: 0.08 };
+const MAX_BIRTH_TRAITS = 2;
+const PRESIDENT_HISTORY = 10;
+const THEFT = { wages: 0.08, cash: 0.05 }; // por temporada: parte de la masa salarial + parte de la caja positiva
+const IDEAL_IDS = Object.keys(IDEALS);
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+
+// ---------- Candidatos ----------
+function rollTraits(rng, side) {
+  const out = [];
+  for (const [key, odds] of Object.entries(TRAIT_ODDS)) if (rng.next() < odds * (key === 'hincha' && side === 'tercera' ? THIRD_HINCHA : 1) && out.length < MAX_BIRTH_TRAITS) out.push(key);
+  return out;
+}
+
+// Ídolos retirados del club: de ahí salen los candidatos "hincha del club".
+function clubLegends(state, team) {
+  const out = [];
+  for (const p of state.persons.values()) if (p.retired && !p.archived && bondIndex(p.life?.bonds?.[team.id] ?? 0) >= 6) out.push(p);
+  return out.sort((a, b) => (a.id < b.id ? -1 : 1));
+}
+
+function candidate(state, team, rng, side, ideal, used) {
+  const traits = rollTraits(rng, side);
+  let name = null, legendId = null;
+  if (traits.includes('hincha')) {
+    const legends = clubLegends(state, team).filter((p) => !used.has(p.name));
+    if (legends.length) { const p = legends[rng.int(legends.length)]; name = p.name; legendId = p.id; }
+  }
+  for (let i = 0; !name || (used.has(name) && i < 5); i++) name = youthName(state, rng);
+  used.add(name);
+  return { side, name, ideal, traits, legendId, edge: ideal === 'equilibrado' && rng.next() < EDGE_ODDS };
+}
+
+const others = (ideal) => IDEAL_IDS.filter((id) => id !== ideal);
+
+// Probabilidad de ganar de cada candidato [oficialismo, oposición, tercera].
+function winOdds(cands, approval, crisis) {
+  const third = crisis ? THIRD_WIN_CRISIS : THIRD_WIN;
+  const off = (1 - third) * clamp(0.5 + approval / 120, 0.05, 0.95);
+  const base = [off, 1 - third - off, third];
+  const fixed = cands.map((c, i) => {
+    const hincha = c.traits.includes('hincha');
+    const corrupt = c.incumbent && c.traits.includes('corrupto'); // al de afuera todavía no lo conocen
+    if (hincha && corrupt) return HINCHA_CORRUPT;
+    if (hincha) return Math.max(base[i], HINCHA_WIN);
+    if (corrupt) return Math.min(base[i], CORRUPT_REELECT);
+    if (c.incumbent && c.traits.includes('atornillado')) return Math.min(0.95, base[i] + SCREW_BONUS);
+    return null;
+  });
+  const fixedSum = fixed.reduce((s, f) => s + (f ?? 0), 0);
+  if (fixedSum >= 1) return fixed.map((f) => (f ?? 0) / fixedSum);
+  const freeSum = base.reduce((s, b, i) => s + (fixed[i] == null ? b : 0), 0);
+  const scale = freeSum > 0 ? (1 - fixedSum) / freeSum : 0;
+  return base.map((b, i) => fixed[i] ?? b * scale);
+}
+
+// Votos para mostrar: parecidos a las chances, con el ganador siempre primero.
+function votes(rng, odds, winner) {
+  const raw = odds.map((p) => Math.max(0.02, p) * (0.7 + 0.6 * rng.next()));
+  const top = raw.indexOf(Math.max(...raw));
+  [raw[top], raw[winner]] = [raw[winner], raw[top]];
+  const sum = raw.reduce((s, v) => s + v, 0);
+  return raw.map((v) => v / sum);
+}
+
+// ---------- Mandato ----------
+function ecoIndex(state, team) {
+  if (!economyEnabled(state)) return null;
+  const squad = squadValue(state, team.id);
+  return economyLevelIndex(economyOf(state, team, squad).money, squad);
+}
+function moves(state, team) {
+  const all = leagueMovements(state, team.id);
+  return { ups: all.filter((m) => m.type === 'Ascenso').length, downs: all.filter((m) => m.type === 'Descenso').length };
+}
+function snapshot(state, team, titles) {
+  return { titles, fanIdx: fanLevelIndex(fansOf(team).mood), ecoIdx: ecoIndex(state, team), ...moves(state, team) };
+}
+
+// Todo presidente es una persona del club (con perfil), salvo la leyenda retirada, que ya tiene el suyo.
+function install(state, team, club, cand, titles, since = club.leagues) {
+  let personId = null;
+  if (!cand.legendId) personId = createPerson(state, { name: cand.name, role: 'presidente', teamId: team.id }).id;
+  club.president = {
+    personId, legendId: cand.legendId ?? null, name: cand.name, ideal: cand.ideal, traits: [...cand.traits],
+    ...(cand.edge ? { edge: true } : {}), since, from: since, titles, terms: 1, start: snapshot(state, team, titles),
+  };
+  return club.president;
+}
+
+// Nota de mandato. Ver la tabla en presidentTexts.js (MANDATE_TEXTS.formula).
+function mandateGrade(state, team, pres = currentPresident(team)) {
+  if (!pres) return null;
+  const club = team.club;
+  const titlesNow = club?.lastTitles ?? 0;
+  const now = moves(state, team);
+  const start = pres.start ?? { titles: pres.titles ?? titlesNow, ecoIdx: null, ...now };
+  const titles = Math.max(0, titlesNow - (start.titles ?? 0));
+  const fanIdx = fanLevelIndex(fansOf(team).mood);
+  const ups = Math.max(0, now.ups - start.ups), downs = Math.max(0, now.downs - start.downs);
+  const sport = Math.round(clamp(50 + Math.min(40, titles * 20) + (fanIdx - 3) * 8 - 15 * downs + 10 * ups, 0, 100));
+  const ecoIdx = ecoIndex(state, team);
+  let eco = null;
+  if (ecoIdx != null) {
+    const trend = start.ecoIdx == null ? 0 : Math.sign(ecoIdx - start.ecoIdx) * 10;
+    eco = Math.round(clamp(ecoIdx * 25 + trend - (presidentTraitsOf(pres).includes('corrupto') ? 15 : 0), 0, 100));
+  }
+  const grade = eco == null ? sport : Math.round((sport + eco) / 2);
+  return {
+    seasons: Math.max(0, (club?.leagues ?? 0) - (pres.from ?? pres.since ?? 0)), titles, fanIdx, ups, downs,
+    sport, eco, grade, band: GRADE_BANDS.findLast((b) => grade >= b.min), stolen: pres.stolen ?? 0,
+  };
+}
+const gradeBand = (grade) => GRADE_BANDS.findLast((b) => grade >= b.min);
+
+// Cierra el mandato y lo pasa al historial del club.
+function closeMandate(state, team, club, reason, seq) {
+  const pres = club.president;
+  if (!pres) return;
+  const g = mandateGrade(state, team, pres);
+  const entry = {
+    name: pres.name, personId: pres.personId ?? null, legendId: pres.legendId ?? null, ideal: pres.ideal, traits: presidentTraitsOf(pres),
+    from: pres.from ?? pres.since, to: club.leagues, terms: pres.terms ?? 1, titles: g.titles, sport: g.sport, eco: g.eco, grade: g.grade,
+    stolen: pres.stolen ?? 0, reason, seq,
+  };
+  club.presidents = [entry, ...(club.presidents ?? [])].slice(0, PRESIDENT_HISTORY);
+}
+
+// El que deja el cargo se va del club y queda como ex presidente (no aparece entre los agentes libres).
+function stepDown(state, person) {
+  if (!person || person.retired) return;
+  if (activeStintOf(state, person.id)) movePerson(state, person.id, null);
+  person.retired = true;
+  state.put('persons', person);
+}
+
+// Universos de antes: los presidentes que eran solo un nombre (el actual y los del historial) pasan a ser personas
+// con perfil. El actual entra como miembro del club; los anteriores, como ex presidentes. Devuelve cuántos creó.
+function ensurePresidentPeople(state) {
+  if (!clubLifeEnabled(state)) return 0;
+  let made = 0;
+  for (const team of state.teams.values()) {
+    const club = team.club;
+    if (!club || team.archived || team.soloPlayerId) continue;
+    const pres = club.president;
+    if (pres && !pres.personId && !pres.legendId && pres.name) {
+      pres.personId = createPerson(state, { name: pres.name, role: 'presidente', teamId: team.id }).id;
+      made++;
+    }
+    for (const p of club.presidents ?? []) {
+      if (p.personId || p.legendId || !p.name) continue;
+      const person = createPerson(state, { name: p.name, role: 'presidente' });
+      person.retired = true;
+      state.put('persons', person);
+      p.personId = person.id;
+      made++;
+    }
+    if (made) state.put('teams', team);
+  }
+  return made;
+}
+
+// ---------- Puntos de entrada (los llama clubLife) ----------
+const presidentMember = (state, team) => membersOf(state, team.id).find((p) => p.role === 'presidente') ?? null;
+
+// Se asegura de que el club tenga presidente y de que esté en el formato nuevo.
+function ensurePresident(state, team, club, titles) {
+  if (club.president) {
+    migratePresident(club.president);
+    club.president.traits ??= [];
+    club.president.from ??= club.president.since ?? club.leagues;
+    club.president.start ??= snapshot(state, team, club.president.titles ?? titles);
+  }
+  const member = presidentMember(state, team);
+  if (member && club.president?.personId === member.id) return;
+  if (member) {
+    // Un presidente cargado a mano: la temporada que terminó ya cuenta como parte del mandato.
+    // (legendId le avisa a install que la persona ya existe; después se corrige.)
+    const rng = createRng(`${state.meta.seed}|${member.id}|presidente`);
+    const pres = install(state, team, club, { name: member.name, ideal: IDEAL_IDS[rng.int(IDEAL_IDS.length)], traits: rollTraits(rng), legendId: member.id }, titles, club.leagues - 1);
+    pres.personId = member.id;
+    pres.legendId = null;
+    return;
+  }
+  if (!club.president || club.president.personId) {
+    const rng = createRng(`${state.meta.seed}|${team.id}|${club.leagues}|presidente`);
+    install(state, team, club, candidate(state, team, rng, 'oficialismo', IDEAL_IDS[rng.int(IDEAL_IDS.length)], new Set()), titles, club.leagues - 1);
+  }
+}
+
+// El corrupto se lleva plata de la caja al cerrar cada temporada. Devuelve cuánto.
+function corruptTheft(state, team, club, seq) {
+  const pres = club.president;
+  if (!pres || !economyEnabled(state) || !presidentTraitsOf(pres).includes('corrupto')) return 0;
+  const squad = squadValue(state, team.id);
+  const amount = Math.round(wageBill(squad) * THEFT.wages + Math.max(0, economyOf(state, team, squad).money) * THEFT.cash);
+  if (amount <= 0) return 0;
+  bookClub(state, team, 'debts', -amount, ELECTION_NEWS.theft, seq);
+  pres.stolen = (pres.stolen ?? 0) + amount;
+  return amount;
+}
+
+// Elecciones: devuelve el resultado o null si todavía no tocan.
+function runElection(state, team, club, { titles, econIdx, crisis, seq, quiet, log }) {
+  const pres = club.president;
+  if (!pres || club.leagues - pres.since < ELECTION_EVERY) return null;
+  const rng = createRng(`${state.meta.seed}|${team.id}|${club.leagues}|elecciones`);
+  const style = presidentStyle(team);
+  const old = pres.personId ? state.persons.get(pres.personId) : null;
+  const oldName = old?.name ?? pres.name ?? 'El presidente';
+  const approval = fansOf(team).mood + style.approval + (titles - (pres.titles ?? 0)) * 15 + ((econIdx ?? 2) - 2) * 12;
+  const used = new Set([oldName]);
+  const oppIdeals = others(pres.ideal);
+  const cands = [
+    { side: 'oficialismo', name: oldName, ideal: pres.ideal, traits: presidentTraitsOf(pres), legendId: pres.legendId ?? null, incumbent: true },
+    candidate(state, team, rng, 'oposicion', oppIdeals[rng.int(oppIdeals.length)], used),
+    candidate(state, team, rng, 'tercera', IDEAL_IDS[rng.int(IDEAL_IDS.length)], used),
+  ];
+  const odds = winOdds(cands, approval, crisis);
+  let roll = rng.next(), winner = odds.length - 1;
+  for (let i = 0; i < odds.length; i++) if ((roll -= odds[i]) < 0) { winner = i; break; }
+  const v = votes(rng, odds, winner);
+  cands.forEach((c, i) => { c.votes = v[i]; });
+  club.lastElection = { seq, leagues: club.leagues, winner: cands[winner].side,
+    candidates: cands.map((c) => ({ side: c.side, name: c.name, ideal: c.ideal, traits: c.traits, legendId: c.legendId ?? null, votes: c.votes })) };
+  if (winner === 0) {
+    pres.since = club.leagues;
+    pres.titles = titles;
+    pres.terms = (pres.terms ?? 1) + 1;
+    log(club, seq, 'election', ELECTION_NEWS.reelectedLog(oldName, v[0]));
+    publish(state, `elecciones-${team.id}-${seq}`, 'Club', ELECTION_NEWS.reelectedTitle(team.name, oldName),
+      ELECTION_NEWS.reelectedBody(team.name, cands), team.id, old?.id ?? null, quiet);
+    return { reelected: true, candidates: cands, odds };
+  }
+  closeMandate(state, team, club, 'elecciones', seq);
+  stepDown(state, old);
+  const now = install(state, team, club, cands[winner], titles);
+  const third = cands[winner].side === 'tercera';
+  log(club, seq, 'election', ELECTION_NEWS.wonLog(now.name, now.ideal, third));
+  shiftFans(state, team, 5, seq, 'Cambio de presidente');
+  publish(state, `elecciones-${team.id}-${seq}`, 'Club', ELECTION_NEWS.wonTitle(team.name, third),
+    ELECTION_NEWS.wonBody(now, oldName, cands), team.id, now.personId ?? now.legendId, quiet);
+  return { reelected: false, winner: now, candidates: cands, odds };
+}
+
+// Escándalo (poder): cae el presidente y asume otro con un ideal distinto.
+function replacePresident(state, team, club, seq, reason) {
+  const pres = club.president;
+  if (pres) migratePresident(pres);
+  const old = pres?.personId ? state.persons.get(pres.personId) : null;
+  const oldName = old?.name ?? pres?.name ?? 'El presidente';
+  if (pres) closeMandate(state, team, club, reason, seq);
+  stepDown(state, old);
+  const rng = createRng(`${state.meta.seed}|escandalo|${team.id}|${seq}`);
+  const ideals = pres ? others(pres.ideal) : IDEAL_IDS;
+  const winner = install(state, team, club, candidate(state, team, rng, 'oposicion', ideals[rng.int(ideals.length)], new Set([oldName])), club.lastTitles ?? 0);
+  return { oldName, winner };
+}
+
+return { ELECTION_EVERY: ELECTION_EVERY, THIRD_WIN: THIRD_WIN, THIRD_WIN_CRISIS: THIRD_WIN_CRISIS, HINCHA_WIN: HINCHA_WIN, CORRUPT_REELECT: CORRUPT_REELECT, HINCHA_CORRUPT: HINCHA_CORRUPT, SCREW_BONUS: SCREW_BONUS, EDGE_ODDS: EDGE_ODDS, THIRD_HINCHA: THIRD_HINCHA, TRAIT_ODDS: TRAIT_ODDS, MAX_BIRTH_TRAITS: MAX_BIRTH_TRAITS, PRESIDENT_HISTORY: PRESIDENT_HISTORY, THEFT: THEFT, winOdds: winOdds, mandateGrade: mandateGrade, gradeBand: gradeBand, ensurePresidentPeople: ensurePresidentPeople, presidentMember: presidentMember, ensurePresident: ensurePresident, corruptTheft: corruptTheft, runElection: runElection, replacePresident: replacePresident };
+};
 __defs["core/clubLife.js"] = function () {
 const { createRng } = __req("core/prng.js");
 const { prestigeOf, supporters } = __req("core/prestige.js");
-const { membersOf } = __req("core/selectors.js");
 const { seasonTitles } = __req("core/titles.js");
 const { seasonMatches, seasonTies } = __req("core/compQueries.js");
 const { leagueMovements } = __req("core/history.js");
 const { lastPlayedId } = __req("core/lives.js");
 const { fansOf, fanLevelIndex, shiftFans, FAN_LEVELS } = __req("core/fans.js");
 const { publish } = __req("core/press.js");
-const { createPerson } = __req("core/people.js");
-const { movePerson } = __req("core/transfers.js");
-const { youthName } = __req("core/decisions.js");
 const { economyEnabled, economyOf, economyLevelIndex, squadValue, wageBill, bookClub, money } = __req("core/economy.js");
-const { clubLifeEnabled, CLUB_DNA, CLUB_ERAS, PRESIDENT_STYLES, presidentStyle } = __req("core/clubTraits.js");
+const { clubLifeEnabled, CLUB_DNA, CLUB_ERAS, IDEALS, PRESIDENT_TRAITS, presidentStyle, currentPresident, presidentTraitsOf } = __req("core/clubTraits.js");
+const { ELECTION_EVERY, ensurePresident, corruptTheft, runElection, replacePresident, mandateGrade } = __req("core/presidents.js");
+const { ELECTION_NEWS } = __req("core/presidentTexts.js");
 
 // ---------- Vida de los clubes ----------
 // ADN, directiva con elecciones, estadio, épocas, eventos y semana de clásico.
 // Se guarda en team.club. Casi todo se decide al cerrar cada liga que juega el club.
 
-const ELECTION_EVERY = 4; // temporadas de liga por mandato
 const SEAT_COST = 150; // dólares por butaca nueva (con prestigio bajo cuesta menos)
 const round500 = (n) => Math.max(500, Math.round(n / 500) * 500);
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -9216,75 +9946,12 @@ function computeEra(state, team, club, relegated, econIdx) {
   return 'calma';
 }
 
-function presidentOf(state, team) {
-  return membersOf(state, team.id).find((p) => p.role === 'presidente') ?? null;
-}
-
-function pickStyle(rng, avoid) {
-  const ids = Object.keys(PRESIDENT_STYLES).filter((id) => id !== avoid);
-  return ids[rng.int(ids.length)];
-}
-
-// Si el club tiene un presidente cargado como miembro, lo reemplaza otra persona; si no, la directiva es solo un nombre.
-function newPresident(state, team, club, rng, titles, avoid, asMember = false) {
-  const style = pickStyle(rng, avoid);
-  if (asMember) {
-    const person = createPerson(state, { name: youthName(state, rng), role: 'presidente', teamId: team.id });
-    club.president = { personId: person.id, name: person.name, style, since: club.leagues, titles };
-  } else {
-    club.president = { personId: null, name: youthName(state, rng), style, since: club.leagues, titles };
-  }
-  return club.president;
-}
-
-function ensurePresident(state, team, club, rng, titles) {
-  const current = presidentOf(state, team);
-  if (current && club.president?.personId === current.id) return;
-  if (current) {
-    // La temporada que acaba de terminar ya cuenta como parte del mandato.
-    club.president = { personId: current.id, name: current.name, style: pickStyle(createRng(`${state.meta.seed}|${current.id}|estilo`)), since: club.leagues - 1, titles };
-    return;
-  }
-  if (!club.president || club.president.personId) newPresident(state, team, club, rng, titles).since = club.leagues - 1;
-}
-
-function election(state, team, club, rng, titles, econIdx, seq) {
-  const pres = club.president;
-  if (!pres || club.leagues - pres.since < ELECTION_EVERY) return;
-  const style = presidentStyle(team);
-  const old = pres.personId ? state.persons.get(pres.personId) : null;
-  const oldName = old?.name ?? pres.name ?? 'El presidente';
-  const approval = fansOf(team).mood + style.approval + (titles - pres.titles) * 15 + (econIdx - 2) * 12;
-  const keep = rng.next() < clamp(0.5 + approval / 120, 0.08, 0.95);
-  if (keep) {
-    pres.since = club.leagues;
-    pres.titles = titles;
-    log(club, seq, 'election', `${oldName} fue reelecto`);
-    publish(state, `elecciones-${team.id}-${seq}`, 'Club', `${team.name}: ${oldName} sigue`,
-      `Los socios de ${team.name} votaron por la continuidad. ${style.label}, como siempre.`, team.id, old?.id ?? null, quiet(team));
-    return;
-  }
-  if (old) movePerson(state, old.id, null);
-  const winner = newPresident(state, team, club, rng, titles, pres.style, !!old);
-  const now = PRESIDENT_STYLES[club.president.style];
-  log(club, seq, 'election', `Elecciones: ganó ${winner.name} (${now.label})`);
-  shiftFans(state, team, 5, seq, 'Cambio de presidente');
-  publish(state, `elecciones-${team.id}-${seq}`, 'Club', `Cambio de mando en ${team.name}`,
-    `${winner.name} ganó las elecciones y es el nuevo presidente: termina la era de ${oldName}. Estilo: ${now.label.toLowerCase()}.`, team.id, winner.personId, quiet(team));
-}
-
 // ---------- Poderes ----------
 // Escándalo: el presidente cae sí o sí y asume otro (de un estilo distinto).
 function oustPresident(state, team, seq, why) {
   const club = ensureClub(team);
-  const rng = createRng(`${state.meta.seed}|escandalo|${team.id}|${seq}`);
-  const pres = club.president;
-  const old = pres?.personId ? state.persons.get(pres.personId) : null;
-  const oldName = old?.name ?? pres?.name ?? 'El presidente';
-  if (old) movePerson(state, old.id, null);
-  const winner = newPresident(state, team, club, rng, pres?.titles ?? 0, pres?.style, !!old);
-  club.president.since = club.leagues;
-  log(club, seq, 'election', `${why}: renunció ${oldName} y asumió ${winner.name}`);
+  const { oldName, winner } = replacePresident(state, team, club, seq, 'escandalo');
+  log(club, seq, 'election', ELECTION_NEWS.ousted(why, oldName, winner.name));
   state.put('teams', team);
   return { oldName, winner };
 }
@@ -9402,8 +10069,9 @@ function clubSeasonEnd(state, season, seq) {
     }
 
     // Directiva, estadio y eventos
-    ensurePresident(state, team, club, rng, titles);
-    election(state, team, club, rng, titles, econIdx, seq);
+    ensurePresident(state, team, club, titles);
+    corruptTheft(state, team, club, seq);
+    runElection(state, team, club, { titles, econIdx: economyEnabled(state) ? econIdx : null, crisis: club.era === 'crisis', seq, quiet: quiet(team), log });
     ensureStadium(state, team, club);
     expandStadium(state, team, club, rng, seq);
     club.att = { sum: 0, n: 0 };
@@ -9415,10 +10083,18 @@ function clubSeasonEnd(state, season, seq) {
 // Para la ficha del club.
 function clubSummary(state, team) {
   const club = clubOf(team);
-  const pres = club.president;
+  const pres = currentPresident(team);
   return {
-    club, president: pres ? { name: pres.name, person: pres.personId ? state.persons.get(pres.personId) : null } : null,
-    style: pres ? PRESIDENT_STYLES[pres.style] : null,
+    club,
+    president: pres ? {
+      name: pres.name, person: pres.personId ? state.persons.get(pres.personId) : null, legend: pres.legendId ? state.persons.get(pres.legendId) : null,
+      ideal: IDEALS[pres.ideal], idealId: pres.ideal, edge: !!pres.edge, traits: presidentTraitsOf(pres).map((k) => ({ key: k, ...PRESIDENT_TRAITS[k] })),
+      gifted: pres.gifted ?? [], terms: pres.terms ?? 1,
+    } : null,
+    style: pres ? IDEALS[pres.ideal] : null,
+    grade: pres ? mandateGrade(state, team, pres) : null,
+    history: club.presidents ?? [],
+    lastElection: club.lastElection ?? null,
     nextElection: pres ? Math.max(0, ELECTION_EVERY - (club.leagues - pres.since)) : null,
     occupancy: club.att?.n ? club.att.sum / club.att.n : null,
   };
@@ -9761,6 +10437,7 @@ const { decisionsAfterMatch, youthAfterMatch, replaceRetiring } = __req("core/de
 const { fansAfterMatch } = __req("core/fans.js");
 const { economyAfterMatch } = __req("core/economy.js");
 const { clubAfterMatch } = __req("core/clubLife.js");
+const { fanClubsAfterMatch } = __req("core/fanClubs.js");
 const { fillVacancies, coachSnapshot, evaluateCoaches, closeCoachSeason } = __req("core/coaches.js");
 const { marketCanComplete, freeAgentWindow, freeAgentsAfterMatch } = __req("core/freeAgentMarket.js");
 const { newId } = __req("core/ids.js");
@@ -10287,6 +10964,7 @@ function recordMatchResult(state, matchId, result, report = null) {
   fansAfterMatch(state,match,season);
   economyAfterMatch(state,match,season);
   clubAfterMatch(state,match,season);
+  fanClubsAfterMatch(state,match,season);
   decisionsAfterMatch(state,match);
   youthAfterMatch(state,match,season);
   replaceRetiring(state,match,season);
@@ -11111,7 +11789,7 @@ function clubsTab(state) {
     group('Clubes',
       option('Economía', 'Los clubes cobran entradas, socios, sponsors y premios, y pagan sueldos. Los pases tienen precio y un club inhibido no puede fichar. La plata nunca cambia los partidos.',
         configToggle(state, 'economy', 'Economía de los clubes')),
-      option('Vida de los clubes', 'ADN del club, presidentes con estilo y elecciones, estadios que se agrandan, épocas, eventos sorpresa y semana de clásico. Tampoco cambia los partidos.',
+      option('Vida de los clubes', 'ADN del club, presidentes con ideales, rasgos y elecciones, estadios que se agrandan, épocas, eventos sorpresa y semana de clásico. Tampoco cambia los partidos.',
         configToggle(state, 'clubLife', 'Vida de los clubes')),
       option('Poderes de dios', 'Botón ✨ Poderes en cada club, jugador y DT: lluvia de dólares, deudas, escándalos, sanciones de la AFA, bendiciones, maldiciones, rayos, milagros y más. Gratis y en secreto: el mundo nunca sabe que fuiste vos.',
         configToggle(state, 'powers', 'Poderes de dios'))),
@@ -12035,6 +12713,7 @@ const { isPlayerRole, isCoach } = __req("core/constants.js");
 const { TRAITS, TRAIT_CLASHES, lifeOf } = __req("core/lives.js");
 const { COACH_TRAITS, COACH_TRAIT_CLASHES, coachLifeOf } = __req("core/coachLife.js");
 const { powersEnabled, recordPower } = __req("core/powers.js");
+const { PRESIDENT_TRAITS, presidentTraitsOf, migratePresident, clubLifeEnabled } = __req("core/clubTraits.js");
 
 // ---------- Rasgos desbloqueables (rascas y cuadrilla) ----------
 // Todos los rasgos arrancan bloqueados. Para desbloquear uno hay que encontrar a alguien que lo tenga y
@@ -12059,6 +12738,8 @@ function traitCatalog() {
     if (out[key]) out[key].coach = true;
     else out[key] = { key, ...def, player: false, coach: true };
   }
+  // Rasgos de presidente: van al mismo álbum. Se rascan en la ficha del club y se regalan a clubes.
+  for (const [key, def] of Object.entries(PRESIDENT_TRAITS)) out[key] = { key, ...def, player: false, coach: false, president: true };
   return out;
 }
 
@@ -12154,7 +12835,74 @@ function removeGiftedTrait(state, personId, key) {
   return recordPower(state, { target: { type: 'person', id: person.id }, power: 'ungift', emoji: def.emoji, kind: 'mixed', label: 'Sacar rasgo', text: `Le sacaste el rasgo ${def.label}` });
 }
 
-return { GIFT_SLOTS: GIFT_SLOTS, traitCatalog: traitCatalog, deckOf: deckOf, isUnlocked: isUnlocked, hasTraits: hasTraits, traitFamily: traitFamily, personLife: personLife, birthTraitsOf: birthTraitsOf, giftedTraitsOf: giftedTraitsOf, scratchableTraits: scratchableTraits, scratchTrait: scratchTrait, giftProblem: giftProblem, giftTrait: giftTrait, removeGiftedTrait: removeGiftedTrait };
+// ---------- Rasgos de presidente ----------
+// Mismo sistema: los de "nacimiento" del presidente se rascan en la ficha del club; los de la cuadrilla
+// se le regalan (hasta GIFT_SLOTS) y se le sacan. Viven en club.president.traits (+ .gifted).
+
+function presidentFor(state, teamId) {
+  const team = state.teams.get(teamId);
+  const pres = team?.club?.president;
+  if (!team || team.archived || !pres) throw new DomainError('Ese club todavía no tiene presidente.', 'NO_PRESIDENT');
+  migratePresident(pres);
+  pres.traits ??= [];
+  return { team, pres };
+}
+const presidentGifted = (pres) => (pres.gifted ?? []).filter((k) => pres.traits.includes(k));
+
+function scratchablePresidentTraits(state, team) {
+  const pres = team?.club?.president;
+  if (!pres || team.archived || !powersEnabled(state) || !clubLifeEnabled(state)) return [];
+  const gifted = pres.gifted ?? [];
+  return presidentTraitsOf(pres).filter((k) => !gifted.includes(k) && !isUnlocked(state, k));
+}
+
+function scratchPresidentTrait(state, teamId, key) {
+  if (!powersEnabled(state)) throw new DomainError('Los poderes están desactivados en Configuración.', 'POWERS_OFF');
+  const { team, pres } = presidentFor(state, teamId);
+  if (!presidentTraitsOf(pres).includes(key) || presidentGifted(pres).includes(key)) throw new DomainError(`${pres.name} no tiene ese rasgo.`, 'NO_TRAIT');
+  const deck = deckOf(state);
+  if (deck.unlocked[key]) return { key, already: true };
+  const n = deck.count + 1;
+  writeDeck(state, { unlocked: { ...deck.unlocked, [key]: { seq: state.meta.seq, teamId: team.id, name: pres.name, n } }, count: n });
+  return { key, already: false };
+}
+
+function presidentGiftProblem(state, team, key) {
+  const pres = team?.club?.president;
+  if (!pres) return 'Ese club todavía no tiene presidente.';
+  if (!Object.hasOwn(PRESIDENT_TRAITS, key)) return 'Ese rasgo no es de presidente.';
+  if (!isUnlocked(state, key)) return 'Ese rasgo todavía está bloqueado: rascalo en un presidente que lo tenga.';
+  const traits = migratePresident({ ...pres }).traits ?? [];
+  if (traits.includes(key)) return `${pres.name} ya tiene ese rasgo.`;
+  if ((pres.gifted ?? []).filter((k) => traits.includes(k)).length >= GIFT_SLOTS) return `${pres.name} ya tiene ${GIFT_SLOTS} rasgos regalados. Sacale uno para hacer lugar.`;
+  return null;
+}
+
+function giftPresidentTrait(state, teamId, key) {
+  if (!powersEnabled(state)) throw new DomainError('Los poderes están desactivados en Configuración.', 'POWERS_OFF');
+  const { team, pres } = presidentFor(state, teamId);
+  const problem = presidentGiftProblem(state, team, key);
+  if (problem) throw new DomainError(problem, 'BAD_GIFT');
+  pres.traits = [...pres.traits, key];
+  pres.gifted = [...presidentGifted(pres), key];
+  state.put('teams', team);
+  const def = PRESIDENT_TRAITS[key];
+  return recordPower(state, { target: { type: 'team', id: team.id }, power: 'gift', emoji: def.emoji, kind: 'mixed', label: 'Regalar rasgo', text: `Le diste a ${pres.name} el rasgo ${def.label}` });
+}
+
+function removePresidentTrait(state, teamId, key) {
+  if (!powersEnabled(state)) throw new DomainError('Los poderes están desactivados en Configuración.', 'POWERS_OFF');
+  const { team, pres } = presidentFor(state, teamId);
+  if (!presidentGifted(pres).includes(key)) throw new DomainError('Solo se pueden sacar los rasgos regalados.', 'NOT_GIFTED');
+  pres.traits = pres.traits.filter((k) => k !== key);
+  pres.gifted = presidentGifted(pres).filter((k) => k !== key);
+  if (!pres.gifted.length) delete pres.gifted;
+  state.put('teams', team);
+  const def = PRESIDENT_TRAITS[key];
+  return recordPower(state, { target: { type: 'team', id: team.id }, power: 'ungift', emoji: def.emoji, kind: 'mixed', label: 'Sacar rasgo', text: `Le sacaste a ${pres.name} el rasgo ${def.label}` });
+}
+
+return { GIFT_SLOTS: GIFT_SLOTS, traitCatalog: traitCatalog, deckOf: deckOf, isUnlocked: isUnlocked, hasTraits: hasTraits, traitFamily: traitFamily, personLife: personLife, birthTraitsOf: birthTraitsOf, giftedTraitsOf: giftedTraitsOf, scratchableTraits: scratchableTraits, scratchTrait: scratchTrait, giftProblem: giftProblem, giftTrait: giftTrait, removeGiftedTrait: removeGiftedTrait, scratchablePresidentTraits: scratchablePresidentTraits, scratchPresidentTrait: scratchPresidentTrait, presidentGiftProblem: presidentGiftProblem, giftPresidentTrait: giftPresidentTrait, removePresidentTrait: removePresidentTrait };
 };
 __defs["ui/traitDeckParts.js"] = function () {
 const { h, formModal, toast } = __req("ui/dom.js");
@@ -12166,7 +12914,9 @@ const { powersEnabled } = __req("core/powers.js");
 const {
   traitCatalog, deckOf, scratchableTraits, scratchTrait, giftTrait, removeGiftedTrait, giftProblem,
   personLife, giftedTraitsOf, traitFamily, hasTraits, GIFT_SLOTS,
+  scratchablePresidentTraits, scratchPresidentTrait, presidentGiftProblem, giftPresidentTrait, removePresidentTrait,
 } = __req("core/traitDeck.js");
+const { clubLifeEnabled } = __req("core/clubTraits.js");
 
 // ---------- Rasgos desbloqueables (UI) ----------
 // Rascas en el perfil de cada persona y la cuadrilla (álbum) en Poderes → Rasgos.
@@ -12178,10 +12928,18 @@ function scratchCards(state, person) {
   const keys = scratchableTraits(state, person);
   if (!keys.length) return null;
   const catalog = traitCatalog();
-  return h('div', { class: 'scratch-row' }, keys.map((key) => scratchCard(person, key, catalog[key])));
+  return h('div', { class: 'scratch-row' }, keys.map((key) => scratchCard(key, catalog[key], (s) => scratchTrait(s, person.id, key))));
 }
 
-function scratchCard(person, key, def) {
+// Lo mismo para los rasgos del presidente, en la ficha del club.
+function presidentScratchCards(state, team) {
+  const keys = scratchablePresidentTraits(state, team);
+  if (!keys.length) return null;
+  const catalog = traitCatalog();
+  return h('div', { class: 'scratch-row' }, keys.map((key) => scratchCard(key, catalog[key], (s) => scratchPresidentTrait(s, team.id, key))));
+}
+
+function scratchCard(key, def, doScratch) {
   let rubbed = 0, last = null, done = false;
   const foil = h('span', { class: 'scratch-foil', 'aria-hidden': 'true' }, h('b', null, '🎟️'), h('span', null, 'Rasgo escondido'), h('small', null, 'Raspá para descubrirlo'));
   const prize = h('span', { class: 'scratch-prize' }, h('b', { 'aria-hidden': 'true' }, def.emoji), h('span', null, def.label));
@@ -12206,7 +12964,7 @@ function scratchCard(person, key, def) {
     card.classList.add('is-revealed');
     foil.style.opacity = '0';
     card.setAttribute('aria-label', `Rasgo: ${def.label}`);
-    const ok = await guard(() => app.session.run((s) => scratchTrait(s, person.id, key)));
+    const ok = await guard(() => app.session.run(doScratch));
     if (!ok) return;
     toast(`¡Encontraste ${def.label} ${def.emoji}! Ya está en tu cuadrilla.`, 'ok');
     setTimeout(() => app.refresh(), 1400);
@@ -12237,9 +12995,75 @@ function personPicker(state, key, onPick) {
   return [search, list];
 }
 
+// Lista de clubes con presidente, para regalarle un rasgo de presidente.
+function clubPicker(state, key, onPick) {
+  const def = traitCatalog()[key];
+  const clubs = [...state.teams.values()].filter((t) => !t.archived && t.club?.president).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const list = h('ul', { class: 'trait-pick-list' });
+  const search = h('input', { type: 'search', placeholder: 'Buscar club o presidente…', 'aria-label': 'Buscar club' });
+  const paint = () => {
+    const q = search.value.trim().toLowerCase();
+    const shown = clubs.filter((t) => !q || t.name.toLowerCase().includes(q) || t.club.president.name.toLowerCase().includes(q)).slice(0, 40);
+    list.replaceChildren(...(shown.length ? shown.map((t) => {
+      const problem = presidentGiftProblem(state, t, key);
+      return h('li', null, h('button', { type: 'button', class: 'trait-pick', disabled: problem ? true : null, title: problem ?? `Regalarle ${def.label}`, onclick: () => onPick(t) },
+        h('strong', null, t.club.president.name), h('small', { class: 'muted' }, `Presidente de ${t.name}${problem ? ` · ${problem}` : ''}`)));
+    }) : [h('li', { class: 'muted' }, clubs.length ? 'No hay ningún club con ese nombre.' : 'Todavía ningún club tiene presidente: se eligen al cerrar la primera liga.')]));
+  };
+  search.addEventListener('input', paint);
+  paint();
+  return [search, list];
+}
+
+async function openGiftPresidentTrait(key) {
+  const state = app.session.state;
+  const def = traitCatalog()[key];
+  let chosen = null;
+  const body = [
+    h('p', { class: 'muted' }, def.text),
+    h('p', { class: 'muted small' }, `Gratis. Cada presidente puede tener hasta ${GIFT_SLOTS} rasgos regalados además de los suyos.`),
+    ...clubPicker(state, key, (t) => { chosen = t; body[0].closest('form')?.requestSubmit?.(); }),
+  ];
+  await formModal({ title: `${def.emoji} Regalar ${def.label}`, submitLabel: 'Cerrar', body, onSubmit: () => true });
+  if (!chosen) return;
+  if (await guard(() => app.session.run((s) => giftPresidentTrait(s, chosen.id, key)), `${def.emoji} ${chosen.club.president.name} ahora es ${def.label}.`)) await app.refresh();
+}
+
+// Desde ✨ Poderes del club: rasgos del presidente.
+async function openPresidentTraits(team) {
+  const state = app.session.state;
+  const catalog = traitCatalog();
+  const pres = team.club?.president;
+  if (!pres) return;
+  const gifted = (pres.gifted ?? []).filter((k) => (pres.traits ?? []).includes(k));
+  const unlocked = Object.keys(deckOf(state).unlocked).filter((k) => catalog[k]?.president);
+  let action = null;
+  const submit = (e) => e.currentTarget.closest('form')?.requestSubmit?.();
+  const body = [
+    h('p', { class: 'muted small' }, `Regalados: ${gifted.length} de ${GIFT_SLOTS}. Los rasgos propios del presidente no se pueden sacar.`),
+    gifted.length ? h('div', null, h('h3', { class: 'pw-sub' }, 'Sacar un rasgo regalado'),
+      h('div', { class: 'pw-grid' }, gifted.map((k) => h('button', { type: 'button', class: 'pw-card trait-gifted', onclick: (e) => { action = ['remove', k]; submit(e); } },
+        h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, catalog[k].emoji), h('strong', null, catalog[k].label), h('small', null, 'Sacar'))))) : null,
+    h('h3', { class: 'pw-sub' }, 'Regalar de tu cuadrilla'),
+    unlocked.length ? h('div', { class: 'pw-grid' }, unlocked.map((k) => {
+      const problem = presidentGiftProblem(state, team, k);
+      return h('button', { type: 'button', class: 'pw-card', disabled: problem ? true : null, title: problem ?? catalog[k].text, onclick: (e) => { action = ['gift', k]; submit(e); } },
+        h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, catalog[k].emoji), h('strong', null, catalog[k].label), h('small', null, problem ? 'No se puede' : 'Regalar'));
+    })) : h('p', { class: 'muted' }, 'Todavía no desbloqueaste rasgos de presidente. Rascalos en la ficha de los clubes.'),
+  ];
+  await formModal({ title: `🎁 Rasgos de ${pres.name} (presidente de ${team.name})`, submitLabel: 'Cerrar', body, onSubmit: () => true });
+  if (!action) return;
+  const [what, k] = action;
+  const ok = await guard(() => app.session.run((s) => (what === 'gift' ? giftPresidentTrait(s, team.id, k) : removePresidentTrait(s, team.id, k))),
+    what === 'gift' ? `${catalog[k].emoji} ${pres.name} ahora es ${catalog[k].label}.` : `Le sacaste ${catalog[k].label} a ${pres.name}.`);
+  if (ok) await app.refresh();
+}
+const canEditPresidentTraits = (state, team) => clubLifeEnabled(state) && !!team.club?.president && !team.soloPlayerId;
+
 async function openGiftTrait(key) {
   const state = app.session.state;
   const def = traitCatalog()[key];
+  if (def.president) return openGiftPresidentTrait(key);
   let chosen = null;
   const body = [
     h('p', { class: 'muted' }, def.text),
@@ -12289,15 +13113,16 @@ function deckPanel(state) {
   const on = powersEnabled(state);
   return h('section', { class: 'panel' },
     h('div', { class: 'panel-head' }, h('h2', null, `🎴 Rasgos · tu cuadrilla (${have} de ${keys.length})`)),
-    h('p', { class: 'muted' }, 'Los rasgos arrancan bloqueados. Cuando veas una tarjeta 🎟️ en el perfil de un jugador o un DT, raspala: el rasgo pasa a tu cuadrilla. Después tocalo acá para regalárselo a quien quieras. Es gratis, y cada persona puede tener hasta ', String(GIFT_SLOTS), ' rasgos regalados.'),
+    h('p', { class: 'muted' }, 'Los rasgos arrancan bloqueados. Cuando veas una tarjeta 🎟️ en el perfil de un jugador o un DT, o en el presidente de un club, raspala: el rasgo pasa a tu cuadrilla. Después tocalo acá para regalárselo a quien quieras. Es gratis, y cada persona puede tener hasta ', String(GIFT_SLOTS), ' rasgos regalados.'),
     h('div', { class: 'pw-grid trait-album' }, keys.map((k) => {
       const def = catalog[k];
       const got = unlocked[k];
-      const who = got ? [def.player ? 'Jugadores' : null, def.coach ? 'DT' : null].filter(Boolean).join(' y ') : null;
+      const who = got ? [def.player ? 'Jugadores' : null, def.coach ? 'DT' : null, def.president ? 'Presidentes' : null].filter(Boolean).join(' y ') : null;
       return got
         ? h('button', { type: 'button', class: 'pw-card trait-unlocked', disabled: on ? null : true, title: def.text, onclick: () => openGiftTrait(k) },
           h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, def.emoji), h('strong', null, def.label), h('small', null, who),
-          got.personId && state.persons.get(got.personId) ? h('span', { class: 'trait-found muted' }, 'Rascado en ', state.persons.get(got.personId).name) : null)
+          got.personId && state.persons.get(got.personId) ? h('span', { class: 'trait-found muted' }, 'Rascado en ', state.persons.get(got.personId).name)
+            : got.name ? h('span', { class: 'trait-found muted' }, 'Rascado en ', got.name, state.teams.get(got.teamId) ? ` (${state.teams.get(got.teamId).name})` : '') : null)
         : h('div', { class: 'pw-card trait-locked', title: 'Todavía no lo encontraste' },
           h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, '❔'), h('strong', null, 'Sin descubrir'), h('small', null, 'Bloqueado'));
     })));
@@ -12313,7 +13138,7 @@ function aidPanel(state) {
       : h('p', { class: 'muted' }, 'Ningún club tiene ayudin activo.'));
 }
 
-return { scratchCards: scratchCards, openGiftTrait: openGiftTrait, openPersonTraits: openPersonTraits, deckPanel: deckPanel, aidPanel: aidPanel };
+return { scratchCards: scratchCards, presidentScratchCards: presidentScratchCards, openPresidentTraits: openPresidentTraits, canEditPresidentTraits: canEditPresidentTraits, openGiftTrait: openGiftTrait, openPersonTraits: openPersonTraits, deckPanel: deckPanel, aidPanel: aidPanel };
 };
 __defs["ui/powersParts.js"] = function () {
 const { h, field, formModal, toast } = __req("ui/dom.js");
@@ -12328,7 +13153,7 @@ const { clubLifeEnabled } = __req("core/clubTraits.js");
 const { canUseSuperAyudin } = __req("core/ayudin.js");
 const { updateTeam } = __req("core/teams.js");
 const { guard } = __req("ui/actions.js");
-const { openPersonTraits, deckPanel, aidPanel } = __req("ui/traitDeckParts.js");
+const { openPersonTraits, openPresidentTraits, canEditPresidentTraits, deckPanel, aidPanel } = __req("ui/traitDeckParts.js");
 const { hasTraits } = __req("core/traitDeck.js");
 
 // ---------- Poderes de dios (UI) ----------
@@ -12421,7 +13246,11 @@ async function openClubPowers(team) {
   const state = app.session.state;
   let chosen = null;
   const on = powersEnabled(state);
-  const grid = h('div', { class: 'pw-grid' }, Object.entries(CLUB_POWERS).map(([key, def]) => {
+  const presCard = canEditPresidentTraits(state, team)
+    ? h('button', { type: 'button', class: 'pw-card pw-debt', title: `Regalale un rasgo de tu cuadrilla a ${team.club.president.name} o sacale uno regalado.`, onclick: (e) => { chosen = '$president'; e.currentTarget.closest('form')?.requestSubmit?.(); } },
+      h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, '🎁'), h('strong', null, 'Rasgos del presidente'), h('small', null, 'Regalar o sacar'))
+    : null;
+  const grid = h('div', { class: 'pw-grid' }, presCard, Object.entries(CLUB_POWERS).map(([key, def]) => {
     const ok = available(state, team, def);
     return h('button', { type: 'button', class: `pw-card ${KIND[def.kind][1]}`, disabled: ok ? null : true,
       title: ok ? def.text : 'Necesita la economía o la vida de los clubes activadas', onclick: (e) => { chosen = key; e.currentTarget.closest('form')?.requestSubmit?.(); } },
@@ -12431,7 +13260,8 @@ async function openClubPowers(team) {
     on ? h('h3', { class: 'pw-sub' }, 'Poderes') : null,
     on ? h('p', { class: 'muted small' }, 'Gratis, directos y secretos. Elegí qué hacerle.') : h('p', { class: 'muted small' }, 'Los demás poderes están desactivados en Configuración.'),
     on ? grid : null], onSubmit: () => true });
-  if (chosen) await cast(team, chosen);
+  if (chosen === '$president') await openPresidentTraits(team);
+  else if (chosen) await cast(team, chosen);
 }
 
 function clubPowerButton(state, team) {
@@ -13364,133 +14194,6 @@ function manageLabels(state) {
 
 
 return { labelsOf: labelsOf, favoriteButton: favoriteButton, labelFields: labelFields, labelChip: labelChip, manageLabels: manageLabels };
-};
-__defs["core/greatness.js"] = function () {
-const { seasonTitles } = __req("core/titles.js");
-const { importanceOf } = __req("core/importance.js");
-const { seasonStandings } = __req("core/compQueries.js");
-const { cupReached } = __req("core/coachGoals.js");
-
-// ---------- Nivel del club: su grandeza histórica ----------
-// El nivel NO depende del ELO (el ELO sigue mandando en los tiers S/A/B/C). Mide lo que el club
-// hizo en la historia del universo y se recalcula siempre desde el historial, así que no se guarda
-// nada y funciona igual con partidas viejas.
-//
-// Grandeza = gloria de sus títulos + puntos de campaña de cada edición terminada.
-//   · Gloria: lo de siempre (Menor 1, Común 2, Importante 4, Grande 8, Máxima 15).
-//   · Campaña: cada edición terminada suma  peso × (1 + 2 × rendimiento) / 4,
-//     donde peso es la gloria de esa competición y rendimiento va de 0 (último / eliminado de entrada)
-//     a 1 (primero / campeón). Jugar la primera ya suma algo; quedar arriba suma el triple.
-//     Ejemplo en una liga Importante (peso 4): campeón 4 + 3 = 7, mitad de tabla 2, último 1.
-//     En una de ascenso (peso 2): campeón 2 + 1,5 = 3,5, mitad de tabla 1.
-// El nivel es relativo al resto del universo (una pirámide): pocos gigantes y muchos chicos.
-
-const GREATNESS_LEVELS = [
-  { level: 1, id: 'chico', label: 'Chico', upTo: 1 },
-  { level: 2, id: 'mediano', label: 'Mediano', upTo: 0.8 },
-  { level: 3, id: 'tradicional', label: 'Tradicional', upTo: 0.5 },
-  { level: 4, id: 'grande', label: 'Grande', upTo: 0.25 },
-  { level: 5, id: 'gigante', label: 'Gigante', upTo: 0.08 },
-];
-const greatnessLevel = (level) => GREATNESS_LEVELS[level - 1] ?? null;
-
-// Rendimiento de cada equipo en una edición terminada: Map(teamId -> 0..1). Una edición terminada no
-// cambia más, así que se guarda en memoria (no en la partida) por id y cierre.
-const performanceCache = new Map();
-function seasonPerformance(state, season) {
-  const key = season.id + '|' + (season.finishedSeq ?? '') + '|' + season.participantIds.length;
-  const hit = performanceCache.get(key);
-  if (hit) return hit;
-  const out = new Map();
-  try {
-    const comp = state.competitions.get(season.competitionId);
-    if (comp?.kind === 'league') {
-      const rows = seasonStandings(state, season);
-      const n = rows.length;
-      for (const row of rows) out.set(row.teamId, n > 1 ? (n - row.position) / (n - 1) : 1);
-    } else {
-      for (const id of season.participantIds) {
-        const r = cupReached(state, season, id);
-        const total = (season.structure?.groups?.length ? 1 : 0) + (season.structure?.rounds?.length ?? 0);
-        out.set(id, season.championId === id ? 1 : total ? Math.min(1, r.steps / total) : 0);
-      }
-    }
-  } catch {
-    // Una edición rara o incompleta de una versión vieja no rompe el cálculo: solo no suma campaña.
-    for (const id of season.participantIds) if (!out.has(id)) out.set(id, 0);
-  }
-  if (performanceCache.size > 5000) performanceCache.clear();
-  performanceCache.set(key, out);
-  return out;
-}
-
-const campaignPoints = (weight, performance) => weight * (1 + 2 * performance) / 4;
-
-// Grandeza de todos los equipos: Map(teamId -> { glory, campaign, score, seasons, titles }).
-function greatnessScores(state) {
-  const out = new Map();
-  const row = (id) => {
-    if (!out.has(id)) out.set(id, { glory: 0, campaign: 0, score: 0, seasons: 0, titles: 0 });
-    return out.get(id);
-  };
-  for (const season of state.seasons.values()) {
-    if (season.status === 'setup') continue;
-    const weight = importanceOf(state, season.competitionId).glory;
-    for (const t of seasonTitles(season)) if (t.championId) { const r = row(t.championId); r.glory += weight; r.titles++; }
-    if (season.status !== 'finished') continue;
-    for (const [id, perf] of seasonPerformance(state, season)) { const r = row(id); r.campaign += campaignPoints(weight, perf); r.seasons++; }
-  }
-  for (const r of out.values()) r.score = Math.round((r.glory + r.campaign) * 10) / 10;
-  return out;
-}
-
-// Reparte niveles 1..5 según el puesto en la tabla de grandeza. Los empatados comparten nivel.
-// Si nadie tiene historia todavía, nadie tiene nivel (sería arbitrario).
-// teams: [{id, name}], scores: Map(id -> number) -> Map(id -> {level, rank, total, score})
-function computeGreatnessLevels(teams, scores) {
-  const out = new Map();
-  const score = (t) => scores.get(t.id) ?? 0;
-  if (!teams.length || teams.every((t) => score(t) === score(teams[0]))) return out;
-  const sorted = [...teams].sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name, 'es'));
-  const n = sorted.length;
-  sorted.forEach((t) => {
-    const rank = 1 + sorted.filter((o) => score(o) > score(t)).length;
-    const share = (rank - 1) / n;
-    const lvl = [...GREATNESS_LEVELS].reverse().find((l) => share < l.upTo) ?? GREATNESS_LEVELS[0];
-    out.set(t.id, { level: lvl.level, rank, total: n, score: score(t) });
-  });
-  return out;
-}
-
-const cache = new WeakMap();
-function greatnessData(state) {
-  const hit = cache.get(state);
-  if (hit && hit.version === state.version) return hit;
-  const scores = greatnessScores(state);
-  const teams = [...state.teams.values()].filter((t) => !t.archived);
-  // Las selecciones se comparan entre ellas, los clubes entre ellos.
-  const levels = new Map();
-  for (const pool of [teams.filter((t) => !t.national), teams.filter((t) => t.national)]) {
-    const plain = new Map(pool.map((t) => [t.id, scores.get(t.id)?.score ?? 0]));
-    for (const [id, v] of computeGreatnessLevels(pool, plain)) levels.set(id, v);
-  }
-  const data = { version: state.version, scores, levels };
-  cache.set(state, data);
-  return data;
-}
-
-// { level, label, rank, total, score, glory, campaign, seasons, titles } o null si todavía no hay historia.
-function greatnessOf(state, teamId) {
-  const d = greatnessData(state);
-  const lv = d.levels.get(teamId);
-  if (!lv) return null;
-  const s = d.scores.get(teamId) ?? { glory: 0, campaign: 0, seasons: 0, titles: 0 };
-  return { ...lv, ...s, score: lv.score, label: greatnessLevel(lv.level).label, id: greatnessLevel(lv.level).id };
-}
-
-const greatnessScoreOf = (state, teamId) => greatnessData(state).scores.get(teamId)?.score ?? 0;
-
-return { GREATNESS_LEVELS: GREATNESS_LEVELS, greatnessLevel: greatnessLevel, seasonPerformance: seasonPerformance, campaignPoints: campaignPoints, greatnessScores: greatnessScores, computeGreatnessLevels: computeGreatnessLevels, greatnessOf: greatnessOf, greatnessScoreOf: greatnessScoreOf };
 };
 __defs["ui/images.js"] = function () {
 // Reduce las imágenes elegidas por el usuario para que ocupen poco en la base de datos.
@@ -14581,7 +15284,7 @@ function derbies(state,team) {
     h2hTable(state,team));
 }
 
-return { derbyBadge: derbyBadge, signed: signed, headToHead: headToHead, derbies: derbies };
+return { derbyBadge: derbyBadge, signed: signed, tone: tone, headToHead: headToHead, duelDetail: duelDetail, derbies: derbies };
 };
 __defs["ui/statsParts.js"] = function () {
 const { h } = __req("ui/dom.js");
@@ -16372,6 +17075,135 @@ function identityPanel(state, team) {
 
 return { eraChip: eraChip, derbyWeekStrip: derbyWeekStrip, identityPanel: identityPanel };
 };
+__defs["ui/presidentParts.js"] = function () {
+const { h } = __req("ui/dom.js");
+const { personLink, teamLink } = __req("ui/components.js");
+const { clubLifeEnabled, IDEALS, PRESIDENT_TRAITS } = __req("core/clubTraits.js");
+const { clubSummary } = __req("core/clubLife.js");
+const { mandateGrade, gradeBand } = __req("core/presidents.js");
+const { FAN_LEVELS } = __req("core/fans.js");
+const { money } = __req("core/economy.js");
+const { SIDE_TEXTS, EDGE_TEXT, END_REASONS, MANDATE_TEXTS } = __req("core/presidentTexts.js");
+const { presidentScratchCards } = __req("ui/traitDeckParts.js");
+
+// ---------- Presidencia (ficha del club y perfil de la persona) ----------
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function idealChip(id) {
+  const ideal = IDEALS[id];
+  return ideal ? h('span', { class: 'life-chip', title: ideal.text }, h('b', null, ideal.emoji), ideal.label) : null;
+}
+
+function presidentTraitChips(traits = [], gifted = []) {
+  if (!traits.length) return null;
+  return h('ul', { class: 'trait-chips' }, traits.filter((k) => Object.hasOwn(PRESIDENT_TRAITS, k)).map((k) => {
+    const def = PRESIDENT_TRAITS[k], g = gifted.includes(k);
+    return h('li', { class: `trait-chip${g ? ' is-gifted' : ''}`, title: g ? `${def.text} (regalado)` : def.text }, h('b', null, def.emoji), def.label,
+      g ? h('span', { class: 'gift-mark', 'aria-label': 'regalado' }, '✨') : null);
+  }));
+}
+
+function gradeChip(grade) {
+  const band = gradeBand(grade);
+  return h('span', { class: `life-chip grade-chip grade-${band.label.toLowerCase()}` }, h('b', null, band.emoji), `${grade} · ${band.label}`);
+}
+
+function fact(label, value) {
+  return h('div', { class: 'quick-fact' }, h('small', null, label), h('strong', null, value));
+}
+
+// Persona (o leyenda) del presidente como link; si no tiene perfil, solo el nombre.
+function presName(state, p) {
+  const id = p.personId ?? p.legendId ?? p.person?.id ?? p.legend?.id;
+  return id && state.persons.get(id) ? personLink(state, id) : p.name;
+}
+
+function gradeFacts(g) {
+  const fans = FAN_LEVELS[g.fanIdx];
+  return h('div', { class: 'quick-facts' },
+    fact('Mandato', plural(g.seasons, 'temporada', 'temporadas')),
+    fact('Títulos', String(g.titles)),
+    fact('Hinchas', `${fans.emoji} ${fans.label}`),
+    fact('Deportivo', String(g.sport)),
+    fact('Económico', g.eco == null ? '—' : String(g.eco)),
+    fact('Nota', gradeChip(g.grade)));
+}
+
+function formula() {
+  return h('details', { class: 'pres-formula' }, h('summary', null, '¿Cómo se calcula la nota?'),
+    h('table', { class: 'table small' }, h('tbody', null, MANDATE_TEXTS.formula.map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))))));
+}
+
+function electionBox(state, e) {
+  if (!e) return null;
+  return h('div', null, h('h3', { class: 'eco-sub' }, 'Últimas elecciones'),
+    h('ul', { class: 'pres-election' }, [...e.candidates].sort((a, b) => b.votes - a.votes).map((c) => h('li', { class: c.side === e.winner ? 'is-winner' : '' },
+      h('strong', null, c.legendId && state.persons.get(c.legendId) ? personLink(state, c.legendId) : c.name),
+      h('small', { class: 'muted' }, ` ${SIDE_TEXTS[c.side]} · ${IDEALS[c.ideal]?.label ?? ''}`),
+      h('span', { class: 'pres-votes' }, `${Math.round(c.votes * 100)} %`, c.side === e.winner ? ' ✅' : '')))));
+}
+
+function historyList(state, list) {
+  if (!list.length) return null;
+  return h('div', null, h('h3', { class: 'eco-sub' }, 'Presidentes anteriores'),
+    h('ul', { class: 'club-log pres-history' }, list.slice(0, 5).map((p) => h('li', null,
+      h('span', { 'aria-hidden': 'true' }, IDEALS[p.ideal]?.emoji ?? '🏛️'),
+      h('span', null, presName(state, p), h('small', { class: 'muted' },
+        ` · ${IDEALS[p.ideal]?.label ?? ''} · ${plural(Math.max(0, p.to - p.from), 'temporada', 'temporadas')} · ${plural(p.titles ?? 0, 'título', 'títulos')}${END_REASONS[p.reason] ? ` · ${END_REASONS[p.reason]}` : ''}`)),
+      typeof p.grade === 'number' ? gradeChip(p.grade) : null))));
+}
+
+// Panel completo de la presidencia en la ficha del club.
+function presidentPanel(state, team) {
+  if (!clubLifeEnabled(state) || team.soloPlayerId || team.archived) return null;
+  const { president, grade, history, lastElection, nextElection, club } = clubSummary(state, team);
+  if (!president) return null;
+  const pres = club.president;
+  return h('section', { class: 'panel pres-panel' },
+    h('div', { class: 'panel-head' }, h('h2', null, '🏛️ Presidencia')),
+    h('div', { class: 'pres-head' },
+      h('div', null, h('p', { class: 'life-card-kicker' }, president.terms > 1 ? `Presidente · ${president.terms}.º mandato` : 'Presidente'),
+        h('strong', { class: 'pres-name' }, presName(state, president)),
+        h('small', { class: 'muted' }, nextElection === 0 ? ' · Elecciones al cerrar esta temporada' : ` · Elecciones en ${plural(nextElection, 'temporada', 'temporadas')}`)),
+      h('div', { class: 'pres-chips' }, idealChip(president.idealId), presidentTraitChips(pres.traits, president.gifted))),
+    president.edge ? h('p', { class: 'muted small' }, '⚠️ ', EDGE_TEXT) : null,
+    presidentScratchCards(state, team),
+    grade ? gradeFacts(grade) : null,
+    grade?.stolen > 0 ? h('p', { class: 'muted small' }, `🕵️ Se llevó ${money(grade.stolen)} de la caja en este mandato.`) : null,
+    grade?.eco == null ? h('p', { class: 'muted small' }, MANDATE_TEXTS.noEconomy) : null,
+    formula(),
+    electionBox(state, lastElection),
+    historyList(state, history));
+}
+
+// En el perfil de la persona: sus presidencias (actual y pasadas), como presidente o como leyenda que ganó las elecciones.
+function personPresidency(state, person) {
+  if (!clubLifeEnabled(state)) return null;
+  const rows = [];
+  for (const team of state.teams.values()) {
+    const club = team.club;
+    if (!club) continue;
+    const now = club.president;
+    if (now && (now.personId === person.id || now.legendId === person.id)) rows.push({ team, current: true, g: mandateGrade(state, team), ideal: now.ideal, traits: now.traits, gifted: now.gifted });
+    for (const p of club.presidents ?? []) if (p.personId === person.id || p.legendId === person.id) rows.push({ team, current: false, p });
+  }
+  if (!rows.length) return null;
+  return h('section', { class: 'panel pres-panel' }, h('h2', null, '🏛️ Presidencia'),
+    rows.map((r) => h('div', { class: 'pres-row' },
+      h('p', null, h('strong', null, teamLink(state, r.team.id)), h('small', { class: 'muted' }, r.current ? ' · Presidente actual' : ` · ${END_REASONS[r.p.reason] ?? 'Ex presidente'}`)),
+      h('div', { class: 'pres-chips' }, idealChip(r.current ? r.ideal : r.p.ideal), presidentTraitChips(r.current ? r.traits : r.p.traits, r.current ? r.gifted : [])),
+      r.current ? gradeFacts(r.g) : h('div', { class: 'quick-facts' },
+        fact('Mandato', plural(Math.max(0, r.p.to - r.p.from), 'temporada', 'temporadas')),
+        fact('Títulos', String(r.p.titles ?? 0)),
+        fact('Deportivo', String(r.p.sport ?? '—')),
+        fact('Económico', r.p.eco == null ? '—' : String(r.p.eco)),
+        fact('Nota', typeof r.p.grade === 'number' ? gradeChip(r.p.grade) : '—')))),
+    formula());
+}
+
+return { idealChip: idealChip, presidentTraitChips: presidentTraitChips, presidentPanel: presidentPanel, personPresidency: personPresidency };
+};
 __defs["ui/yearMatches.js"] = function () {
 // "Partidos del año": los partidos jugados en el año actual del universo (solo ese año, nada de antes).
 // Sirve para clubes, jugadores y técnicos.
@@ -16484,6 +17316,7 @@ const { teamCareerPanel } = __req("ui/careerParts.js");
 const { fanChip, fansPanel } = __req("ui/fansParts.js");
 const { moneyChip, economyPanel } = __req("ui/economyParts.js");
 const { eraChip, derbyWeekStrip, identityPanel } = __req("ui/clubParts.js");
+const { presidentPanel } = __req("ui/presidentParts.js");
 const { economyEnabled, economyOf, money } = __req("core/economy.js");
 const { teamYearMatches } = __req("ui/yearMatches.js");
 
@@ -16543,7 +17376,7 @@ function teamView(teamId, tab) {
   );
 
   return universeShell({ active: 'teams', content: [banner, derbyWeekStrip(state, team), tabs, current === 'summary' ? clubCoaches(state,team) : null, current === 'members' ? membersTab(state, team) :
-    current==='derbies'?derbies(state,team):current === 'history' ? [teamCareerPanel(state, team.id), teamYearMatches(state, team)] : [identityPanel(state, team), fansPanel(state, team), economyPanel(state, team), summaryTab(state, team)]] });
+    current==='derbies'?derbies(state,team):current === 'history' ? [teamCareerPanel(state, team.id), teamYearMatches(state, team)] : [identityPanel(state, team), presidentPanel(state, team), fansPanel(state, team), economyPanel(state, team), summaryTab(state, team)]] });
 }
 
 async function deleteTeam(team) {
@@ -16686,6 +17519,219 @@ const ROLE_LABEL = { arquero: 'arquero', defensor: 'defensor', mediocampista: 'm
 
 return { teamView: teamView };
 };
+__defs["ui/fanClubParts.js"] = function () {
+const { h, field, formModal, toast } = __req("ui/dom.js");
+const { app } = __req("ui/app-context.js");
+const { crest, teamLink } = __req("ui/components.js");
+const { canBeFan, chooseFanClub, FAN_WHY, isDevoted } = __req("core/fanClubs.js");
+
+// ---------- Club del corazón (perfil) ----------
+
+// Dato rápido del perfil: escudo, club y por qué. Con un botoncito para elegirlo a mano.
+function fanClubFact(state, person, teamId) {
+  if (!canBeFan(person)) return null;
+  const fan = person.fan;
+  const club = fan ? state.teams.get(fan.teamId) : null;
+  const change = person.archived ? null : h('button', { class: 'text-link small fan-change', type: 'button', onclick: () => openFanClub(person) }, 'Cambiar');
+  const devoted = teamId && isDevoted(person, teamId) ? h('small', { class: 'fan-devoted', title: 'Dirige o juega en su club del corazón: la directiva le tiene más paciencia.' }, ' ❤️ en casa') : null;
+  return h('div', { class: 'quick-fact quick-fact-wide fan-fact' }, h('small', null, 'Hincha de'),
+    h('strong', null, club ? h('span', { class: 'stat-team' }, crest(state, club, 'sm'), teamLink(state, club.id)) : 'Todavía no eligió', devoted),
+    h('small', { class: 'muted' }, fan ? FAN_WHY[fan.why] ?? '' : 'Lo elige solo al jugar su primer partido', ' · ', change));
+}
+
+async function openFanClub(person) {
+  const state = app.session.state;
+  const teams = [...state.teams.values()].filter((t) => !t.archived).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const select = h('select', null, h('option', { value: '' }, 'Que lo elija solo'),
+    teams.map((t) => h('option', { value: t.id, selected: person.fan?.why === 'manual' && person.fan.teamId === t.id ? true : null }, t.name)));
+  const done = await formModal({
+    title: `❤️ ¿De qué club es hincha ${person.name}?`, submitLabel: 'Guardar',
+    body: [field('Club del corazón', select, 'Elegido a mano no cambia nunca. "Que lo elija solo" vuelve a las reglas: inferiores o al azar, y después leyenda o 6 temporadas en un club.')],
+    onSubmit: () => app.session.run((s) => ({ fan: chooseFanClub(s, person.id, select.value || null) })),
+  });
+  if (!done) return; // canceló
+  const club = done.fan ? state.teams.get(done.fan.teamId) : null;
+  toast(club ? `${person.name} es hincha de ${club.name}.` : `${person.name} todavía no eligió club.`, 'ok');
+  await app.refresh();
+}
+
+return { fanClubFact: fanClubFact, openFanClub: openFanClub };
+};
+__defs["core/coachRivals.js"] = function () {
+const { historyIndex } = __req("core/statistics.js");
+const { DomainError } = __req("core/errors.js");
+const { isCoach } = __req("core/constants.js");
+
+// ---------- Clásicos entre DT ----------
+// Historial de cada DT contra cada DT que enfrentó, con el mismo formato que el de los clubes
+// (logs, G-E-P, goles, racha, mayor goleada, finales y series). Sale del índice histórico.
+// El clásico principal de un DT se elige a mano (person.coachRivalId, de a dos, como los clubes).
+// Los secundarios salen solos: los dos DT que más enfrentó (3 cruces o más).
+
+const cache = new WeakMap();
+const blank = (id) => ({ id, logs: [], wins: 0, draws: 0, losses: 0, gf: 0, ga: 0, streak: 0, last: null, biggest: null, finals: new Set(), exits: new Set() });
+const coachIdOf = (m, i) => (m.coaches?.[i] ?? m.report?.sides?.[i]?.coach)?.id ?? null;
+
+function absorb(state, map, coachId, oppId, log) {
+  let pairs = map.get(coachId);
+  if (!pairs) map.set(coachId, (pairs = new Map()));
+  let p = pairs.get(oppId);
+  if (!p) pairs.set(oppId, (p = blank(oppId)));
+  p.logs.push(log);
+  p.gf += log.gf; p.ga += log.ga;
+  if (log.outcome === 'win') p.wins++; else if (log.outcome === 'loss') p.losses++; else p.draws++;
+  p.streak = p.last === log.outcome ? p.streak + 1 : 1; p.last = log.outcome;
+  const margin = Math.abs(log.gf - log.ga);
+  if (margin && (!p.biggest || margin > Math.abs(p.biggest.gf - p.biggest.ga))) p.biggest = log;
+  const tie = state.ties.get(log.match.tieId);
+  if (tie && tie.round === log.season.structure?.rounds?.length - 1) p.finals.add(tie.id);
+  if (tie?.winnerId) p.exits.add(tie.id);
+}
+
+// Map coachId → Map(rivalCoachId → historial).
+function coachDuels(state) {
+  const history = historyIndex(state);
+  const c = cache.get(state);
+  if (c && c.built === history.built && c.rev === history.rev) return c.map;
+  const map = new Map();
+  for (const entry of history.matches) {
+    const m = entry.match;
+    const ids = [coachIdOf(m, 0), coachIdOf(m, 1)];
+    if (!ids[0] || !ids[1] || ids[0] === ids[1]) continue;
+    for (const log of entry.teams) {
+      const i = log.teamId === m.homeId ? 0 : 1;
+      absorb(state, map, ids[i], ids[1 - i], log);
+    }
+  }
+  cache.set(state, { built: history.built, rev: history.rev, map });
+  return map;
+}
+
+// Historial contra cada DT, del mejor al peor balance.
+function coachHeadToHead(state, coachId) {
+  const pairs = coachDuels(state).get(coachId);
+  return [...(pairs?.values() ?? [])].filter((p) => state.persons.get(p.id))
+    .map((p) => ({ id: p.id, played: p.logs.length, wins: p.wins, draws: p.draws, losses: p.losses, diff: p.wins - p.losses }))
+    .sort((a, b) => b.diff - a.diff || b.played - a.played || state.persons.get(a.id).name.localeCompare(state.persons.get(b.id).name, 'es'));
+}
+
+function coachSecondaries(state, coachId) {
+  const person = state.persons.get(coachId);
+  const pairs = coachDuels(state).get(coachId);
+  return [...(pairs?.values() ?? [])]
+    .filter((p) => p.logs.length >= 3 && p.id !== person?.coachRivalId && state.persons.get(p.id) && !state.persons.get(p.id).archived)
+    .sort((a, b) => b.logs.length - a.logs.length || (b.wins + b.losses) - (a.wins + a.losses) || a.id.localeCompare(b.id))
+    .slice(0, 2).map((p) => p.id);
+}
+
+const coachLike = (p) => !!p && !p.archived && (isCoach(p) || !!p.coachLife);
+
+// Clásico principal entre dos DT (de a dos: si alguno tenía otro, esa pareja se desarma). rivalId = null lo saca.
+function setCoachRival(state, id, rivalId) {
+  const person = state.persons.get(id), rival = rivalId ? state.persons.get(rivalId) : null;
+  if (!coachLike(person) || (rivalId !== null && (!coachLike(rival) || id === rivalId)))
+    throw new DomainError('Elegí otro DT de este universo.', 'BAD_RIVAL');
+  for (const p of [person, rival].filter(Boolean)) {
+    const old = state.persons.get(p.coachRivalId);
+    if (old?.coachRivalId === p.id) { delete old.coachRivalId; state.put('persons', old); }
+    delete p.coachRivalId;
+  }
+  if (rival) { person.coachRivalId = rival.id; rival.coachRivalId = person.id; state.put('persons', rival); }
+  state.put('persons', person);
+}
+
+// DT de cada club en una temporada: el que dirigía al terminarla (o el de hoy, si sigue en juego).
+// Map teamId → personId. Los clubes sin DT no aparecen.
+function seasonCoaches(state, season) {
+  const at = season.status === 'finished' ? season.finishedSeq ?? Infinity : Infinity;
+  const ids = new Set(season.participantIds ?? []);
+  const best = new Map();
+  for (const st of state.stints.values()) {
+    if (!ids.has(st.teamId) || !isCoach(st) || st.fromSeq > at || (st.toSeq != null && st.toSeq <= at)) continue;
+    if (at === Infinity && st.toSeq != null) continue;
+    const prev = best.get(st.teamId);
+    if (!prev || st.fromSeq > prev.fromSeq) best.set(st.teamId, st);
+  }
+  return new Map([...best].map(([teamId, st]) => [teamId, st.personId]));
+}
+
+return { coachDuels: coachDuels, coachHeadToHead: coachHeadToHead, coachSecondaries: coachSecondaries, setCoachRival: setCoachRival, seasonCoaches: seasonCoaches };
+};
+__defs["ui/coachDerbies.js"] = function () {
+const { h, confirmDialog } = __req("ui/dom.js");
+const { app } = __req("ui/app-context.js");
+const { guard } = __req("ui/actions.js");
+const { avatar, emptyState } = __req("ui/components.js");
+const { duelDetail, signed, tone } = __req("ui/derbies.js");
+const { isCoach } = __req("core/constants.js");
+const { coachDuels, coachHeadToHead, coachSecondaries, setCoachRival } = __req("core/coachRivals.js");
+
+// ---------- Pestaña Clásicos del DT ----------
+// Igual que la de los clubes, pero DT contra DT.
+
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+
+function h2hTable(state, person) {
+  const rows = coachHeadToHead(state, person.id);
+  const uid = state.meta.id;
+  const secondary = coachSecondaries(state, person.id);
+  const kind = (id) => (id === person.coachRivalId ? 'principal' : secondary.includes(id) ? 'secundario' : null);
+  const up = rows.filter((r) => r.diff > 0).length, down = rows.filter((r) => r.diff < 0).length;
+  return h('section', { class: 'h2h' },
+    h('div', { class: 'h2h-head' }, h('h2', null, 'Historial contra cada DT'),
+      rows.length ? h('p', { class: 'h2h-sum' }, h('span', { class: 'is-up' }, `${up} a favor`), ' · ', h('span', { class: 'is-even' }, plural(rows.length - up - down, 'parejo', 'parejos')), ' · ', h('span', { class: 'is-down' }, `${down} en contra`)) : null),
+    rows.length ? h('ol', { class: 'h2h-list' }, rows.map((r) => {
+      const rival = state.persons.get(r.id), type = kind(r.id);
+      return h('li', null, h('a', { class: 'h2h-row', href: `#/u/${uid}/person/${r.id}/derbies`, title: `${r.wins} G · ${r.draws} E · ${r.losses} P` },
+        avatar(state, rival, 'sm'),
+        h('span', { class: 'h2h-names' }, h('b', null, `${person.name} – ${rival.name}`), h('small', null, plural(r.played, 'partido', 'partidos'), type ? h('em', { class: 'h2h-tag ' + type }, type === 'principal' ? 'Clásico' : 'Secundario') : null)),
+        h('span', { class: 'h2h-diff ' + tone(r.diff) }, signed(r.diff))));
+    })) : h('p', { class: 'muted' }, 'Todavía no dirigió contra otro DT.'));
+}
+
+function coachDerbies(state, person) {
+  const id = person.id;
+  const duels = coachDuels(state).get(id);
+  const options = [...state.persons.values()].filter((p) => p.id !== id && !p.archived && (isCoach(p) || p.coachLife)).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const name = (k) => state.persons.get(k)?.name;
+  const select = h('select', { 'aria-label': 'Clásico principal' }, h('option', { value: '' }, 'Sin clásico principal'),
+    options.map((p) => h('option', { value: p.id, selected: p.id === person.coachRivalId }, p.name)));
+  const save = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => guard(async () => {
+    const target = select.value || null;
+    if (target === (person.coachRivalId ?? null)) return;
+    const replaced = [person, state.persons.get(target)].filter((p) => p?.coachRivalId).map((p) => p.name + ' — ' + name(p.coachRivalId));
+    if (replaced.length && !await confirmDialog({ title: 'Cambiar clásico principal', message: 'Se desarman estas parejas: ' + replaced.join(' y ') + '. ' + (target ? 'La nueva pareja será ' + person.name + ' — ' + name(target) + '.' : 'El DT quedará sin clásico principal.'), confirmLabel: 'Confirmar cambio' })) return;
+    await app.session.run((s) => setCoachRival(s, id, target)); await app.refresh();
+  }) }, 'Guardar clásico');
+  const secondary = coachSecondaries(state, id);
+
+  function panel(other, type, open) {
+    const rival = state.persons.get(other), p = duels?.get(other);
+    const cls = type === 'Principal' ? 'principal' : 'secundario';
+    const record = p ? h('span', { class: 'duel-record' }, h('b', { class: 'home' }, p.wins), h('b', { class: 'draw' }, p.draws), h('b', { class: 'away' }, p.losses)) : h('span', { class: 'duel-record is-empty' }, 'Sin partidos');
+    const summary = h('summary', null, h('span', { class: 'derby-badge ' + cls }, type),
+      h('span', { class: 'duel-club' }, avatar(state, person, 'sm'), person.name),
+      h('span', { class: 'duel-mid' }, h('b', null, 'VS'), record, p ? h('small', null, 'G · E · P') : null),
+      h('span', { class: 'duel-club' }, avatar(state, rival, 'sm'), rival.name),
+      h('span', { class: 'duel-cta' }, 'Ver estadísticas'));
+    const node = h('details', { class: 'duel ' + cls }, summary);
+    const fill = () => {
+      if (!node.open || node.children.length > 1) return;
+      node.append(p ? duelDetail(state, person, rival, p) : emptyState('El clásico espera su primer partido', 'El historial comenzará cuando se enfrenten.'));
+    };
+    node.addEventListener('toggle', fill);
+    if (open && p) { node.open = true; fill(); }
+    return node;
+  }
+
+  return h('section', { class: 'panel derby-hub' }, h('h2', null, 'Clásico principal'), h('div', { class: 'actions' }, select, save),
+    person.coachRivalId && state.persons.get(person.coachRivalId) ? panel(person.coachRivalId, 'Principal', true) : h('p', { class: 'muted' }, 'Elegí el DT que define la carrera de este técnico.'),
+    h('h2', null, 'Clásicos secundarios'), secondary.length ? h('div', { class: 'duel-grid' }, secondary.map((k) => panel(k, 'Secundario'))) : h('p', { class: 'muted' }, 'Son los dos DT que más enfrentó, desde los tres cruces.'),
+    h2hTable(state, person));
+}
+
+return { coachDerbies: coachDerbies };
+};
 __defs["ui/coachParts.js"] = function () {
 const { h } = __req("ui/dom.js");
 const { crest, teamLink, personLink } = __req("ui/components.js");
@@ -16817,6 +17863,9 @@ return { coachTraitChips: coachTraitChips, reputationChip: reputationChip, reput
 __defs["ui/views/personProfile.js"] = function () {
 const { personPowerButton } = __req("ui/powersParts.js");
 const { scratchCards } = __req("ui/traitDeckParts.js");
+const { personPresidency } = __req("ui/presidentParts.js");
+const { fanClubFact } = __req("ui/fanClubParts.js");
+const { coachDerbies } = __req("ui/coachDerbies.js");
 const { isCoach } = __req("core/constants.js");
 const { coachProfile } = __req("ui/views/coaches.js");
 const { h } = __req("ui/dom.js");
@@ -16874,9 +17923,10 @@ function personView(personId, tab) {
   const playerLife = exPlayer ? life : null;
   if (exPlayer) life = null;
   const cl = pureCoach ? coachLifeOf(state, person) : null;
-  const current = tab === 'player' && exPlayer ? 'player' : tab === 'history' && (canShowCareer || pureCoach) ? 'career' : tab === 'bio' ? 'bio' : 'summary';
+  const current = tab === 'player' && exPlayer ? 'player' : tab === 'history' && (canShowCareer || pureCoach) ? 'career' : tab === 'bio' ? 'bio' : tab === 'derbies' && coach ? 'derbies' : 'summary';
 
-  const status = person.archived ? 'Persona archivada' : person.retired ? 'Retirado' : null;
+  const retiredText = person.role === 'presidente' ? 'Ex presidente' : 'Retirado';
+  const status = person.archived ? 'Persona archivada' : person.retired ? retiredText : null;
   const banner = h(
     'section',
     { class: `banner banner-person profile-hero ${posClass(person.role)}` },
@@ -16889,7 +17939,7 @@ function personView(personId, tab) {
       h('p', { class: 'banner-sub' }, roleLabel(person), status ? h('span', { class: 'chip chip-status' }, status) : null,
         life?.youth ? h('span', { class: 'chip chip-youth', title: `Surgió de las inferiores de ${state.teams.get(life.youth)?.name ?? 'su club'}` }, '🌱 De las inferiores') : null),
       h('div', { class: 'quick-facts' },
-        quickFact('Club', team ? h('span', { class: 'stat-team' }, crest(state, team, 'sm'), teamLink(state, team.id)) : person.retired ? 'Retirado' : 'Agente libre', true),
+        quickFact('Club', team ? h('span', { class: 'stat-team' }, crest(state, team, 'sm'), teamLink(state, team.id)) : person.retired ? retiredText : 'Agente libre', true),
         life ? quickFact('Edad', ageText(state, person, life)) : null,
         life && valueText(state, person) ? quickFact('Valor', valueText(state, person)) : null,
         life ? quickFact('Ánimo', [moodChip(life), life.request ? h('span', { class: 'life-chip chip-wants-out' }, h('b', null, '🧳'), 'Quiere irse') : null]) : null,
@@ -16902,6 +17952,7 @@ function personView(personId, tab) {
         cl ? quickFact('Filosofía', philosophyText(state, person)) : null,
         cl && team ? quickFact('Con la hinchada', bondChip(cl.bonds[team.id] ?? 0)) : null,
         cl ? quickFact('PJ · Títulos', `${cl.played} · ${cl.titles}`) : null,
+        fanClubFact(state, person, team?.id),
       ),
       life ? traitChips(life.traits, life.gifted) : cl ? coachTraitChips(cl.traits, cl.gifted) : null,
       person.archived ? null : scratchCards(state, person),
@@ -16917,15 +17968,17 @@ function personView(personId, tab) {
     ),
   );
 
-  const tabList = pureCoach ? [['', 'Resumen'], ['/bio', 'Trayectoria'], ['/history', 'Evolución'], ...(exPlayer ? [['/player', 'Como jugador']] : [])] : TABS;
+  const tabList = [...(pureCoach ? [['', 'Resumen'], ['/bio', 'Trayectoria'], ['/history', 'Evolución'], ...(exPlayer ? [['/player', 'Como jugador']] : [])] : TABS), ...(coach ? [['/derbies', 'Clásicos']] : [])];
   const tabs = h('div', { class: 'tabs profile-tabs', role: 'tablist' }, tabList.filter(([suffix]) => suffix !== '/history' || canShowCareer || pureCoach).map(([suffix, label]) => {
-    const key = suffix === '/history' ? 'career' : suffix === '/bio' ? 'bio' : suffix === '/player' ? 'player' : 'summary';
+    const key = suffix === '/history' ? 'career' : suffix === '/bio' ? 'bio' : suffix === '/player' ? 'player' : suffix === '/derbies' ? 'derbies' : 'summary';
     const selected = current === key;
     return h('a', { class: `tab${selected ? ' is-active' : ''}`, role: 'tab', 'aria-selected': String(selected), href: `#/u/${uid}/person/${personId}${suffix}` }, label);
   }));
 
   let body;
-  if (current === 'player') {
+  if (current === 'derbies') {
+    body = coachDerbies(state, person);
+  } else if (current === 'player') {
     body = [playerCareerPanel(state, personId), h('section', { class: 'panel' }, h('h2', null, 'Biografía como jugador'), milestoneList(state, playerLife.milestones, { empty: 'Sin hitos.' }))];
   } else if (pureCoach) {
     body = current === 'career' ? coachEvolutionView(state, person) : current === 'bio' ? [coachTrajectoryView(state, person), coachYearMatches(state, person)] : coachSummary(state, person);
@@ -16967,7 +18020,8 @@ function personView(personId, tab) {
         life ? relationsPanel(state, person) : null) : null,
       person.description ? h('section', { class: 'panel' }, h('h2', null, 'Descripción'), h('p', { class: 'prose' }, person.description)) : null,
       coach ? coachProfile(state, person) : null,
-      !life && !coach && !person.description ? h('section', { class: 'panel' }, h('p', { class: 'muted' }, 'Sin más datos por ahora. Mirá la pestaña Historia para ver sus clubes.')) : null,
+      personPresidency(state, person),
+      !life && !coach && !person.description && !personPresidency(state, person) ? h('section', { class: 'panel' }, h('p', { class: 'muted' }, 'Sin más datos por ahora. Mirá la pestaña Historia para ver sus clubes.')) : null,
     ];
   }
 
@@ -17715,9 +18769,12 @@ function compEmblem(state, comp, size = 'md') {
 }
 
 
-function teamCell(state, id) {
+function teamCell(state, id, coachId = null) {
   const t = state.teams.get(id);
   if (!t) return h('span', { class: 'muted' }, '—');
+  // Vista de DT: el nombre del técnico (con el escudo del club); sin DT, el club.
+  const coach = coachId ? state.persons.get(coachId) : null;
+  if (coach) return h('a', { class: 'team-cell is-coach', href: `#/u/${state.meta.id}/person/${coach.id}`, title: `DT de ${t.name}` }, crest(state, t, 'sm'), h('span', null, coach.name, h('small', null, t.name)));
   return h('a', { class: 'team-cell', href: `#/u/${state.meta.id}/team/${id}` }, crest(state, t, 'sm'), h('span', null, t.name));
 }
 
@@ -17730,7 +18787,7 @@ function matchActions(state, match, simulate, label = null) {
 }
 
 // Tabla de posiciones. Las zonas de clasificación y descenso se pintan en el borde de la fila.
-function standingsTable(state, rows, { routes = [], qualify = 0, secondary = 0, relegate = 0, championId = null, compact = false, leagueLeader = false, layout = 'classic', form = new Map(), previous = new Map() } = {}) {
+function standingsTable(state, rows, { routes = [], qualify = 0, secondary = 0, relegate = 0, championId = null, compact = false, leagueLeader = false, layout = 'classic', form = new Map(), previous = new Map(), coachNames = null } = {}) {
   const n = rows.length;
   const classic = [['PJ', 'Partidos jugados', 'played'], ['PG', 'Ganados', 'won'], ['PE', 'Empatados', 'drawn'], ['PP', 'Perdidos', 'lost'], ['GF', 'Goles a favor', 'gf'], ['GC', 'Goles en contra', 'ga'], ['DG', 'Diferencia de gol', 'gd']];
   const points = ['PTS', 'Puntos', 'points'];
@@ -17743,7 +18800,7 @@ function standingsTable(state, rows, { routes = [], qualify = 0, secondary = 0, 
     h(
       'table',
       { class: `standings layout-${layout}${compact ? ' compact' : ''}` },
-      h('thead', null, h('tr', null, h('th', { class: 'col-pos', title: 'Posición' }, '#'), h('th', { class: 'col-team' }, 'Equipo'), cols.map(([t, full, key]) => h('th', { class: `col-${key}`, title: full }, t)), showForm ? h('th', {class:'col-form'}, 'Últimos 5') : null)),
+      h('thead', null, h('tr', null, h('th', { class: 'col-pos', title: 'Posición' }, '#'), h('th', { class: 'col-team' }, coachNames ? 'DT' : 'Equipo'), cols.map(([t, full, key]) => h('th', { class: `col-${key}`, title: full }, t)), showForm ? h('th', {class:'col-form'}, 'Últimos 5') : null)),
       h(
         'tbody',
         null,
@@ -17761,7 +18818,7 @@ function standingsTable(state, rows, { routes = [], qualify = 0, secondary = 0, 
             'tr',
             { class: `${zone}${champ ? ' is-champ' : ''}${leader ? ' league-leader' : ''}`, title:label, 'data-team': r.teamId },
             h('td', { class: 'col-pos' }, h('span', { class: 'pos-num' }, champ ? icon('crown', 16) : r.position), arrow),
-            h('td', { class: 'col-team' }, teamCell(state, r.teamId), label ? h('small',{class:'leader-label'},label) : null),
+            h('td', { class: 'col-team' }, teamCell(state, r.teamId, coachNames?.get(r.teamId)), label ? h('small',{class:'leader-label'},label) : null),
             cols.map(([, , key]) => h('td', { class: `col-${key}` }, key === 'gd' && r.gd > 0 ? `+${r.gd}` : r[key],
               key === 'points' && r.penalty ? h('small', { class: 'pts-penalty', title: `Sanción: ${r.penalty} puntos menos` }, ` (−${r.penalty})`) : null)),
             showForm ? h('td', {class:'col-form'}, h('span', {class:'form-dots'}, (form.get(r.teamId) || []).map(outcome =>
@@ -19991,6 +21048,7 @@ function quickSimBar(state, season) {
 return { quickSimBar: quickSimBar };
 };
 __defs["ui/views/season.js"] = function () {
+const { seasonCoaches } = __req("core/coachRivals.js");
 const { shownTeamElo } = __req("core/elo.js");
 const { greatnessScoreOf } = __req("core/greatness.js");
 const { yearOf, setSeasonYear } = __req("core/years.js");
@@ -20311,7 +21369,15 @@ function tableLayoutControl(state, season, render) {
     const saved = localStorage.getItem(key);
     if ([...select.options].some(option => option.value === saved)) select.value = saved;
   } catch {}
-  return {select, label:h('label',{class:'standings-layout'},'Vista', select)};
+  // Nombres en la tabla: los clubes o sus DT (se recuerda por universo).
+  const namesKey = 'tuligaza:table-names:' + state.meta.id;
+  const names = h('select', {'aria-label':'Nombres en la tabla', onchange: () => {
+    try { localStorage.setItem(namesKey, names.value); } catch {}
+    render();
+  }}, [['teams','Equipos'],['coaches','DT']].map(([value,label]) => h('option',{value},label)));
+  try { if (localStorage.getItem(namesKey) === 'coaches') names.value = 'coaches'; } catch {}
+  const coachNames = () => names.value === 'coaches' ? seasonCoaches(state, season) : null;
+  return {select, names, coachNames, label:[h('label',{class:'standings-layout'},'Vista', select), h('label',{class:'standings-layout'},'Nombres', names)]};
 }
 
 function tableTab(state, season) {
@@ -20345,7 +21411,7 @@ function tableTab(state, season) {
       rows=computeVenueStandings(season.participantIds,matches,view,pointsOf(season,'league'),new Map([...state.teams.values()].map(t=>[t.id,t.name])));
     }
     lastRows = rows;
-    replace(table,standingsTable(state,rows,{routes, layout:layout.select.value, form:recentResults(matches,view), previous:previousPositions(state, season, matches, view), leagueLeader:!phase?.finalOrder && season.status!=='finished',qualify:official?c.qualifyCount:0,secondary:official&&c.secondaryEnabled?c.secondaryCount:0,relegate:official?c.relegateCount:0,championId:view==='global' ? (phase?.award?.teamId ?? (official ? season.championId : null)) : null}));
+    replace(table,standingsTable(state,rows,{routes, coachNames:layout.coachNames(), layout:layout.select.value, form:recentResults(matches,view), previous:previousPositions(state, season, matches, view), leagueLeader:!phase?.finalOrder && season.status!=='finished',qualify:official?c.qualifyCount:0,secondary:official&&c.secondaryEnabled?c.secondaryCount:0,relegate:official?c.relegateCount:0,championId:view==='global' ? (phase?.award?.teamId ?? (official ? season.championId : null)) : null}));
   };
   const controls=h('div',{class:'table-view-tabs','role':'group','aria-label':'Vista de tabla'},[['global','Global'],['home','Local'],['away','Visitante']].map(([id,label])=>h('button',{class:'btn btn-small',type:'button','aria-pressed':String(view===id),onclick:e=>{view=id;controls.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget)));render();}},label)));
   render();
@@ -20371,7 +21437,7 @@ function groupsTab(state, season) {
   const tables = h('div');
   const matches = seasonMatches(state,season.id).filter(m=>m.stage==='group' && m.result).sort((a,b)=>a.matchday-b.matchday || a.playedSeq-b.playedSeq);
   const layout = tableLayoutControl(state,season,() => render());
-  const render = () => replace(tables,h('div', { class: 'grid grid-groups' }, st.groups.map((g, gi) => h('section', { class: 'panel group-panel', style: `--i:${gi}` }, h('h3', null, g.name), standingsTable(state, seasonStandings(state, season, gi), { qualify: counts[gi], compact: true, layout:layout.select.value, form:recentResults(matches.filter(m=>m.groupIndex===gi),'global'), previous:previousPositions(state, season, matches.filter(m=>m.groupIndex===gi), 'global', g) })))));
+  const render = () => replace(tables,h('div', { class: 'grid grid-groups' }, st.groups.map((g, gi) => h('section', { class: 'panel group-panel', style: `--i:${gi}` }, h('h3', null, g.name), standingsTable(state, seasonStandings(state, season, gi), { qualify: counts[gi], compact: true, coachNames:layout.coachNames(), layout:layout.select.value, form:recentResults(matches.filter(m=>m.groupIndex===gi),'global'), previous:previousPositions(state, season, matches.filter(m=>m.groupIndex===gi), 'global', g) })))));
   render();
   return h(
     'div',
@@ -21603,6 +22669,8 @@ const { migrateYears } = __req("core/years.js");
 const { syncPreparingSeasons } = __req("core/seasons.js");
 const { migrateCoaches, fillVacancies } = __req("core/coaches.js");
 const { ensureLives } = __req("core/lives.js");
+const { ensurePresidentPeople } = __req("core/presidents.js");
+const { settleFans } = __req("core/fanClubs.js");
 const { validateSnapshot, encodeSeed, decodeSeed } = __req("storage/seeds.js");
 const { startingSetup } = __req("core/startingSetup.js");
 const { DomainError } = __req("core/errors.js");
@@ -21701,6 +22769,8 @@ class Library {
       migrateYears(state);
       if (upgradedCoaches) fillVacancies(state);
       const lived = ensureLives(state);
+      const presidents = ensurePresidentPeople(state);
+      const fans = settleFans(state);
       const trimmed = trimNews(state.meta.newsroom);
       if (trimmed) state.touchMeta();
       if (changed) {
@@ -21716,7 +22786,7 @@ class Library {
         for (const m of state.matches.values()) if (m.report) state.put('matches', m);
       }
       const session = new UniverseSession({ backend: this.backend, library: this, state, releaseLock: release });
-      if (changed || upgradedCoaches || updatedSelections || lived || legacy || trimmed) await session.flush();
+      if (changed || upgradedCoaches || updatedSelections || lived || presidents || fans || legacy || trimmed) await session.flush();
       this._open.set(id, session);
       session.onClosed = () => { if (this._open.get(id) === session) this._open.delete(id); };
       await this.archiveOld(id, state).catch(() => 0); // si falla, los partidos siguen guardados sueltos

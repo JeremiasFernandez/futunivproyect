@@ -1,5 +1,6 @@
 // ---------- Constantes de la vida de los clubes ----------
-// Sin dependencias: las usan la economía, las decisiones y la vida de los clubes.
+// Sin dependencias (salvo los textos): las usan la economía, las decisiones y la vida de los clubes.
+import { IDEAL_TEXTS, PRESIDENT_TRAIT_TEXTS } from './presidentTexts.js';
 
 export const clubLifeEnabled = (state) => state.meta.config.clubLife !== false;
 
@@ -17,16 +18,76 @@ export const CLUB_DNA = {
 };
 export const hasDna = (team, id) => !!team?.club?.dna?.includes(id);
 
-// Estilos de presidente. wages/sponsors multiplican; risk = cuánta deuda se banca para fichar (en años de sueldo).
-export const PRESIDENT_STYLES = {
-  populista: { label: 'Populista', emoji: '📣', text: 'Promete todo. La hinchada lo banca, la caja no tanto.', wages: 1.05, sponsors: 1, risk: 0.8, build: 1.2, approval: 10 },
-  ahorrativo: { label: 'Ahorrativo', emoji: '🧮', text: 'Cuida cada peso: paga menos sueldos y arriesga poco.', wages: 0.9, sponsors: 1, risk: 0.2, build: 0.6, approval: -5 },
-  derrochon: { label: 'Derrochón', emoji: '🍾', text: 'Gasta como si no hubiera mañana.', wages: 1.15, sponsors: 1, risk: 1.2, build: 1.5, approval: 0 },
-  empresario: { label: 'Empresario', emoji: '💼', text: 'Consigue sponsors como nadie.', wages: 1, sponsors: 1.2, risk: 0.5, build: 1, approval: -3 },
-  hincha: { label: 'Hincha de toda la vida', emoji: '❤️', text: 'Uno más de la tribuna: la gente lo quiere.', wages: 1, sponsors: 0.95, risk: 0.5, build: 1, approval: 15 },
+// ---------- Presidentes: ideales y rasgos ----------
+// Cada presidente tiene un ideal (económico, resultadista o equilibrado) y rasgos opcionales.
+// presidentStyle(team) junta todo en los mismos parámetros de siempre:
+// wages/sponsors multiplican; risk = cuánta deuda se banca para fichar (en años de sueldo; negativo = exige colchón);
+// build = ganas de ampliar el estadio; approval = puntos de aprobación en las elecciones;
+// coach = cuánto más (o menos) se anima a pagarle al DT; coachRep = reputación extra que busca en un DT;
+// sale = multiplica lo que cobra al vender. Los textos están en presidentTexts.js.
+export const IDEALS = {
+  economico: { ...IDEAL_TEXTS.economico, wages: 0.9, sponsors: 1.05, risk: -0.1, build: 0.6, approval: -5, coach: 0.7, coachRep: -200 },
+  resultadista: { ...IDEAL_TEXTS.resultadista, wages: 1.15, sponsors: 1, risk: 1.2, build: 1.4, approval: 8, coach: 1.5, coachRep: 300 },
+  equilibrado: { ...IDEAL_TEXTS.equilibrado, wages: 1, sponsors: 1.1, risk: 0.5, build: 1, approval: 0, coach: 1, coachRep: 0 },
 };
-export const DEFAULT_STYLE = { label: 'Sin presidente', emoji: '🏛️', text: '', wages: 1, sponsors: 1, risk: 0.5, build: 1, approval: 0 };
-export const presidentStyle = (team) => PRESIDENT_STYLES[team?.club?.president?.style] ?? DEFAULT_STYLE;
+export const EDGE_RISK = 0.9; // el equilibrado "al límite"
+
+// Rasgos de presidente: no excluyentes con el ideal. Cada uno toca un parámetro (o las elecciones).
+export const PRESIDENT_TRAITS = {
+  corrupto: { ...PRESIDENT_TRAIT_TEXTS.corrupto },
+  hincha: { ...PRESIDENT_TRAIT_TEXTS.hincha, approval: 15 },
+  mediatico: { ...PRESIDENT_TRAIT_TEXTS.mediatico, sponsors: 1.15 },
+  obras: { ...PRESIDENT_TRAIT_TEXTS.obras, build: 1.6 }, // clave 'obras': 'constructor' choca con Object.prototype
+  mercader: { ...PRESIDENT_TRAIT_TEXTS.mercader, sale: 1.1 },
+  atornillado: { ...PRESIDENT_TRAIT_TEXTS.atornillado },
+};
+
+// Universos viejos: estilo → ideal (+ rasgo).
+export const LEGACY_STYLES = {
+  populista: { ideal: 'resultadista', traits: [] },
+  derrochon: { ideal: 'resultadista', traits: [] },
+  ahorrativo: { ideal: 'economico', traits: [] },
+  empresario: { ideal: 'equilibrado', traits: [] },
+  hincha: { ideal: 'equilibrado', traits: ['hincha'] },
+};
+
+// Pasa un presidente viejo (con style) al formato nuevo. Idempotente. Devuelve el mismo objeto.
+export function migratePresident(pres) {
+  if (!pres || pres.ideal) return pres;
+  const legacy = LEGACY_STYLES[pres.style] ?? { ideal: 'equilibrado', traits: [] };
+  pres.ideal = legacy.ideal;
+  pres.traits = [...new Set([...(pres.traits ?? []), ...legacy.traits])];
+  pres.from ??= pres.since ?? 0;
+  pres.legacyStyle = pres.style;
+  delete pres.style;
+  return pres;
+}
+
+export const presidentTraitsOf = (pres) => (pres?.traits ?? []).filter((k) => Object.hasOwn(PRESIDENT_TRAITS, k));
+export const hasPresidentTrait = (team, key) => presidentTraitsOf(currentPresident(team)).includes(key);
+// El presidente del club, ya migrado (sin escribir nada si era viejo: se guarda al cerrar la liga).
+export function currentPresident(team) {
+  const pres = team?.club?.president;
+  if (!pres) return null;
+  return pres.ideal ? pres : migratePresident({ ...pres, traits: [...(pres.traits ?? [])] });
+}
+
+export const DEFAULT_STYLE = { label: 'Sin presidente', emoji: '🏛️', text: '', wages: 1, sponsors: 1, risk: 0.5, build: 1, approval: 0, coach: 1, coachRep: 0, sale: 1 };
+export function presidentStyle(team) {
+  const pres = currentPresident(team);
+  const ideal = IDEALS[pres?.ideal];
+  if (!ideal) return DEFAULT_STYLE;
+  const out = { ...DEFAULT_STYLE, ...ideal };
+  if (pres.edge && pres.ideal === 'equilibrado') out.risk = EDGE_RISK;
+  for (const key of presidentTraitsOf(pres)) {
+    const t = PRESIDENT_TRAITS[key];
+    if (t.sponsors) out.sponsors *= t.sponsors;
+    if (t.build) out.build *= t.build;
+    if (t.sale) out.sale *= t.sale;
+    if (t.approval) out.approval += t.approval;
+  }
+  return out;
+}
 
 // Épocas del club.
 export const CLUB_ERAS = {

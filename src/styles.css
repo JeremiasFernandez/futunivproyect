@@ -2814,3 +2814,32 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 
 /* Nombre a confirmar en los diálogos de eliminar: bien visible para no equivocarse. */
 .confirm-name { color: var(--yellow); font-weight: 800; }
+
+/* Presidencia */
+.pres-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.pres-name { font-size: 1.15rem; }
+.pres-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pres-chips .trait-chips { margin: 0; }
+.pres-panel .quick-facts { margin: 10px 0; }
+.pres-formula { margin: 8px 0; }
+.pres-formula summary { cursor: pointer; color: var(--muted, #9aa); font-size: 0.85rem; }
+.pres-formula th { text-align: left; padding-right: 10px; white-space: nowrap; vertical-align: top; }
+.pres-election { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.pres-election li { display: flex; align-items: baseline; gap: 6px; }
+.pres-election li.is-winner strong { color: var(--yellow); }
+.pres-votes { margin-left: auto; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pres-history li { align-items: center; }
+.pres-history .grade-chip { margin-left: auto; }
+.pres-row + .pres-row { border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 10px; margin-top: 10px; }
+.grade-desastroso.life-chip { background: rgba(255, 75, 92, 0.2); border-color: rgba(255, 75, 92, 0.55); }
+.grade-flojo.life-chip { background: rgba(255, 159, 67, 0.18); border-color: rgba(255, 159, 67, 0.5); }
+.grade-aceptable.life-chip { background: rgba(255, 201, 40, 0.14); border-color: rgba(255, 201, 40, 0.4); }
+.grade-bueno.life-chip { background: rgba(38, 196, 105, 0.2); border-color: rgba(38, 196, 105, 0.5); }
+.grade-histórico.life-chip { background: rgba(76, 184, 255, 0.2); border-color: rgba(76, 184, 255, 0.5); }
+
+/* Club del corazón */
+.fan-fact strong { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fan-devoted { color: var(--yellow); font-weight: 700; }
+.fan-change { background: none; border: 0; padding: 0; cursor: pointer; color: inherit; text-decoration: underline; }
+/* Tabla con nombres de DT */
+.team-cell.is-coach small { display: block; font-size: 0.72rem; opacity: 0.7; font-weight: 500; }

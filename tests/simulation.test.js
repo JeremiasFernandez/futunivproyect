@@ -106,7 +106,7 @@ test('un plantel grande y un DT con despidos desactivados siguen siendo válidos
   for (let i = 0; i < 35; i++) openStint(state, createPerson(state, { name: `Jugador ${i}`, role: 'defensor' }), teams[0].id, 'created');
   while (currentMatchday(state, season)) simulateMatchday(state, season.id).forEach(checkReport);
   assert.equal(activeStintOf(state, coach.id).teamId, teams[0].id);
-  assert.equal(membersOf(state, teams[0].id).length, 38);
+  assert.equal(membersOf(state, teams[0].id).filter((p) => p.role !== 'presidente').length, 38);
   assert.ok(seasonMatches(state, season.id).every((m) => m.report.coachDepartures.length === 0));
 });
 

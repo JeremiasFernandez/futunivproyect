@@ -8,7 +8,7 @@ import { setPrincipal } from '../src/core/rivalries.js';
 import { createPerson } from '../src/core/people.js';
 import { lifeOf } from '../src/core/lives.js';
 import { clubSummary, nextDerby } from '../src/core/clubLife.js';
-import { stadiumCapacity, PRESIDENT_STYLES } from '../src/core/clubTraits.js';
+import { stadiumCapacity, IDEALS } from '../src/core/clubTraits.js';
 
 async function world(n = 4, config = {}) {
   const { session } = await newSession();
@@ -32,7 +32,7 @@ test('Al cerrar la liga cada club tiene estadio, presidente con estilo y época'
     const { club, president, style, nextElection } = clubSummary(s, s.teams.get(t.id));
     assert.equal(club.leagues, 1);
     assert.ok(club.stadium.capacity >= 500);
-    assert.ok(president?.name && style && PRESIDENT_STYLES[club.president.style]);
+    assert.ok(president?.name && style && IDEALS[club.president.ideal]);
     assert.equal(nextElection, 3, 'el primer mandato ya lleva una temporada');
     assert.ok(club.era);
   }

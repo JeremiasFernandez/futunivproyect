@@ -231,7 +231,7 @@ export function settleTransfer(state, person, fromTeamId, toTeamId) {
   const seller = state.teams.get(fromTeamId);
   const buyer = state.teams.get(toTeamId);
   if (!seller || !buyer || seller.soloPlayerId || buyer.soloPlayerId) return 0;
-  const fee = sig2(playerValue(state, person, { team: seller }) * (hasDna(seller, 'exportador') ? 1.1 : 1));
+  const fee = sig2(playerValue(state, person, { team: seller }) * (hasDna(seller, 'exportador') ? 1.1 : 1) * presidentStyle(seller).sale);
   if (!fee) return 0;
   const record = [...state.transfers.values()].reduce((max, x) => Math.max(max, x.fee ?? 0), 0);
   if (fee > record && record > 0) publish(state, `venta-record-${person.id}-${state.meta.seq}`, 'Mercado', `Venta récord: ${person.name} a ${buyer.name}`,

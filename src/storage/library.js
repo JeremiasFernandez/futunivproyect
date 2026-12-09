@@ -2,6 +2,8 @@ import { migrateYears } from '../core/years.js';
 import { syncPreparingSeasons } from '../core/seasons.js';
 import { migrateCoaches, fillVacancies } from '../core/coaches.js';
 import { ensureLives } from '../core/lives.js';
+import { ensurePresidentPeople } from '../core/presidents.js';
+import { settleFans } from '../core/fanClubs.js';
 import { validateSnapshot, encodeSeed, decodeSeed } from './seeds.js';
 import { startingSetup } from '../core/startingSetup.js';
 import { DomainError } from '../core/errors.js';
@@ -100,6 +102,8 @@ export class Library {
       migrateYears(state);
       if (upgradedCoaches) fillVacancies(state);
       const lived = ensureLives(state);
+      const presidents = ensurePresidentPeople(state);
+      const fans = settleFans(state);
       const trimmed = trimNews(state.meta.newsroom);
       if (trimmed) state.touchMeta();
       if (changed) {
@@ -115,7 +119,7 @@ export class Library {
         for (const m of state.matches.values()) if (m.report) state.put('matches', m);
       }
       const session = new UniverseSession({ backend: this.backend, library: this, state, releaseLock: release });
-      if (changed || upgradedCoaches || updatedSelections || lived || legacy || trimmed) await session.flush();
+      if (changed || upgradedCoaches || updatedSelections || lived || presidents || fans || legacy || trimmed) await session.flush();
       this._open.set(id, session);
       session.onClosed = () => { if (this._open.get(id) === session) this._open.delete(id); };
       await this.archiveOld(id, state).catch(() => 0); // si falla, los partidos siguen guardados sueltos

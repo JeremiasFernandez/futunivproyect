@@ -1,5 +1,8 @@
 import { personPowerButton } from '../powersParts.js';
 import { scratchCards } from '../traitDeckParts.js';
+import { personPresidency } from '../presidentParts.js';
+import { fanClubFact } from '../fanClubParts.js';
+import { coachDerbies } from '../coachDerbies.js';
 import { isCoach } from '../../core/constants.js';
 import { coachProfile } from './coaches.js';
 import { h } from '../dom.js';
@@ -57,9 +60,10 @@ export function personView(personId, tab) {
   const playerLife = exPlayer ? life : null;
   if (exPlayer) life = null;
   const cl = pureCoach ? coachLifeOf(state, person) : null;
-  const current = tab === 'player' && exPlayer ? 'player' : tab === 'history' && (canShowCareer || pureCoach) ? 'career' : tab === 'bio' ? 'bio' : 'summary';
+  const current = tab === 'player' && exPlayer ? 'player' : tab === 'history' && (canShowCareer || pureCoach) ? 'career' : tab === 'bio' ? 'bio' : tab === 'derbies' && coach ? 'derbies' : 'summary';
 
-  const status = person.archived ? 'Persona archivada' : person.retired ? 'Retirado' : null;
+  const retiredText = person.role === 'presidente' ? 'Ex presidente' : 'Retirado';
+  const status = person.archived ? 'Persona archivada' : person.retired ? retiredText : null;
   const banner = h(
     'section',
     { class: `banner banner-person profile-hero ${posClass(person.role)}` },
@@ -72,7 +76,7 @@ export function personView(personId, tab) {
       h('p', { class: 'banner-sub' }, roleLabel(person), status ? h('span', { class: 'chip chip-status' }, status) : null,
         life?.youth ? h('span', { class: 'chip chip-youth', title: `Surgió de las inferiores de ${state.teams.get(life.youth)?.name ?? 'su club'}` }, '🌱 De las inferiores') : null),
       h('div', { class: 'quick-facts' },
-        quickFact('Club', team ? h('span', { class: 'stat-team' }, crest(state, team, 'sm'), teamLink(state, team.id)) : person.retired ? 'Retirado' : 'Agente libre', true),
+        quickFact('Club', team ? h('span', { class: 'stat-team' }, crest(state, team, 'sm'), teamLink(state, team.id)) : person.retired ? retiredText : 'Agente libre', true),
         life ? quickFact('Edad', ageText(state, person, life)) : null,
         life && valueText(state, person) ? quickFact('Valor', valueText(state, person)) : null,
         life ? quickFact('Ánimo', [moodChip(life), life.request ? h('span', { class: 'life-chip chip-wants-out' }, h('b', null, '🧳'), 'Quiere irse') : null]) : null,
@@ -85,6 +89,7 @@ export function personView(personId, tab) {
         cl ? quickFact('Filosofía', philosophyText(state, person)) : null,
         cl && team ? quickFact('Con la hinchada', bondChip(cl.bonds[team.id] ?? 0)) : null,
         cl ? quickFact('PJ · Títulos', `${cl.played} · ${cl.titles}`) : null,
+        fanClubFact(state, person, team?.id),
       ),
       life ? traitChips(life.traits, life.gifted) : cl ? coachTraitChips(cl.traits, cl.gifted) : null,
       person.archived ? null : scratchCards(state, person),
@@ -100,15 +105,17 @@ export function personView(personId, tab) {
     ),
   );
 
-  const tabList = pureCoach ? [['', 'Resumen'], ['/bio', 'Trayectoria'], ['/history', 'Evolución'], ...(exPlayer ? [['/player', 'Como jugador']] : [])] : TABS;
+  const tabList = [...(pureCoach ? [['', 'Resumen'], ['/bio', 'Trayectoria'], ['/history', 'Evolución'], ...(exPlayer ? [['/player', 'Como jugador']] : [])] : TABS), ...(coach ? [['/derbies', 'Clásicos']] : [])];
   const tabs = h('div', { class: 'tabs profile-tabs', role: 'tablist' }, tabList.filter(([suffix]) => suffix !== '/history' || canShowCareer || pureCoach).map(([suffix, label]) => {
-    const key = suffix === '/history' ? 'career' : suffix === '/bio' ? 'bio' : suffix === '/player' ? 'player' : 'summary';
+    const key = suffix === '/history' ? 'career' : suffix === '/bio' ? 'bio' : suffix === '/player' ? 'player' : suffix === '/derbies' ? 'derbies' : 'summary';
     const selected = current === key;
     return h('a', { class: `tab${selected ? ' is-active' : ''}`, role: 'tab', 'aria-selected': String(selected), href: `#/u/${uid}/person/${personId}${suffix}` }, label);
   }));
 
   let body;
-  if (current === 'player') {
+  if (current === 'derbies') {
+    body = coachDerbies(state, person);
+  } else if (current === 'player') {
     body = [playerCareerPanel(state, personId), h('section', { class: 'panel' }, h('h2', null, 'Biografía como jugador'), milestoneList(state, playerLife.milestones, { empty: 'Sin hitos.' }))];
   } else if (pureCoach) {
     body = current === 'career' ? coachEvolutionView(state, person) : current === 'bio' ? [coachTrajectoryView(state, person), coachYearMatches(state, person)] : coachSummary(state, person);
@@ -150,7 +157,8 @@ export function personView(personId, tab) {
         life ? relationsPanel(state, person) : null) : null,
       person.description ? h('section', { class: 'panel' }, h('h2', null, 'Descripción'), h('p', { class: 'prose' }, person.description)) : null,
       coach ? coachProfile(state, person) : null,
-      !life && !coach && !person.description ? h('section', { class: 'panel' }, h('p', { class: 'muted' }, 'Sin más datos por ahora. Mirá la pestaña Historia para ver sus clubes.')) : null,
+      personPresidency(state, person),
+      !life && !coach && !person.description && !personPresidency(state, person) ? h('section', { class: 'panel' }, h('p', { class: 'muted' }, 'Sin más datos por ahora. Mirá la pestaña Historia para ver sus clubes.')) : null,
     ];
   }
 

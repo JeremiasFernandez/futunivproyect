@@ -13,6 +13,7 @@ import { decisionsAfterMatch, youthAfterMatch, replaceRetiring } from './decisio
 import { fansAfterMatch } from './fans.js';
 import { economyAfterMatch } from './economy.js';
 import { clubAfterMatch } from './clubLife.js';
+import { fanClubsAfterMatch } from './fanClubs.js';
 import { fillVacancies, coachSnapshot, evaluateCoaches, closeCoachSeason } from './coaches.js';
 import { marketCanComplete, freeAgentWindow, freeAgentsAfterMatch } from './freeAgentMarket.js';
 import { newId } from './ids.js';
@@ -539,6 +540,7 @@ export function recordMatchResult(state, matchId, result, report = null) {
   fansAfterMatch(state,match,season);
   economyAfterMatch(state,match,season);
   clubAfterMatch(state,match,season);
+  fanClubsAfterMatch(state,match,season);
   decisionsAfterMatch(state,match);
   youthAfterMatch(state,match,season);
   replaceRetiring(state,match,season);

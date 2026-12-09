@@ -15,9 +15,12 @@ export function compEmblem(state, comp, size = 'md') {
 }
 
 
-function teamCell(state, id) {
+function teamCell(state, id, coachId = null) {
   const t = state.teams.get(id);
   if (!t) return h('span', { class: 'muted' }, '—');
+  // Vista de DT: el nombre del técnico (con el escudo del club); sin DT, el club.
+  const coach = coachId ? state.persons.get(coachId) : null;
+  if (coach) return h('a', { class: 'team-cell is-coach', href: `#/u/${state.meta.id}/person/${coach.id}`, title: `DT de ${t.name}` }, crest(state, t, 'sm'), h('span', null, coach.name, h('small', null, t.name)));
   return h('a', { class: 'team-cell', href: `#/u/${state.meta.id}/team/${id}` }, crest(state, t, 'sm'), h('span', null, t.name));
 }
 
@@ -30,7 +33,7 @@ function matchActions(state, match, simulate, label = null) {
 }
 
 // Tabla de posiciones. Las zonas de clasificación y descenso se pintan en el borde de la fila.
-export function standingsTable(state, rows, { routes = [], qualify = 0, secondary = 0, relegate = 0, championId = null, compact = false, leagueLeader = false, layout = 'classic', form = new Map(), previous = new Map() } = {}) {
+export function standingsTable(state, rows, { routes = [], qualify = 0, secondary = 0, relegate = 0, championId = null, compact = false, leagueLeader = false, layout = 'classic', form = new Map(), previous = new Map(), coachNames = null } = {}) {
   const n = rows.length;
   const classic = [['PJ', 'Partidos jugados', 'played'], ['PG', 'Ganados', 'won'], ['PE', 'Empatados', 'drawn'], ['PP', 'Perdidos', 'lost'], ['GF', 'Goles a favor', 'gf'], ['GC', 'Goles en contra', 'ga'], ['DG', 'Diferencia de gol', 'gd']];
   const points = ['PTS', 'Puntos', 'points'];
@@ -43,7 +46,7 @@ export function standingsTable(state, rows, { routes = [], qualify = 0, secondar
     h(
       'table',
       { class: `standings layout-${layout}${compact ? ' compact' : ''}` },
-      h('thead', null, h('tr', null, h('th', { class: 'col-pos', title: 'Posición' }, '#'), h('th', { class: 'col-team' }, 'Equipo'), cols.map(([t, full, key]) => h('th', { class: `col-${key}`, title: full }, t)), showForm ? h('th', {class:'col-form'}, 'Últimos 5') : null)),
+      h('thead', null, h('tr', null, h('th', { class: 'col-pos', title: 'Posición' }, '#'), h('th', { class: 'col-team' }, coachNames ? 'DT' : 'Equipo'), cols.map(([t, full, key]) => h('th', { class: `col-${key}`, title: full }, t)), showForm ? h('th', {class:'col-form'}, 'Últimos 5') : null)),
       h(
         'tbody',
         null,
@@ -61,7 +64,7 @@ export function standingsTable(state, rows, { routes = [], qualify = 0, secondar
             'tr',
             { class: `${zone}${champ ? ' is-champ' : ''}${leader ? ' league-leader' : ''}`, title:label, 'data-team': r.teamId },
             h('td', { class: 'col-pos' }, h('span', { class: 'pos-num' }, champ ? icon('crown', 16) : r.position), arrow),
-            h('td', { class: 'col-team' }, teamCell(state, r.teamId), label ? h('small',{class:'leader-label'},label) : null),
+            h('td', { class: 'col-team' }, teamCell(state, r.teamId, coachNames?.get(r.teamId)), label ? h('small',{class:'leader-label'},label) : null),
             cols.map(([, , key]) => h('td', { class: `col-${key}` }, key === 'gd' && r.gd > 0 ? `+${r.gd}` : r[key],
               key === 'points' && r.penalty ? h('small', { class: 'pts-penalty', title: `Sanción: ${r.penalty} puntos menos` }, ` (−${r.penalty})`) : null)),
             showForm ? h('td', {class:'col-form'}, h('span', {class:'form-dots'}, (form.get(r.teamId) || []).map(outcome =>

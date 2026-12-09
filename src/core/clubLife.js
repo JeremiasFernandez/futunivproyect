@@ -1,23 +1,20 @@
 import { createRng } from './prng.js';
 import { prestigeOf, supporters } from './prestige.js';
-import { membersOf } from './selectors.js';
 import { seasonTitles } from './titles.js';
 import { seasonMatches, seasonTies } from './compQueries.js';
 import { leagueMovements } from './history.js';
 import { lastPlayedId } from './lives.js';
 import { fansOf, fanLevelIndex, shiftFans, FAN_LEVELS } from './fans.js';
 import { publish } from './press.js';
-import { createPerson } from './people.js';
-import { movePerson } from './transfers.js';
-import { youthName } from './decisions.js';
 import { economyEnabled, economyOf, economyLevelIndex, squadValue, wageBill, bookClub, money } from './economy.js';
-import { clubLifeEnabled, CLUB_DNA, CLUB_ERAS, PRESIDENT_STYLES, presidentStyle } from './clubTraits.js';
+import { clubLifeEnabled, CLUB_DNA, CLUB_ERAS, IDEALS, PRESIDENT_TRAITS, presidentStyle, currentPresident, presidentTraitsOf } from './clubTraits.js';
+import { ELECTION_EVERY, ensurePresident, corruptTheft, runElection, replacePresident, mandateGrade } from './presidents.js';
+import { ELECTION_NEWS } from './presidentTexts.js';
 
 // ---------- Vida de los clubes ----------
 // ADN, directiva con elecciones, estadio, épocas, eventos y semana de clásico.
 // Se guarda en team.club. Casi todo se decide al cerrar cada liga que juega el club.
 
-const ELECTION_EVERY = 4; // temporadas de liga por mandato
 const SEAT_COST = 150; // dólares por butaca nueva (con prestigio bajo cuesta menos)
 const round500 = (n) => Math.max(500, Math.round(n / 500) * 500);
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -138,75 +135,12 @@ function computeEra(state, team, club, relegated, econIdx) {
   return 'calma';
 }
 
-function presidentOf(state, team) {
-  return membersOf(state, team.id).find((p) => p.role === 'presidente') ?? null;
-}
-
-function pickStyle(rng, avoid) {
-  const ids = Object.keys(PRESIDENT_STYLES).filter((id) => id !== avoid);
-  return ids[rng.int(ids.length)];
-}
-
-// Si el club tiene un presidente cargado como miembro, lo reemplaza otra persona; si no, la directiva es solo un nombre.
-function newPresident(state, team, club, rng, titles, avoid, asMember = false) {
-  const style = pickStyle(rng, avoid);
-  if (asMember) {
-    const person = createPerson(state, { name: youthName(state, rng), role: 'presidente', teamId: team.id });
-    club.president = { personId: person.id, name: person.name, style, since: club.leagues, titles };
-  } else {
-    club.president = { personId: null, name: youthName(state, rng), style, since: club.leagues, titles };
-  }
-  return club.president;
-}
-
-function ensurePresident(state, team, club, rng, titles) {
-  const current = presidentOf(state, team);
-  if (current && club.president?.personId === current.id) return;
-  if (current) {
-    // La temporada que acaba de terminar ya cuenta como parte del mandato.
-    club.president = { personId: current.id, name: current.name, style: pickStyle(createRng(`${state.meta.seed}|${current.id}|estilo`)), since: club.leagues - 1, titles };
-    return;
-  }
-  if (!club.president || club.president.personId) newPresident(state, team, club, rng, titles).since = club.leagues - 1;
-}
-
-function election(state, team, club, rng, titles, econIdx, seq) {
-  const pres = club.president;
-  if (!pres || club.leagues - pres.since < ELECTION_EVERY) return;
-  const style = presidentStyle(team);
-  const old = pres.personId ? state.persons.get(pres.personId) : null;
-  const oldName = old?.name ?? pres.name ?? 'El presidente';
-  const approval = fansOf(team).mood + style.approval + (titles - pres.titles) * 15 + (econIdx - 2) * 12;
-  const keep = rng.next() < clamp(0.5 + approval / 120, 0.08, 0.95);
-  if (keep) {
-    pres.since = club.leagues;
-    pres.titles = titles;
-    log(club, seq, 'election', `${oldName} fue reelecto`);
-    publish(state, `elecciones-${team.id}-${seq}`, 'Club', `${team.name}: ${oldName} sigue`,
-      `Los socios de ${team.name} votaron por la continuidad. ${style.label}, como siempre.`, team.id, old?.id ?? null, quiet(team));
-    return;
-  }
-  if (old) movePerson(state, old.id, null);
-  const winner = newPresident(state, team, club, rng, titles, pres.style, !!old);
-  const now = PRESIDENT_STYLES[club.president.style];
-  log(club, seq, 'election', `Elecciones: ganó ${winner.name} (${now.label})`);
-  shiftFans(state, team, 5, seq, 'Cambio de presidente');
-  publish(state, `elecciones-${team.id}-${seq}`, 'Club', `Cambio de mando en ${team.name}`,
-    `${winner.name} ganó las elecciones y es el nuevo presidente: termina la era de ${oldName}. Estilo: ${now.label.toLowerCase()}.`, team.id, winner.personId, quiet(team));
-}
-
 // ---------- Poderes ----------
 // Escándalo: el presidente cae sí o sí y asume otro (de un estilo distinto).
 export function oustPresident(state, team, seq, why) {
   const club = ensureClub(team);
-  const rng = createRng(`${state.meta.seed}|escandalo|${team.id}|${seq}`);
-  const pres = club.president;
-  const old = pres?.personId ? state.persons.get(pres.personId) : null;
-  const oldName = old?.name ?? pres?.name ?? 'El presidente';
-  if (old) movePerson(state, old.id, null);
-  const winner = newPresident(state, team, club, rng, pres?.titles ?? 0, pres?.style, !!old);
-  club.president.since = club.leagues;
-  log(club, seq, 'election', `${why}: renunció ${oldName} y asumió ${winner.name}`);
+  const { oldName, winner } = replacePresident(state, team, club, seq, 'escandalo');
+  log(club, seq, 'election', ELECTION_NEWS.ousted(why, oldName, winner.name));
   state.put('teams', team);
   return { oldName, winner };
 }
@@ -324,8 +258,9 @@ export function clubSeasonEnd(state, season, seq) {
     }
 
     // Directiva, estadio y eventos
-    ensurePresident(state, team, club, rng, titles);
-    election(state, team, club, rng, titles, econIdx, seq);
+    ensurePresident(state, team, club, titles);
+    corruptTheft(state, team, club, seq);
+    runElection(state, team, club, { titles, econIdx: economyEnabled(state) ? econIdx : null, crisis: club.era === 'crisis', seq, quiet: quiet(team), log });
     ensureStadium(state, team, club);
     expandStadium(state, team, club, rng, seq);
     club.att = { sum: 0, n: 0 };
@@ -337,10 +272,18 @@ export function clubSeasonEnd(state, season, seq) {
 // Para la ficha del club.
 export function clubSummary(state, team) {
   const club = clubOf(team);
-  const pres = club.president;
+  const pres = currentPresident(team);
   return {
-    club, president: pres ? { name: pres.name, person: pres.personId ? state.persons.get(pres.personId) : null } : null,
-    style: pres ? PRESIDENT_STYLES[pres.style] : null,
+    club,
+    president: pres ? {
+      name: pres.name, person: pres.personId ? state.persons.get(pres.personId) : null, legend: pres.legendId ? state.persons.get(pres.legendId) : null,
+      ideal: IDEALS[pres.ideal], idealId: pres.ideal, edge: !!pres.edge, traits: presidentTraitsOf(pres).map((k) => ({ key: k, ...PRESIDENT_TRAITS[k] })),
+      gifted: pres.gifted ?? [], terms: pres.terms ?? 1,
+    } : null,
+    style: pres ? IDEALS[pres.ideal] : null,
+    grade: pres ? mandateGrade(state, team, pres) : null,
+    history: club.presidents ?? [],
+    lastElection: club.lastElection ?? null,
     nextElection: pres ? Math.max(0, ELECTION_EVERY - (club.leagues - pres.since)) : null,
     occupancy: club.att?.n ? club.att.sum / club.att.n : null,
   };
