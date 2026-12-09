@@ -15,6 +15,8 @@ import { coachLifeOf } from '../../core/coachLife.js';
 import { isCup, cupGoalText } from '../../core/coachGoals.js';
 import { yearOf } from '../../core/years.js';
 import { bondChip } from '../lifeParts.js';
+import { deletePerson } from '../personDelete.js';
+import { icon } from '../icons.js';
 
 const repText=(state,p)=>{const r=reputationOf(state,p),l=reputationLevel(r);return l.emoji+' '+r.toLocaleString('es-AR')+' · '+l.label;};
 
@@ -55,7 +57,8 @@ export function coachesView() {
         h('div',null,h('small',null,stint?.contract?.interim?'Interino':stint?'Empleado':'Libre'),h('h2',null,p.name),h('strong',{class:'coach-rep'},repText(state,p)),h('small',{class:'muted'},PHILOSOPHIES[philosophyOf(state,p)].emoji+' '+PHILOSOPHIES[philosophyOf(state,p)].label+' · ELO '+Math.round(c.elo)))),
         stint?teamLink(state,stint.teamId):h('span',{class:'muted'},'Sin club'),
         h('p',null,c.played+' PJ · '+c.pct+' % de victorias · '+c.titles.length+' títulos'+(stint?.contract?.salary?' · cobra '+money(stint.contract.salary):' · pide '+money(coachSalary(reputationOf(state,p))))),
-        stint?null:btn('Contratar',()=>sign(state,p,null)));
+        h('div',{class:'actions actions-wrap'},stint?null:btn('Contratar',()=>sign(state,p,null)),
+          h('button',{type:'button',class:'btn',onclick:()=>deletePerson(p,{stay:true})},icon('trash',16),'Eliminar')));
     }):h('p',{class:'muted'},'No hay DT que coincidan.'));
   }
   search.oninput=draw; filter.onchange=draw; order.onchange=draw; draw();

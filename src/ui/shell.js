@@ -56,7 +56,10 @@ export function settingsButton() {
 
 // Estructura general dentro de un universo: HUD superior + navegación (barra inferior en móvil).
 let hasInternalHistory = false;
-window.addEventListener('hashchange', () => { hasInternalHistory = true; });
+// Últimas pantallas visitadas, para volver a donde estabas (por ejemplo, al eliminar a alguien desde su perfil).
+const visited = [location.hash];
+window.addEventListener('hashchange', () => { hasInternalHistory = true; visited.push(location.hash); if (visited.length > 60) visited.shift(); });
+export const lastScreenOutside = (prefix) => visited.slice().reverse().find((hash) => hash && !hash.startsWith(prefix)) ?? null;
 
 function backButton(uid, active) {
   return h('button', {type:'button', class:'icon-btn mobile-back', title:'Atrás', 'aria-label':'Atrás', onclick:() => {

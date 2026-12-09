@@ -2811,3 +2811,6 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 /* Aviso de retiro por edad apagado (universos viejos) */
 .retire-notice { margin-bottom: 14px; }
 .retire-notice-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+/* Nombre a confirmar en los diálogos de eliminar: bien visible para no equivocarse. */
+.confirm-name { color: var(--yellow); font-weight: 800; }

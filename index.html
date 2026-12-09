@@ -2827,6 +2827,9 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 .retire-notice { margin-bottom: 14px; }
 .retire-notice-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 
+/* Nombre a confirmar en los diálogos de eliminar: bien visible para no equivocarse. */
+.confirm-name { color: var(--yellow); font-weight: 800; }
+
 </style>
 </head>
 <body>
@@ -3309,7 +3312,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.16.7';
+const APP_VERSION = '0.16.8';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -11135,7 +11138,10 @@ function settingsButton() {
 
 // Estructura general dentro de un universo: HUD superior + navegación (barra inferior en móvil).
 let hasInternalHistory = false;
-window.addEventListener('hashchange', () => { hasInternalHistory = true; });
+// Últimas pantallas visitadas, para volver a donde estabas (por ejemplo, al eliminar a alguien desde su perfil).
+const visited = [location.hash];
+window.addEventListener('hashchange', () => { hasInternalHistory = true; visited.push(location.hash); if (visited.length > 60) visited.shift(); });
+const lastScreenOutside = (prefix) => visited.slice().reverse().find((hash) => hash && !hash.startsWith(prefix)) ?? null;
 
 function backButton(uid, active) {
   return h('button', {type:'button', class:'icon-btn mobile-back', title:'Atrás', 'aria-label':'Atrás', onclick:() => {
@@ -11194,7 +11200,7 @@ function retirementNotice(session) {
 }
 
 
-return { paintStatus: paintStatus, logo: logo, settingsButton: settingsButton, universeShell: universeShell };
+return { paintStatus: paintStatus, logo: logo, settingsButton: settingsButton, lastScreenOutside: lastScreenOutside, universeShell: universeShell };
 };
 __defs["ui/components.js"] = function () {
 const { mediaOf, mediaBand } = __req("core/prestige.js");
@@ -14237,6 +14243,36 @@ function injuryPanel(state, life) {
 
 return { favoriteButton: favoriteButton, moodChip: moodChip, bondChip: bondChip, traitChips: traitChips, moodPanel: moodPanel, bondPanel: bondPanel, traitsPanel: traitsPanel, ageText: ageText, milestoneList: milestoneList, relationsPanel: relationsPanel, requestCard: requestCard, injuryChip: injuryChip, injuryPanel: injuryPanel };
 };
+__defs["ui/personDelete.js"] = function () {
+const { h, confirmDialog } = __req("ui/dom.js");
+const { app } = __req("ui/app-context.js");
+const { lastScreenOutside } = __req("ui/shell.js");
+const { guard } = __req("ui/actions.js");
+const { removePerson } = __req("core/people.js");
+const { isCoach } = __req("core/constants.js");
+const { activeStintOf, incompleteAfterLeaving } = __req("core/selectors.js");
+
+// Desde el perfil o desde otra lista (como la de DT). Al terminar vuelve a la pantalla donde estabas:
+// si era el perfil de esta persona, a la última que visitaste antes de entrar.
+async function deletePerson(person, { stay = false } = {}) {
+  const state = app.session.state;
+  const warn = incompleteAfterLeaving(state, person.id);
+  const stint = activeStintOf(state, person.id);
+  const message = [['¿Seguro que querés eliminar a ', h('strong', { class: 'confirm-name' }, person.name), '?'],
+    'Se elimina del universo. Si ya tiene transferencias registradas, queda archivado para conservar la historia de los clubes.'];
+  if (warn) message.push(`Además, a ${state.teams.get(warn.teamId).name} le faltará ${warn.missing.join(' y ')}.`);
+  const ok = await confirmDialog({ title: `Eliminar ${isCoach(person) ? 'DT' : 'jugador'}`, message, confirmLabel: 'Eliminar', danger: true });
+  if (!ok) return false;
+  if (!await guard(() => app.session.run((s) => removePerson(s, person.id)), 'Eliminado.')) return false;
+  if (stay) { await app.refresh(); return true; }
+  const back = lastScreenOutside(`#/u/${state.meta.id}/person/${person.id}`)
+    ?? (stint ? `#/u/${state.meta.id}/team/${stint.teamId}/members` : `#/u/${state.meta.id}/free`);
+  location.replace(back);
+  return true;
+}
+
+return { deletePerson: deletePerson };
+};
 __defs["ui/views/coaches.js"] = function () {
 const { isCoach } = __req("core/constants.js");
 const { h, replace, field, formModal } = __req("ui/dom.js");
@@ -14255,6 +14291,8 @@ const { coachLifeOf } = __req("core/coachLife.js");
 const { isCup, cupGoalText } = __req("core/coachGoals.js");
 const { yearOf } = __req("core/years.js");
 const { bondChip } = __req("ui/lifeParts.js");
+const { deletePerson } = __req("ui/personDelete.js");
+const { icon } = __req("ui/icons.js");
 
 const repText=(state,p)=>{const r=reputationOf(state,p),l=reputationLevel(r);return l.emoji+' '+r.toLocaleString('es-AR')+' · '+l.label;};
 
@@ -14295,7 +14333,8 @@ function coachesView() {
         h('div',null,h('small',null,stint?.contract?.interim?'Interino':stint?'Empleado':'Libre'),h('h2',null,p.name),h('strong',{class:'coach-rep'},repText(state,p)),h('small',{class:'muted'},PHILOSOPHIES[philosophyOf(state,p)].emoji+' '+PHILOSOPHIES[philosophyOf(state,p)].label+' · ELO '+Math.round(c.elo)))),
         stint?teamLink(state,stint.teamId):h('span',{class:'muted'},'Sin club'),
         h('p',null,c.played+' PJ · '+c.pct+' % de victorias · '+c.titles.length+' títulos'+(stint?.contract?.salary?' · cobra '+money(stint.contract.salary):' · pide '+money(coachSalary(reputationOf(state,p))))),
-        stint?null:btn('Contratar',()=>sign(state,p,null)));
+        h('div',{class:'actions actions-wrap'},stint?null:btn('Contratar',()=>sign(state,p,null)),
+          h('button',{type:'button',class:'btn',onclick:()=>deletePerson(p,{stay:true})},icon('trash',16),'Eliminar')));
     }):h('p',{class:'muted'},'No hay DT que coincidan.'));
   }
   search.oninput=draw; filter.onchange=draw; order.onchange=draw; draw();
@@ -16701,16 +16740,16 @@ const { personPowerButton } = __req("ui/powersParts.js");
 const { scratchCards } = __req("ui/traitDeckParts.js");
 const { isCoach } = __req("core/constants.js");
 const { coachProfile } = __req("ui/views/coaches.js");
-const { h, confirmDialog } = __req("ui/dom.js");
+const { h } = __req("ui/dom.js");
 const { app } = __req("ui/app-context.js");
 const { universeShell } = __req("ui/shell.js");
+const { deletePerson } = __req("ui/personDelete.js");
 const { crest, emptyState, teamLink, roleLabel, playerCard, eloBar, posClass } = __req("ui/components.js");
 const { guard, moveWithChecks } = __req("ui/actions.js");
 const { openPersonForm, openMoveDialog } = __req("ui/forms.js");
 const { icon } = __req("ui/icons.js");
-const { removePerson } = __req("core/people.js");
 const { isPlayerRole, ROLES } = __req("core/constants.js");
-const { activeStintOf, teamOf, stintHistory, transfersOfPerson, incompleteAfterLeaving } = __req("core/selectors.js");
+const { activeStintOf, teamOf, stintHistory, transfersOfPerson } = __req("core/selectors.js");
 const { playerCareerPanel } = __req("ui/careerParts.js");
 const { historyIndex } = __req("core/statistics.js");
 const { lifeOf } = __req("core/lives.js");
@@ -16856,18 +16895,6 @@ function personView(personId, tab) {
   return universeShell({ active: '', content: [banner, tabs, body] });
 }
 
-async function deletePerson(person) {
-  const state = app.session.state;
-  const warn = incompleteAfterLeaving(state, person.id);
-  const stint = activeStintOf(state, person.id);
-  const message = ['Se elimina del universo. Si ya tiene transferencias registradas, queda archivado para conservar la historia de los clubes.'];
-  if (warn) message.push(`Además, a ${state.teams.get(warn.teamId).name} le faltará ${warn.missing.join(' y ')}.`);
-  const ok = await confirmDialog({ title: `Eliminar a ${person.name}`, message, confirmLabel: 'Eliminar', danger: true });
-  if (!ok) return;
-  if (await guard(() => app.session.run((s) => removePerson(s, person.id)), 'Eliminado.')) {
-    app.go(stint ? `#/u/${state.meta.id}/team/${stint.teamId}/members` : `#/u/${state.meta.id}/free`);
-  }
-}
 
 return { personView: personView };
 };

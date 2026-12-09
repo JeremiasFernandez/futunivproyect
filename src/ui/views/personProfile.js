@@ -2,16 +2,16 @@ import { personPowerButton } from '../powersParts.js';
 import { scratchCards } from '../traitDeckParts.js';
 import { isCoach } from '../../core/constants.js';
 import { coachProfile } from './coaches.js';
-import { h, confirmDialog } from '../dom.js';
+import { h } from '../dom.js';
 import { app } from '../app-context.js';
 import { universeShell } from '../shell.js';
+import { deletePerson } from '../personDelete.js';
 import { crest, emptyState, teamLink, roleLabel, playerCard, eloBar, posClass } from '../components.js';
 import { guard, moveWithChecks } from '../actions.js';
 import { openPersonForm, openMoveDialog } from '../forms.js';
 import { icon } from '../icons.js';
-import { removePerson } from '../../core/people.js';
 import { isPlayerRole, ROLES } from '../../core/constants.js';
-import { activeStintOf, teamOf, stintHistory, transfersOfPerson, incompleteAfterLeaving } from '../../core/selectors.js';
+import { activeStintOf, teamOf, stintHistory, transfersOfPerson } from '../../core/selectors.js';
 import { playerCareerPanel } from '../careerParts.js';
 import { historyIndex } from '../../core/statistics.js';
 import { lifeOf } from '../../core/lives.js';
@@ -157,15 +157,3 @@ export function personView(personId, tab) {
   return universeShell({ active: '', content: [banner, tabs, body] });
 }
 
-async function deletePerson(person) {
-  const state = app.session.state;
-  const warn = incompleteAfterLeaving(state, person.id);
-  const stint = activeStintOf(state, person.id);
-  const message = ['Se elimina del universo. Si ya tiene transferencias registradas, queda archivado para conservar la historia de los clubes.'];
-  if (warn) message.push(`Además, a ${state.teams.get(warn.teamId).name} le faltará ${warn.missing.join(' y ')}.`);
-  const ok = await confirmDialog({ title: `Eliminar a ${person.name}`, message, confirmLabel: 'Eliminar', danger: true });
-  if (!ok) return;
-  if (await guard(() => app.session.run((s) => removePerson(s, person.id)), 'Eliminado.')) {
-    app.go(stint ? `#/u/${state.meta.id}/team/${stint.teamId}/members` : `#/u/${state.meta.id}/free`);
-  }
-}
