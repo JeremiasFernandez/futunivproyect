@@ -3312,7 +3312,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.16.9';
+const APP_VERSION = '0.17.0';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -4456,6 +4456,13 @@ function createRng(seedText) {
 return { createRng: createRng };
 };
 __defs["core/press.js"] = function () {
+// Solo se guardan las últimas 200 noticias: las más viejas se borran (pesaban en cada guardado).
+const MAX_ARTICLES = 200;
+function trimNews(desk) {
+  const extra = (desk?.articles?.length ?? 0) - MAX_ARTICLES;
+  if (extra > 0) desk.articles.splice(0, extra);
+  return extra > 0;
+}
 function newsroom(state) {
   return state.meta.newsroom ??= {events:[], articles:[], dates:{}, countdown:0};
 }
@@ -4488,6 +4495,7 @@ function publish(state,key,category,title,body,teamId,personId=null,extra=null) 
   const desk=newsroom(state);
   if(desk.articles.some(item=>item.key===key)) return;
   desk.articles.push({key,category,title,body,teamId,personId,date:Date.now(),...rest,quiet:rest.quiet===false?false:!(fav||LOUD.has(category))});
+  trimNews(desk);
   state.touchMeta();
 }
 
@@ -4501,7 +4509,7 @@ function coachBulletin(state,stint,reason) {
     'La etapa de '+coach.name+' en la dirección técnica de '+club.name+' llegó a su fin.',club.id,coach.id,{minor:true});
 }
 
-return { newsroom: newsroom, isFavoriteNews: isFavoriteNews, publish: publish, coachBulletin: coachBulletin };
+return { MAX_ARTICLES: MAX_ARTICLES, trimNews: trimNews, newsroom: newsroom, isFavoriteNews: isFavoriteNews, publish: publish, coachBulletin: coachBulletin };
 };
 __defs["core/coachReputation.js"] = function () {
 const { DEFAULT_ELO } = __req("core/constants.js");
@@ -17442,7 +17450,7 @@ function openArticle(state,item){
 
 function watchBulletins(session){
   const state=session.state,desk=state.meta.newsroom;
-  let events=desk?.events.length??0,articles=desk?.articles.length??0;
+  let events=desk?.events.length??0,lastArticle=desk?.articles.at(-1)?.key;
   const rail=h('div',{class:'bulletin-rail','aria-label':'Avisos del universo'});
   const waiting=[],live=new Map(),eventAlerts=new Map(),alerted=new Set();
   document.body.append(rail);
@@ -17487,12 +17495,15 @@ function watchBulletins(session){
     const latest=state.meta.newsroom;if(!latest)return;
     for(const item of latest.events.slice(events))waiting.push({kind:'event',item});
     // Las noticias de partidos quedan en Noticias, pero solo avisan los de 8 o más y los clásicos.
-    for(const item of latest.articles.slice(articles)){
+    // Las noticias tienen tope (las viejas se borran): las nuevas son las que vienen después de la última vista.
+    const seen=lastArticle===undefined?-1:latest.articles.findIndex(a=>a.key===lastArticle);
+    const fresh=lastArticle!==undefined&&seen<0?[]:latest.articles.slice(seen+1);
+    for(const item of fresh){
       if(item.quiet || (item.matchId && !matchDeservesAlert(state,state.matches.get(item.matchId)))) continue;
       if(item.matchId){ if(alerted.has(item.matchId)) continue; alerted.add(item.matchId); } // un solo aviso por partido
       waiting.push({kind:'news',item});
     }
-    events=latest.events.length;articles=latest.articles.length;pump();
+    events=latest.events.length;lastArticle=latest.articles.at(-1)?.key;pump();
     for(const [el,item] of eventAlerts)if(item.answer&&!el.querySelector('[data-busy]'))dismiss(el);
   });
   return ()=>{off();bulletinPumps.get(session)?.delete(pump);for(const timer of live.values())clearTimeout(timer);waiting.length=0;rail.remove();};
@@ -21500,6 +21511,8 @@ class UniverseSession {
     this._listeners = new Set();
     this.status = 'saved'; // 'saved' | 'saving' | 'error'
     this.lastError = null;
+    this._lastTouch = { key: null, at: 0 };
+    this.onClosed = null;
   }
 
   get id() {
@@ -21517,9 +21530,12 @@ class UniverseSession {
     for (const fn of this._listeners) fn(status, error);
   }
 
-  // Ejecuta una operación de dominio (síncrona y validada) y guarda el resultado.
+  // Ejecuta una operación de dominio (síncrona y validada) y la guarda en segundo plano: la pantalla no espera
+  // a la base de datos. Si el guardado falla, el estado pasa a 'error' y los cambios quedan pendientes para reintentar.
+  // Antes de operar se espera el guardado anterior: así, ante un error inesperado, la recarga no pierde nada.
   // Las DomainError se lanzan antes de modificar nada; ante un error inesperado se recarga el estado guardado.
   async run(fn) {
+    await this._chain;
     let result;
     try {
       result = fn(this.state);
@@ -21527,7 +21543,7 @@ class UniverseSession {
       if (!(err instanceof DomainError)) await this._rollback();
       throw err;
     }
-    await this.flush();
+    this.flush().catch(() => {});
     return result;
   }
 
@@ -21543,7 +21559,12 @@ class UniverseSession {
     this._setStatus('saving');
     try {
       await this.backend.saveUniverse(this.id, changes);
-      await this.library.touch(this.id, this.state.meta.name, summary(this.state));
+      // La biblioteca (nombre, cantidades y "última vez") se actualiza solo si algo cambió o pasó un minuto.
+      const sum = summary(this.state), key = JSON.stringify([this.state.meta.name, sum]), now = Date.now();
+      if (key !== this._lastTouch.key || now - this._lastTouch.at > 60_000) {
+        await this.library.touch(this.id, this.state.meta.name, sum);
+        this._lastTouch = { key, at: now };
+      }
       // Al terminar una temporada, las viejas se archivan comprimidas (si falla, quedan guardadas sueltas).
       if (changes.put.seasons?.some((s) => s.status === 'finished')) await this.library.archiveOld?.(this.id, this.state).catch(() => 0);
       this._setStatus('saved');
@@ -21569,6 +21590,7 @@ class UniverseSession {
         await this.backend.closeUniverse?.(this.id);
       } finally {
         this._releaseLock();
+        this.onClosed?.();
       }
     }
   }
@@ -21589,6 +21611,7 @@ const { UniverseState, createUniverseMeta, STORES } = __req("core/state.js");
 const { SCHEMA_VERSION, DEFAULT_ELO, isPlayerRole } = __req("core/constants.js");
 const { summary } = __req("core/selectors.js");
 const { UniverseSession } = __req("storage/session.js");
+const { trimNews } = __req("core/press.js");
 const { packData, unpackData } = __req("storage/compact.js");
 const { seasonMatches } = __req("core/compQueries.js");
 
@@ -21642,11 +21665,13 @@ function migrate(data) {
 // Lista de universos y operaciones sobre ellos. Cada universo es una partida totalmente independiente.
 class Library {
   constructor(backend, now = () => Date.now()) {
+    this._open = new Map(); // universos abiertos en una sesión (id → sesión)
     this.backend = backend;
     this.now = now;
   }
 
   async list() {
+    await Promise.all([...this._open.values()].map((s) => s.flush().catch(() => {})));
     const entries = await this.backend.listLibrary();
     return entries.sort((a, b) => b.updatedAt - a.updatedAt);
   }
@@ -21676,6 +21701,8 @@ class Library {
       migrateYears(state);
       if (upgradedCoaches) fillVacancies(state);
       const lived = ensureLives(state);
+      const trimmed = trimNews(state.meta.newsroom);
+      if (trimmed) state.touchMeta();
       if (changed) {
         for(const c of state.competitions.values())state.put('competitions',c);
         for (const t of state.teams.values()) state.put('teams', t);
@@ -21689,7 +21716,9 @@ class Library {
         for (const m of state.matches.values()) if (m.report) state.put('matches', m);
       }
       const session = new UniverseSession({ backend: this.backend, library: this, state, releaseLock: release });
-      if (changed || upgradedCoaches || updatedSelections || lived || legacy) await session.flush();
+      if (changed || upgradedCoaches || updatedSelections || lived || legacy || trimmed) await session.flush();
+      this._open.set(id, session);
+      session.onClosed = () => { if (this._open.get(id) === session) this._open.delete(id); };
       await this.archiveOld(id, state).catch(() => 0); // si falla, los partidos siguen guardados sueltos
       return session;
     } catch (err) {
@@ -21755,13 +21784,20 @@ class Library {
   }
 
   // Copia exacta del universo (misma seed de simulación) con otra identidad.
+  // El guardado va en segundo plano: antes de leer un universo abierto desde la base, se espera lo pendiente.
+  async settled(id) {
+    await this._open.get(id)?.flush().catch(() => {});
+  }
+
   async duplicate(id, name) {
+    await this.settled(id);
     const data = await this.backend.loadUniverse(id);
     if (!data) throw new DomainError('No se encontró el universo.', 'UNIVERSE_NOT_FOUND');
     return this.saveCopy(data,cleanUniverseName(name ?? `${data.meta.name} (copia)`));
   }
 
   async exportGame(id) {
+    await this.settled(id);
     const data=await this.backend.loadUniverse(id);
     if(!data) throw new Error('No se encontró la partida.');
     return {format:'TuLigaza',version:1,data:packData(data)};
@@ -21841,6 +21877,8 @@ __defs["storage/idb.js"] = function () {
 const { STORES } = __req("core/state.js");
 const { packMatch, unpackMatch, gzipJson, gunzipJson, mergeArchived, rewriteArchives } = __req("storage/compact.js");
 
+// Partes pesadas del meta, guardadas en registros propios del almacén 'meta'.
+const HEAVY = ['initialSetup', 'newsroom'];
 const ARCHIVES = 'archives'; // temporadas viejas: todos sus partidos en un solo bloque comprimido
 
 const LIBRARY_DB = 'tuligaza-library';
@@ -21885,6 +21923,7 @@ function openDb(name, upgrade, version = 1, { create = true } = {}) {
 // Persistencia real: una base IndexedDB por universo (aislamiento total) + una base liviana con la lista.
 class IdbBackend {
   constructor() {
+    this._written = new Map(); // id del universo → partes pesadas ya escritas
     this._conns = new Map();
     this._lib = null;
   }
@@ -21979,14 +22018,14 @@ class IdbBackend {
     const db = await this._universe(id);
     if (!db) return null;
     const tx = db.transaction(['meta', ARCHIVES, ...STORES]);
-    const [rec, stores, archives] = await Promise.all([
+    const [rec, heavy, stores, archives] = await Promise.all([
       wrap(tx.objectStore('meta').get('universe')),
+      Promise.all(HEAVY.map((field) => wrap(tx.objectStore('meta').get(field)))),
       Promise.all(STORES.map(async (s) => [s, await wrap(tx.objectStore(s).getAll())])),
       wrap(tx.objectStore(ARCHIVES).getAll()),
     ]);
     if (!rec) return null;
-    const { key, ...meta } = rec;
-    const data = { meta, ...Object.fromEntries(stores) };
+    const data = { meta: this._fullMeta(id, rec, heavy), ...Object.fromEntries(stores) };
     // Partidos guardados con el formato viejo (sin comprimir): se avisan para convertirlos al abrir.
     const legacyMatches = data.matches.filter((m) => m.report && !m.report.$pk).length;
     data.matches = await mergeArchived(archives, data.matches);
@@ -22003,13 +22042,46 @@ class IdbBackend {
     const rewritten = gone.length ? await rewriteArchives(await wrap(db.transaction(ARCHIVES).objectStore(ARCHIVES).getAll()), gone) : [];
     const tx = db.transaction(['meta', ARCHIVES, ...STORES], 'readwrite');
     for (const a of rewritten) a.ids.length ? tx.objectStore(ARCHIVES).put(a) : tx.objectStore(ARCHIVES).delete(a.id);
-    if (changes.meta) tx.objectStore('meta').put({ key: 'universe', ...changes.meta });
+    // Lo pesado del meta (la foto del universo inicial y las noticias) va en registros aparte, que solo se
+    // reescriben cuando cambian: el resto del meta cambia en casi cada acción.
+    const written = this._heavy(id), pending = {};
+    if (changes.meta) {
+      const { initialSetup, newsroom, ...light } = changes.meta;
+      tx.objectStore('meta').put({ key: 'universe', ...light });
+      const current = { initialSetup, newsroom: newsroom ? JSON.stringify(newsroom) : undefined };
+      for (const field of HEAVY) {
+        // Sin la parte (por ejemplo, al renombrar con el meta liviano) no se toca lo guardado.
+        if (current[field] === undefined || current[field] === written[field]) continue;
+        tx.objectStore('meta').put({ key: field, value: field === 'newsroom' ? newsroom : initialSetup });
+        pending[field] = current[field];
+      }
+    }
     for (const s of STORES) {
       const store = tx.objectStore(s);
       for (const rec of changes.put[s] || []) store.put(s === 'matches' ? packMatch(rec) : rec);
       for (const rid of changes.del[s] || []) store.delete(rid);
     }
     await txDone(tx);
+    Object.assign(written, pending);
+  }
+
+  // Lo que ya está escrito de cada parte pesada (para no reescribirla si no cambió).
+  _heavy(id) {
+    if (!this._written.has(id)) this._written.set(id, {});
+    return this._written.get(id);
+  }
+
+  // Meta completo: el registro liviano más las partes pesadas. Los universos viejos las tenían adentro.
+  _fullMeta(id, rec, heavy) {
+    const { key, ...meta } = rec;
+    const written = this._heavy(id);
+    for (const [i, field] of HEAVY.entries()) {
+      const part = heavy[i];
+      if (part) meta[field] = part.value;
+      // Universo viejo con todo adentro: la primera vez que se guarde se separa.
+      written[field] = part ? (field === 'newsroom' ? JSON.stringify(part.value) : part.value) : undefined;
+    }
+    return meta;
   }
 
   async looseMatchIds(id) {
@@ -22366,6 +22438,10 @@ async function main() {
     else location.hash = hash;
   };
   window.addEventListener('hashchange', render);
+  // El guardado va en segundo plano: al salir o esconder la pestaña se termina de guardar lo pendiente.
+  const flushNow = () => { app.session?.flush().catch(() => {}); };
+  window.addEventListener('pagehide', flushNow);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });
   window.addEventListener('beforeunload', (e) => {
     if (app.session && app.session.status !== 'saved') {
       e.preventDefault();

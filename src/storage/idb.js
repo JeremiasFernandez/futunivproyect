@@ -1,6 +1,8 @@
 import { STORES } from '../core/state.js';
 import { packMatch, unpackMatch, gzipJson, gunzipJson, mergeArchived, rewriteArchives } from './compact.js';
 
+// Partes pesadas del meta, guardadas en registros propios del almacén 'meta'.
+const HEAVY = ['initialSetup', 'newsroom'];
 const ARCHIVES = 'archives'; // temporadas viejas: todos sus partidos en un solo bloque comprimido
 
 const LIBRARY_DB = 'tuligaza-library';
@@ -45,6 +47,7 @@ function openDb(name, upgrade, version = 1, { create = true } = {}) {
 // Persistencia real: una base IndexedDB por universo (aislamiento total) + una base liviana con la lista.
 export class IdbBackend {
   constructor() {
+    this._written = new Map(); // id del universo → partes pesadas ya escritas
     this._conns = new Map();
     this._lib = null;
   }
@@ -139,14 +142,14 @@ export class IdbBackend {
     const db = await this._universe(id);
     if (!db) return null;
     const tx = db.transaction(['meta', ARCHIVES, ...STORES]);
-    const [rec, stores, archives] = await Promise.all([
+    const [rec, heavy, stores, archives] = await Promise.all([
       wrap(tx.objectStore('meta').get('universe')),
+      Promise.all(HEAVY.map((field) => wrap(tx.objectStore('meta').get(field)))),
       Promise.all(STORES.map(async (s) => [s, await wrap(tx.objectStore(s).getAll())])),
       wrap(tx.objectStore(ARCHIVES).getAll()),
     ]);
     if (!rec) return null;
-    const { key, ...meta } = rec;
-    const data = { meta, ...Object.fromEntries(stores) };
+    const data = { meta: this._fullMeta(id, rec, heavy), ...Object.fromEntries(stores) };
     // Partidos guardados con el formato viejo (sin comprimir): se avisan para convertirlos al abrir.
     const legacyMatches = data.matches.filter((m) => m.report && !m.report.$pk).length;
     data.matches = await mergeArchived(archives, data.matches);
@@ -163,13 +166,46 @@ export class IdbBackend {
     const rewritten = gone.length ? await rewriteArchives(await wrap(db.transaction(ARCHIVES).objectStore(ARCHIVES).getAll()), gone) : [];
     const tx = db.transaction(['meta', ARCHIVES, ...STORES], 'readwrite');
     for (const a of rewritten) a.ids.length ? tx.objectStore(ARCHIVES).put(a) : tx.objectStore(ARCHIVES).delete(a.id);
-    if (changes.meta) tx.objectStore('meta').put({ key: 'universe', ...changes.meta });
+    // Lo pesado del meta (la foto del universo inicial y las noticias) va en registros aparte, que solo se
+    // reescriben cuando cambian: el resto del meta cambia en casi cada acción.
+    const written = this._heavy(id), pending = {};
+    if (changes.meta) {
+      const { initialSetup, newsroom, ...light } = changes.meta;
+      tx.objectStore('meta').put({ key: 'universe', ...light });
+      const current = { initialSetup, newsroom: newsroom ? JSON.stringify(newsroom) : undefined };
+      for (const field of HEAVY) {
+        // Sin la parte (por ejemplo, al renombrar con el meta liviano) no se toca lo guardado.
+        if (current[field] === undefined || current[field] === written[field]) continue;
+        tx.objectStore('meta').put({ key: field, value: field === 'newsroom' ? newsroom : initialSetup });
+        pending[field] = current[field];
+      }
+    }
     for (const s of STORES) {
       const store = tx.objectStore(s);
       for (const rec of changes.put[s] || []) store.put(s === 'matches' ? packMatch(rec) : rec);
       for (const rid of changes.del[s] || []) store.delete(rid);
     }
     await txDone(tx);
+    Object.assign(written, pending);
+  }
+
+  // Lo que ya está escrito de cada parte pesada (para no reescribirla si no cambió).
+  _heavy(id) {
+    if (!this._written.has(id)) this._written.set(id, {});
+    return this._written.get(id);
+  }
+
+  // Meta completo: el registro liviano más las partes pesadas. Los universos viejos las tenían adentro.
+  _fullMeta(id, rec, heavy) {
+    const { key, ...meta } = rec;
+    const written = this._heavy(id);
+    for (const [i, field] of HEAVY.entries()) {
+      const part = heavy[i];
+      if (part) meta[field] = part.value;
+      // Universo viejo con todo adentro: la primera vez que se guarde se separa.
+      written[field] = part ? (field === 'newsroom' ? JSON.stringify(part.value) : part.value) : undefined;
+    }
+    return meta;
   }
 
   async looseMatchIds(id) {

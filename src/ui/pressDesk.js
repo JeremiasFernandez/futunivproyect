@@ -42,7 +42,7 @@ function openArticle(state,item){
 
 export function watchBulletins(session){
   const state=session.state,desk=state.meta.newsroom;
-  let events=desk?.events.length??0,articles=desk?.articles.length??0;
+  let events=desk?.events.length??0,lastArticle=desk?.articles.at(-1)?.key;
   const rail=h('div',{class:'bulletin-rail','aria-label':'Avisos del universo'});
   const waiting=[],live=new Map(),eventAlerts=new Map(),alerted=new Set();
   document.body.append(rail);
@@ -87,12 +87,15 @@ export function watchBulletins(session){
     const latest=state.meta.newsroom;if(!latest)return;
     for(const item of latest.events.slice(events))waiting.push({kind:'event',item});
     // Las noticias de partidos quedan en Noticias, pero solo avisan los de 8 o más y los clásicos.
-    for(const item of latest.articles.slice(articles)){
+    // Las noticias tienen tope (las viejas se borran): las nuevas son las que vienen después de la última vista.
+    const seen=lastArticle===undefined?-1:latest.articles.findIndex(a=>a.key===lastArticle);
+    const fresh=lastArticle!==undefined&&seen<0?[]:latest.articles.slice(seen+1);
+    for(const item of fresh){
       if(item.quiet || (item.matchId && !matchDeservesAlert(state,state.matches.get(item.matchId)))) continue;
       if(item.matchId){ if(alerted.has(item.matchId)) continue; alerted.add(item.matchId); } // un solo aviso por partido
       waiting.push({kind:'news',item});
     }
-    events=latest.events.length;articles=latest.articles.length;pump();
+    events=latest.events.length;lastArticle=latest.articles.at(-1)?.key;pump();
     for(const [el,item] of eventAlerts)if(item.answer&&!el.querySelector('[data-busy]'))dismiss(el);
   });
   return ()=>{off();bulletinPumps.get(session)?.delete(pump);for(const timer of live.values())clearTimeout(timer);waiting.length=0;rail.remove();};

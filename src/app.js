@@ -206,6 +206,10 @@ async function main() {
     else location.hash = hash;
   };
   window.addEventListener('hashchange', render);
+  // El guardado va en segundo plano: al salir o esconder la pestaña se termina de guardar lo pendiente.
+  const flushNow = () => { app.session?.flush().catch(() => {}); };
+  window.addEventListener('pagehide', flushNow);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });
   window.addEventListener('beforeunload', (e) => {
     if (app.session && app.session.status !== 'saved') {
       e.preventDefault();

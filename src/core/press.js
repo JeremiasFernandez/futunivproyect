@@ -1,3 +1,10 @@
+// Solo se guardan las últimas 200 noticias: las más viejas se borran (pesaban en cada guardado).
+export const MAX_ARTICLES = 200;
+export function trimNews(desk) {
+  const extra = (desk?.articles?.length ?? 0) - MAX_ARTICLES;
+  if (extra > 0) desk.articles.splice(0, extra);
+  return extra > 0;
+}
 export function newsroom(state) {
   return state.meta.newsroom ??= {events:[], articles:[], dates:{}, countdown:0};
 }
@@ -30,6 +37,7 @@ export function publish(state,key,category,title,body,teamId,personId=null,extra
   const desk=newsroom(state);
   if(desk.articles.some(item=>item.key===key)) return;
   desk.articles.push({key,category,title,body,teamId,personId,date:Date.now(),...rest,quiet:rest.quiet===false?false:!(fav||LOUD.has(category))});
+  trimNews(desk);
   state.touchMeta();
 }
 

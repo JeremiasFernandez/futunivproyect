@@ -10,6 +10,7 @@ import { UniverseState, createUniverseMeta, STORES } from '../core/state.js';
 import { SCHEMA_VERSION, DEFAULT_ELO, isPlayerRole } from '../core/constants.js';
 import { summary } from '../core/selectors.js';
 import { UniverseSession } from './session.js';
+import { trimNews } from '../core/press.js';
 import { packData, unpackData } from './compact.js';
 import { seasonMatches } from '../core/compQueries.js';
 
@@ -63,11 +64,13 @@ function migrate(data) {
 // Lista de universos y operaciones sobre ellos. Cada universo es una partida totalmente independiente.
 export class Library {
   constructor(backend, now = () => Date.now()) {
+    this._open = new Map(); // universos abiertos en una sesión (id → sesión)
     this.backend = backend;
     this.now = now;
   }
 
   async list() {
+    await Promise.all([...this._open.values()].map((s) => s.flush().catch(() => {})));
     const entries = await this.backend.listLibrary();
     return entries.sort((a, b) => b.updatedAt - a.updatedAt);
   }
@@ -97,6 +100,8 @@ export class Library {
       migrateYears(state);
       if (upgradedCoaches) fillVacancies(state);
       const lived = ensureLives(state);
+      const trimmed = trimNews(state.meta.newsroom);
+      if (trimmed) state.touchMeta();
       if (changed) {
         for(const c of state.competitions.values())state.put('competitions',c);
         for (const t of state.teams.values()) state.put('teams', t);
@@ -110,7 +115,9 @@ export class Library {
         for (const m of state.matches.values()) if (m.report) state.put('matches', m);
       }
       const session = new UniverseSession({ backend: this.backend, library: this, state, releaseLock: release });
-      if (changed || upgradedCoaches || updatedSelections || lived || legacy) await session.flush();
+      if (changed || upgradedCoaches || updatedSelections || lived || legacy || trimmed) await session.flush();
+      this._open.set(id, session);
+      session.onClosed = () => { if (this._open.get(id) === session) this._open.delete(id); };
       await this.archiveOld(id, state).catch(() => 0); // si falla, los partidos siguen guardados sueltos
       return session;
     } catch (err) {
@@ -176,13 +183,20 @@ export class Library {
   }
 
   // Copia exacta del universo (misma seed de simulación) con otra identidad.
+  // El guardado va en segundo plano: antes de leer un universo abierto desde la base, se espera lo pendiente.
+  async settled(id) {
+    await this._open.get(id)?.flush().catch(() => {});
+  }
+
   async duplicate(id, name) {
+    await this.settled(id);
     const data = await this.backend.loadUniverse(id);
     if (!data) throw new DomainError('No se encontró el universo.', 'UNIVERSE_NOT_FOUND');
     return this.saveCopy(data,cleanUniverseName(name ?? `${data.meta.name} (copia)`));
   }
 
   async exportGame(id) {
+    await this.settled(id);
     const data=await this.backend.loadUniverse(id);
     if(!data) throw new Error('No se encontró la partida.');
     return {format:'TuLigaza',version:1,data:packData(data)};

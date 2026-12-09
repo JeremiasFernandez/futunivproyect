@@ -96,8 +96,10 @@ test('una operación inválida no deja cambios a medias ni guarda nada', async (
   const { backend, entry, session } = await newSession();
   const t = await session.run((s) => createTeam(s, { name: 'Club' }));
   await session.run((s) => createPerson(s, { name: 'DT', role: 'dt', teamId: t.id }));
+  await session.flush();
   const before = JSON.stringify(await backend.loadUniverse(entry.id));
   await assert.rejects(() => session.run((s) => createPerson(s, { name: 'DT2', role: 'dt', teamId: t.id })), { code: 'DT_EXISTS' });
+  await session.flush();
   assert.equal(JSON.stringify(await backend.loadUniverse(entry.id)), before);
 });
 
@@ -105,11 +107,31 @@ test('si el guardado falla, los cambios quedan pendientes y se reintentan', asyn
   const { backend, entry, session } = await newSession();
   const original = backend.saveUniverse.bind(backend);
   backend.saveUniverse = async () => { throw new Error('disco lleno'); };
-  await assert.rejects(() => session.run((s) => createTeam(s, { name: 'Pendiente' })), /disco lleno/);
+  // La operación vale igual: el guardado va en segundo plano y queda en error.
+  await session.run((s) => createTeam(s, { name: 'Pendiente' }));
+  await assert.rejects(() => session.flush(), /disco lleno/);
   assert.equal(session.status, 'error');
   backend.saveUniverse = original;
   await session.flush();
   assert.equal(session.status, 'saved');
   const saved = await backend.loadUniverse(entry.id);
   assert.equal(saved.teams.length, 1);
+});
+
+test('noticias: solo quedan las últimas 200 (también al abrir un universo viejo)', async () => {
+  const { publish, newsroom, MAX_ARTICLES } = await import('../src/core/press.js');
+  const { library, entry, session } = await newSession();
+  await session.run((s) => { for (let i = 0; i < 250; i++) publish(s, 'n' + i, 'Figuras', 'Noticia ' + i, 'Cuerpo', null); });
+  const desk = newsroom(session.state);
+  assert.equal(MAX_ARTICLES, 200);
+  assert.equal(desk.articles.length, 200);
+  assert.equal(desk.articles[0].key, 'n50', 'se borraron las 50 más viejas');
+  assert.equal(desk.articles.at(-1).key, 'n249');
+  // Un universo guardado antes del tope, con 300 noticias: al abrirlo quedan 200.
+  await session.run((s) => { for (let i = 0; i < 100; i++) newsroom(s).articles.push({ key: 'viejo' + i, title: 'x', body: 'x' }); s.touchMeta(); });
+  await session.close();
+  const reopened = await library.open(entry.id);
+  assert.equal(newsroom(reopened.state).articles.length, 200);
+  assert.equal(newsroom(reopened.state).articles.at(-1).key, 'viejo99');
+  await reopened.close();
 });
