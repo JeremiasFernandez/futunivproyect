@@ -3309,7 +3309,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.16.3';
+const APP_VERSION = '0.16.4';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -7448,6 +7448,12 @@ const { publish } = __req("core/press.js");
 // 2. Interinos: cuando echan a un DT, agarra el equipo un ídolo retirado del club o el ayudante de campo.
 //    Después de 5 partidos la directiva decide: si sumó bien lo confirma; si no, vuelve a su lugar.
 // 3. Si el mercado se queda sin DT libres para las vacantes, aparecen DT nuevos.
+//    Con la opción "DTs nuevos" en "Nunca", el juego no inventa a nadie: solo están los que cargaste y los ex jugadores.
+
+const COACH_CREATION = { needed: 'Solo si faltan', never: 'Nunca' };
+const coachCreation = (state) => (state.meta.config.coachCreation === 'never' ? 'never' : 'needed');
+// Los DT que cargó el usuario (ni inventados por el juego ni ex jugadores) tienen prioridad en el mercado.
+const userCoach = (person) => !person.generatedCoach && !person.playerRole;
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const INTERIM_MATCHES = 5;
@@ -7512,6 +7518,7 @@ function becomeCoach(state, person, { teamId = null, interim = false, seq = stat
 function newCoach(state, rng, { teamId = null } = {}) {
   const person = createPerson(state, { name: youthName(state, rng), role: 'dt', teamId, coachElo: 460 + rng.int(61) });
   person.coachRep = 450 + rng.int(351);
+  person.generatedCoach = true;
   const life = coachLifeOf(state, person);
   life.age = 32 + rng.int(16);
   state.put('persons', person);
@@ -7530,7 +7537,7 @@ function makeInterim(state, stint, seq) {
 }
 
 // Después de un despido o una renuncia: un ídolo retirado del club (si hay y acepta) o el ayudante.
-function appointInterim(state, teamId, seq) {
+function appointInterim(state, teamId, seq, { force = false } = {}) {
   const team = state.teams.get(teamId);
   if (!team || team.archived || team.soloPlayerId || activeCoachOf(state, teamId)) return null;
   const rng = createRng(`${state.meta.seed}|interino|${teamId}|${seq}`);
@@ -7541,6 +7548,9 @@ function appointInterim(state, teamId, seq) {
     becomeCoach(state, idol, { teamId, interim: true, seq });
     return idol;
   }
+  // El ayudante inventado es el último recurso: solo si no queda ningún DT libre y el universo deja crear DT.
+  // force: ya se probó con todos los libres y a este club no le sirve ninguno (por plata, por ejemplo).
+  if (coachCreation(state) === 'never' || (!force && freeCoaches(state).length)) return null;
   const person = newCoach(state, rng);
   const stint = openStint(state, person, teamId, 'signing');
   recordTransfer(state, { personId: person.id, role: 'dt', fromTeamId: null, toTeamId: teamId, kind: 'signing' });
@@ -7548,6 +7558,10 @@ function appointInterim(state, teamId, seq) {
   makeInterim(state, stint, seq);
   stint.contract.interim.assistant = true;
   return person;
+}
+
+function freeCoaches(state) {
+  return [...state.persons.values()].filter((p) => isCoach(p) && !p.archived && !p.retired && !activeStintOf(state, p.id));
 }
 
 function activeCoachOf(state, teamId) {
@@ -7610,12 +7624,12 @@ function retiredToCoaches(state, match, season) {
 // Si hay más vacantes que DT libres, llegan DT nuevos al mercado.
 function refillCoachMarket(state, vacancies, free) {
   const missing = vacancies - free;
-  if (missing <= 0) return [];
+  if (missing <= 0 || coachCreation(state) === 'never') return [];
   const rng = createRng(`${state.meta.seed}|nuevos-dt|${state.meta.seq}`);
   return Array.from({ length: missing }, () => newCoach(state, rng));
 }
 
-return { becomeCoach: becomeCoach, newCoach: newCoach, appointInterim: appointInterim, interimMatch: interimMatch, retiredToCoaches: retiredToCoaches, refillCoachMarket: refillCoachMarket };
+return { COACH_CREATION: COACH_CREATION, coachCreation: coachCreation, userCoach: userCoach, becomeCoach: becomeCoach, newCoach: newCoach, appointInterim: appointInterim, freeCoaches: freeCoaches, interimMatch: interimMatch, retiredToCoaches: retiredToCoaches, refillCoachMarket: refillCoachMarket };
 };
 __defs["core/years.js"] = function () {
 const { DomainError } = __req("core/errors.js");
@@ -7774,7 +7788,7 @@ const { supporters } = __req("core/prestige.js");
 const { importanceOf } = __req("core/importance.js");
 const { coachLifeOf, coachTrait, coachMilestone, coachTitle, ageCoaches, feticheFollows, originClub, migrateCoachLives } = __req("core/coachLife.js");
 const { movePerson } = __req("core/transfers.js");
-const { appointInterim, interimMatch, refillCoachMarket } = __req("core/coachOrigins.js");
+const { appointInterim, interimMatch, refillCoachMarket, userCoach } = __req("core/coachOrigins.js");
 const { bondIndex } = __req("core/lives.js");
 const { yearOf } = __req("core/years.js");
 const { isCup, cupGoal, cupReached, cupGap } = __req("core/coachGoals.js");
@@ -7833,7 +7847,7 @@ function fillVacancies(state) {
     const team=queue[i];
     if (!vacant(team)) continue;
     const r=rank(team.id), target=wantedReputation(r);
-    let best=null, cheapest=null;
+    let best=null, cheapest=null, anyone=null;
     for (const p of free) {
       if (taken.has(p.id)) continue;
       const last=state.index().stintsByPerson.get(p.id)?.at(-1);
@@ -7842,26 +7856,33 @@ function fillVacancies(state) {
       // Un DT recién echado (o que renunció) se toma un respiro antes de volver a firmar.
       if ((last?.endReason==='dismissed' || last?.endReason==='resigned') && waiting<12) continue;
       const rep=reputationOf(state,p);
+      // Último recurso antes de inventar un DT: cualquier libre aunque cobre de más
+      // (un grande igual no apuesta por un debutante inventado por el juego).
+      const greenhorn=r<0.25 && seasoned && p.generatedCoach && (coachLifeOf(state,p).played ?? 0)<ROOKIE_GAMES;
+      if (!greenhorn && (!anyone || rep<anyone.rep)) anyone={p,rep};
       if (!canAfford(state,team,coachSalary(rep))) continue;
       if (!cheapest || rep<cheapest.rep) cheapest={p,rep};
       const home=coachTrait(state,p,'hijoDelClub') && originClub(state,p.id)===team.id;
       if (!home && rep>target+600+Math.min(waiting,300)*2) continue; // "es poco club para mí"
       const played=coachLifeOf(state,p).played ?? 0;
       const idol=home || bondIndex(p.life?.bonds?.[team.id] ?? 0)>=6;
-      const rookie=seasoned && played<ROOKIE_GAMES && !idol;
+      // Los DT que cargó el usuario nunca cuentan como debutantes y van primero en la lista de cada club.
+      const mine=userCoach(p);
+      const rookie=seasoned && played<ROOKIE_GAMES && !idol && !mine;
       if (rookie && r<0.25) continue; // un grande no apuesta por un debutante
       const score=Math.abs(rep-target)/500+rng.next()*0.42-Math.min(waiting/500,0.2)
-        -Math.min(played,200)/1000+(rookie && r<0.5 ? 0.5 : 0);
+        -Math.min(played,200)/1000+(rookie && r<0.5 ? 0.5 : 0)-(mine ? 0.6 : 0);
       if (!best || score<best.score) best={p,rep,score};
     }
     if (r<0.25 && (best || (seasoned && hadCoach.has(team.id)))) {
       const poach=poachCandidate(state,team,r,best?.rep??0,ranks,rng);
       if (poach) { queue.push(state.teams.get(poach.teamId)); continue; }
     }
-    // Sin nadie que le sirva, un grande pone un interino (un ídolo retirado o el ayudante) antes que un debutante.
+    // Sin nadie que le sirva, un grande pone un interino (ídolo retirado; el ayudante solo si no queda ningún DT libre) antes que un debutante.
     if (!best && r<0.25 && seasoned && hadCoach.has(team.id) && appointInterim(state,team.id,state.meta.seq)) continue;
-    const pick=best ?? cheapest;
-    if (!pick) continue;
+    const pick=best ?? cheapest ?? anyone;
+    // No queda ningún libre: el ayudante de campo agarra el equipo (si el universo deja crear DT).
+    if (!pick) { if (hadCoach.has(team.id)) appointInterim(state,team.id,state.meta.seq,{force:true}); continue; }
     hireCoach(state,pick.p.id,team.id);
     taken.add(pick.p.id);
     if (reputationLevel(pick.rep).min>=2000 && r<0.25)
@@ -8199,11 +8220,8 @@ function closeCoachSeason(state,season) {
     if (coach && isCoach(coach)) coachTitle(state,coach,{...title,competitionId:title.competitionId ?? season.competitionId},season.finishedSeq ?? state.meta.seq);
   }
   pickCoachOfSeason(state,season);
-  // Si se retiraron DT por edad y el mercado quedó con menos de 4 libres, llegan DT nuevos.
-  if (ageCoaches(state,season).length) {
-    const free=[...state.persons.values()].filter(p=>isCoach(p) && !p.archived && !p.retired && !activeStintOf(state,p.id)).length;
-    refillCoachMarket(state,4,free);
-  }
+  // Los que se retiran por edad dejan su vacante: fillVacancies la cubre y solo inventa DT si no queda ninguno libre.
+  ageCoaches(state,season);
   retireIdleCoaches(state);
   state.put('seasons',season);
 }
@@ -10834,6 +10852,7 @@ const { h, openModal, toast, replace } = __req("ui/dom.js");
 const { app } = __req("ui/app-context.js");
 const { COACH_STABILITY, MATCH_BALANCE, matchBalance } = __req("core/simulation.js");
 const { DEPARTURE_RATES, DEPARTURE_MODES, departureRate, departureMode } = __req("core/decisions.js");
+const { COACH_CREATION, coachCreation } = __req("core/coachOrigins.js");
 const { sfx } = __req("ui/sound.js");
 const { icon } = __req("ui/icons.js");
 const { openCredits } = __req("ui/credits.js");
@@ -10980,7 +10999,9 @@ function peopleTab(state) {
         configToggle(state, 'retirement', 'Retiro por edad', { on: (v) => v === true }))),
     group('Técnicos',
       option('Estabilidad de los técnicos', 'Qué tan seguido hay renuncias y despidos.',
-        select('Estabilidad de los técnicos', Object.entries(COACH_STABILITY), state.meta.config.coachStability ?? 'normal', (v) => saveUniverse((s) => { s.meta.config.coachStability = v; })))),
+        select('Estabilidad de los técnicos', Object.entries(COACH_STABILITY), state.meta.config.coachStability ?? 'normal', (v) => saveUniverse((s) => { s.meta.config.coachStability = v; }))),
+      option('DTs nuevos', 'Los DT que cargaste vos van primero cuando un club busca técnico. "Solo si faltan": el juego inventa un DT únicamente cuando no queda ninguno libre. "Nunca": no aparece ningún DT inventado; las vacantes se cubren con los DT que ya existen y con ex jugadores, y si no hay nadie el club espera.',
+        select('DTs nuevos', Object.entries(COACH_CREATION), coachCreation(state), (v) => saveUniverse((s) => { s.meta.config.coachCreation = v; })))),
   ];
 }
 

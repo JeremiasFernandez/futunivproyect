@@ -3,6 +3,7 @@ import { h, openModal, toast, replace } from './dom.js';
 import { app } from './app-context.js';
 import { COACH_STABILITY, MATCH_BALANCE, matchBalance } from '../core/simulation.js';
 import { DEPARTURE_RATES, DEPARTURE_MODES, departureRate, departureMode } from '../core/decisions.js';
+import { COACH_CREATION, coachCreation } from '../core/coachOrigins.js';
 import { sfx } from './sound.js';
 import { icon } from './icons.js';
 import { openCredits } from './credits.js';
@@ -149,7 +150,9 @@ function peopleTab(state) {
         configToggle(state, 'retirement', 'Retiro por edad', { on: (v) => v === true }))),
     group('Técnicos',
       option('Estabilidad de los técnicos', 'Qué tan seguido hay renuncias y despidos.',
-        select('Estabilidad de los técnicos', Object.entries(COACH_STABILITY), state.meta.config.coachStability ?? 'normal', (v) => saveUniverse((s) => { s.meta.config.coachStability = v; })))),
+        select('Estabilidad de los técnicos', Object.entries(COACH_STABILITY), state.meta.config.coachStability ?? 'normal', (v) => saveUniverse((s) => { s.meta.config.coachStability = v; }))),
+      option('DTs nuevos', 'Los DT que cargaste vos van primero cuando un club busca técnico. "Solo si faltan": el juego inventa un DT únicamente cuando no queda ninguno libre. "Nunca": no aparece ningún DT inventado; las vacantes se cubren con los DT que ya existen y con ex jugadores, y si no hay nadie el club espera.',
+        select('DTs nuevos', Object.entries(COACH_CREATION), coachCreation(state), (v) => saveUniverse((s) => { s.meta.config.coachCreation = v; })))),
   ];
 }
 

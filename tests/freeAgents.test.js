@@ -90,13 +90,49 @@ test('un grande con historia no le da el banco a un DT debutante', async () => {
   const ranks = gloryRanks(s);
   const giant = teams.find((t) => ranks.get(t.id) === 0);
   releasePerson(s, headCoachOf(s, giant.id).id);
+  // Un debutante inventado por el juego: el grande no lo quiere.
   const rookie = createPerson(s, { name: 'Novato', role: 'dt' });
-  rookie.coachRep = 2400; s.put('persons', rookie);
+  rookie.coachRep = 2400; rookie.generatedCoach = true; s.put('persons', rookie);
   fillVacancies(s);
   const now = headCoachOf(s, giant.id);
   assert.ok(now, 'el grande tiene DT (interino o robado)');
   assert.notEqual(now.id, rookie.id);
   assert.ok(coaches.length);
+});
+
+test('los DT que carga el usuario no cuentan como debutantes y van antes que los inventados', async () => {
+  const { session } = await newSession(); const s = session.state;
+  s.meta.config.coachStability = 'off';
+  s.meta.config.economy = false;
+  const teams = [700, 560, 450, 330, 250, 200].map((elo, i) => fullTeam(s, 'Club ' + i, elo));
+  teams.forEach((t, i) => createPerson(s, { name: 'DT ' + i, role: 'dt', teamId: t.id }));
+  const season = league(s, teams);
+  startSeason(s, season.id);
+  while (s.seasons.get(season.id).status === 'active') simulateMatchday(s, season.id);
+  const ranks = gloryRanks(s);
+  const giant = teams.find((t) => ranks.get(t.id) === 0);
+  releasePerson(s, headCoachOf(s, giant.id).id);
+  const invented = createPerson(s, { name: 'Inventado', role: 'dt' });
+  invented.generatedCoach = true; invented.coachRep = 2400; s.put('persons', invented);
+  const friend = createPerson(s, { name: 'Mi amigo', role: 'dt' });
+  friend.coachRep = 2400; s.put('persons', friend);
+  const before = s.persons.size;
+  fillVacancies(s);
+  assert.equal(headCoachOf(s, giant.id)?.id, friend.id);
+  assert.equal(s.persons.size, before, 'no se inventó ningún DT');
+});
+
+test('DTs nuevos en "Nunca": no aparece nadie inventado, ni ayudantes ni mercado', async () => {
+  const O = await import('../src/core/coachOrigins.js');
+  const { session } = await newSession(); const s = session.state;
+  s.meta.config.coachCreation = 'never';
+  const team = fullTeam(s, 'Club');
+  const before = s.persons.size;
+  assert.equal(O.appointInterim(s, team.id, s.meta.seq), null);
+  assert.deepEqual(O.refillCoachMarket(s, 5, 0), []);
+  assert.equal(s.persons.size, before);
+  s.meta.config.coachCreation = 'needed';
+  assert.equal(O.refillCoachMarket(s, 2, 0).length, 2);
 });
 
 test('un DT creado sin carrera no arranca como Prestigioso', async () => {

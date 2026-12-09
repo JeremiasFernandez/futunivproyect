@@ -108,6 +108,10 @@ test('interinos y ex jugadores que pasan a DT', async () => {
   assert.equal(player.role, 'dt'); assert.equal(player.retired, false); assert.equal(player.playerRole, 'delantero');
   assert.ok(player.coachRep >= 650 && coachLifeOf(s, player).age >= 37);
   assert.ok(coachLifeOf(s, player).milestones.some((m) => /Colgó los botines/.test(m.text)));
+  // El ayudante solo aparece si no queda ningún DT libre: el ex jugador consigue club antes.
+  assert.equal(O.appointInterim(s, team.id, s.meta.seq), null);
+  const { openStint } = await import('../src/core/stints.js');
+  openStint(s, player, fullTeam(s, 'Banco').id, 'signing');
   // Interino: el ayudante agarra el equipo; con buenos resultados lo confirman.
   const interim = O.appointInterim(s, team.id, s.meta.seq);
   const stint = activeStintOf(s, interim.id);

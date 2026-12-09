@@ -14,6 +14,12 @@ import { publish } from './press.js';
 // 2. Interinos: cuando echan a un DT, agarra el equipo un ídolo retirado del club o el ayudante de campo.
 //    Después de 5 partidos la directiva decide: si sumó bien lo confirma; si no, vuelve a su lugar.
 // 3. Si el mercado se queda sin DT libres para las vacantes, aparecen DT nuevos.
+//    Con la opción "DTs nuevos" en "Nunca", el juego no inventa a nadie: solo están los que cargaste y los ex jugadores.
+
+export const COACH_CREATION = { needed: 'Solo si faltan', never: 'Nunca' };
+export const coachCreation = (state) => (state.meta.config.coachCreation === 'never' ? 'never' : 'needed');
+// Los DT que cargó el usuario (ni inventados por el juego ni ex jugadores) tienen prioridad en el mercado.
+export const userCoach = (person) => !person.generatedCoach && !person.playerRole;
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const INTERIM_MATCHES = 5;
@@ -78,6 +84,7 @@ export function becomeCoach(state, person, { teamId = null, interim = false, seq
 export function newCoach(state, rng, { teamId = null } = {}) {
   const person = createPerson(state, { name: youthName(state, rng), role: 'dt', teamId, coachElo: 460 + rng.int(61) });
   person.coachRep = 450 + rng.int(351);
+  person.generatedCoach = true;
   const life = coachLifeOf(state, person);
   life.age = 32 + rng.int(16);
   state.put('persons', person);
@@ -96,7 +103,7 @@ function makeInterim(state, stint, seq) {
 }
 
 // Después de un despido o una renuncia: un ídolo retirado del club (si hay y acepta) o el ayudante.
-export function appointInterim(state, teamId, seq) {
+export function appointInterim(state, teamId, seq, { force = false } = {}) {
   const team = state.teams.get(teamId);
   if (!team || team.archived || team.soloPlayerId || activeCoachOf(state, teamId)) return null;
   const rng = createRng(`${state.meta.seed}|interino|${teamId}|${seq}`);
@@ -107,6 +114,9 @@ export function appointInterim(state, teamId, seq) {
     becomeCoach(state, idol, { teamId, interim: true, seq });
     return idol;
   }
+  // El ayudante inventado es el último recurso: solo si no queda ningún DT libre y el universo deja crear DT.
+  // force: ya se probó con todos los libres y a este club no le sirve ninguno (por plata, por ejemplo).
+  if (coachCreation(state) === 'never' || (!force && freeCoaches(state).length)) return null;
   const person = newCoach(state, rng);
   const stint = openStint(state, person, teamId, 'signing');
   recordTransfer(state, { personId: person.id, role: 'dt', fromTeamId: null, toTeamId: teamId, kind: 'signing' });
@@ -114,6 +124,10 @@ export function appointInterim(state, teamId, seq) {
   makeInterim(state, stint, seq);
   stint.contract.interim.assistant = true;
   return person;
+}
+
+export function freeCoaches(state) {
+  return [...state.persons.values()].filter((p) => isCoach(p) && !p.archived && !p.retired && !activeStintOf(state, p.id));
 }
 
 function activeCoachOf(state, teamId) {
@@ -176,7 +190,7 @@ export function retiredToCoaches(state, match, season) {
 // Si hay más vacantes que DT libres, llegan DT nuevos al mercado.
 export function refillCoachMarket(state, vacancies, free) {
   const missing = vacancies - free;
-  if (missing <= 0) return [];
+  if (missing <= 0 || coachCreation(state) === 'never') return [];
   const rng = createRng(`${state.meta.seed}|nuevos-dt|${state.meta.seq}`);
   return Array.from({ length: missing }, () => newCoach(state, rng));
 }
