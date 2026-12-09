@@ -7455,6 +7455,8 @@ const { publish } = __req("core/press.js");
 
 const COACH_CREATION = { needed: 'Solo si faltan', never: 'Nunca' };
 const coachCreation = (state) => (state.meta.config.coachCreation === 'never' ? 'never' : 'needed');
+// "Ex jugadores como DT": con No, ningún retirado se vuelve DT (ni al retirarse ni como interino ídolo).
+const exPlayerCoaches = (state) => state.meta.config.exPlayerCoaches !== false;
 // Los DT que cargó el usuario (ni inventados por el juego ni ex jugadores) tienen prioridad en el mercado.
 const userCoach = (person) => !person.generatedCoach && !person.playerRole;
 
@@ -7544,7 +7546,7 @@ function appointInterim(state, teamId, seq, { force = false } = {}) {
   const team = state.teams.get(teamId);
   if (!team || team.archived || team.soloPlayerId || activeCoachOf(state, teamId)) return null;
   const rng = createRng(`${state.meta.seed}|interino|${teamId}|${seq}`);
-  const idols = [...state.persons.values()].filter((p) => p.retired && !p.archived && isPlayerRole(p.role) && p.life
+  const idols = !exPlayerCoaches(state) ? [] : [...state.persons.values()].filter((p) => p.retired && !p.archived && isPlayerRole(p.role) && p.life
     && bondIndex(p.life.bonds?.[teamId] ?? 0) >= 6 && (p.life.age ?? 99) <= 62);
   if (idols.length && rng.next() < 0.5) {
     const idol = idols.sort((a, b) => (b.life.bonds[teamId] ?? 0) - (a.life.bonds[teamId] ?? 0))[0];
@@ -7602,6 +7604,7 @@ function interimMatch(state, stint, margin, seq) {
 
 // Al cerrar una liga: algunos de los que se retiraron esa temporada se vuelven DT.
 function retiredToCoaches(state, match, season) {
+  if (!exPlayerCoaches(state)) return [];
   if (season.status !== 'finished' || season.structure?.kind !== 'league' || lastPlayedId(state, season) !== match.id) return [];
   const out = [];
   // Freno: si ya sobran DT libres (tantos como clubes), solo se animan los ídolos y los líderes, y menos.
@@ -7632,7 +7635,7 @@ function refillCoachMarket(state, vacancies, free) {
   return Array.from({ length: missing }, () => newCoach(state, rng));
 }
 
-return { COACH_CREATION: COACH_CREATION, coachCreation: coachCreation, userCoach: userCoach, becomeCoach: becomeCoach, newCoach: newCoach, appointInterim: appointInterim, freeCoaches: freeCoaches, interimMatch: interimMatch, retiredToCoaches: retiredToCoaches, refillCoachMarket: refillCoachMarket };
+return { COACH_CREATION: COACH_CREATION, coachCreation: coachCreation, exPlayerCoaches: exPlayerCoaches, userCoach: userCoach, becomeCoach: becomeCoach, newCoach: newCoach, appointInterim: appointInterim, freeCoaches: freeCoaches, interimMatch: interimMatch, retiredToCoaches: retiredToCoaches, refillCoachMarket: refillCoachMarket };
 };
 __defs["core/years.js"] = function () {
 const { DomainError } = __req("core/errors.js");
@@ -10863,7 +10866,7 @@ const { h, openModal, toast, replace } = __req("ui/dom.js");
 const { app } = __req("ui/app-context.js");
 const { COACH_STABILITY, MATCH_BALANCE, matchBalance } = __req("core/simulation.js");
 const { DEPARTURE_RATES, DEPARTURE_MODES, departureRate, departureMode } = __req("core/decisions.js");
-const { COACH_CREATION, coachCreation } = __req("core/coachOrigins.js");
+const { COACH_CREATION, coachCreation, exPlayerCoaches } = __req("core/coachOrigins.js");
 const { coachRetirementOn } = __req("core/coachLife.js");
 const { sfx } = __req("ui/sound.js");
 const { icon } = __req("ui/icons.js");
@@ -11014,6 +11017,8 @@ function peopleTab(state) {
         select('Estabilidad de los técnicos', Object.entries(COACH_STABILITY), state.meta.config.coachStability ?? 'normal', (v) => saveUniverse((s) => { s.meta.config.coachStability = v; }))),
       option('DTs nuevos', 'Los DT que cargaste vos van primero cuando un club busca técnico. "Solo si faltan": el juego inventa un DT únicamente cuando no queda ninguno libre. "Nunca": no aparece ningún DT inventado; las vacantes se cubren con los DT que ya existen y con ex jugadores, y si no hay nadie el club espera.',
         select('DTs nuevos', Object.entries(COACH_CREATION), coachCreation(state), (v) => saveUniverse((s) => { s.meta.config.coachCreation = v; }))),
+      option('Ex jugadores como DT', 'Algunos jugadores que se retiran se vuelven DT, y un ídolo retirado puede agarrar su club como interino. Con "No", ningún retirado pasa a ser DT.',
+        select('Ex jugadores como DT', [['yes', 'Sí'], ['no', 'No']], exPlayerCoaches(state) ? 'yes' : 'no', (v) => saveUniverse((s) => { s.meta.config.exPlayerCoaches = v === 'yes'; }))),
       option('Retiro de técnicos', 'Desde los 64 años un DT puede dejar la dirección técnica, y a los 72 ya se retiraron todos. También se retiran los que pasan muchos años sin club. Apagado: ningún DT se retira, aunque los jugadores sí. Independiente del retiro de jugadores.',
         toggle('Retiro de técnicos', coachRetirementOn(state.meta.config), (value) => saveUniverse((s) => { s.meta.config.coachRetirement = value; })))),
   ];

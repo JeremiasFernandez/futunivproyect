@@ -162,3 +162,33 @@ test('la paciencia sin ganar depende de la grandeza: el más grande echa a los 5
   assert.equal(winlessLimit(s, teams[19].id, 'steady'), 7);
   assert.equal(winlessLimit(s, teams[0].id, 'off'), null);
 });
+
+test('Ex jugadores como DT: con "No" ningún retirado se vuelve DT; con "Sí" sigue igual', async () => {
+  const { appointInterim, retiredToCoaches } = await import('../src/core/coachOrigins.js');
+  const { lifeOf, retireNow } = await import('../src/core/lives.js');
+  const setup = async (value) => {
+    const { session } = await newSession();
+    const s = session.state;
+    if (value !== undefined) s.meta.config.exPlayerCoaches = value;
+    s.meta.config.coachCreation = 'never';
+    const team = fullTeam(s, 'Club Ídolo', 500, 6);
+    const idol = s.persons.get([...s.stints.values()].find((st) => st.teamId === team.id).personId);
+    lifeOf(s, idol).age = 40;
+    lifeOf(s, idol).bonds[team.id] = 1e6;
+    retireNow(s, idol, lifeOf(s, idol));
+    return { s, team, idol };
+  };
+  // "No": ni interino ídolo en ningún intento, ni conversión al cerrar la liga.
+  const off = await setup(false);
+  for (let seq = 0; seq < 40; seq++) assert.equal(appointInterim(off.s, off.team.id, seq), null);
+  assert.equal(off.idol.retired, true);
+  assert.notEqual(off.idol.role, 'dt');
+  assert.deepEqual(retiredToCoaches(off.s, {}, {}), []);
+  // "Sí" (o sin configurar): el ídolo agarra el club en algún intento.
+  const on = await setup(undefined);
+  let took = null;
+  for (let seq = 0; seq < 40 && !took; seq++) took = appointInterim(on.s, on.team.id, seq);
+  assert.equal(took?.id, on.idol.id);
+  assert.equal(on.idol.role, 'dt');
+  assert.equal(headCoachOf(on.s, on.team.id)?.id ?? activeStintOf(on.s, on.idol.id)?.personId, on.idol.id);
+});

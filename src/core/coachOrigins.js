@@ -18,6 +18,8 @@ import { publish } from './press.js';
 
 export const COACH_CREATION = { needed: 'Solo si faltan', never: 'Nunca' };
 export const coachCreation = (state) => (state.meta.config.coachCreation === 'never' ? 'never' : 'needed');
+// "Ex jugadores como DT": con No, ningún retirado se vuelve DT (ni al retirarse ni como interino ídolo).
+export const exPlayerCoaches = (state) => state.meta.config.exPlayerCoaches !== false;
 // Los DT que cargó el usuario (ni inventados por el juego ni ex jugadores) tienen prioridad en el mercado.
 export const userCoach = (person) => !person.generatedCoach && !person.playerRole;
 
@@ -107,7 +109,7 @@ export function appointInterim(state, teamId, seq, { force = false } = {}) {
   const team = state.teams.get(teamId);
   if (!team || team.archived || team.soloPlayerId || activeCoachOf(state, teamId)) return null;
   const rng = createRng(`${state.meta.seed}|interino|${teamId}|${seq}`);
-  const idols = [...state.persons.values()].filter((p) => p.retired && !p.archived && isPlayerRole(p.role) && p.life
+  const idols = !exPlayerCoaches(state) ? [] : [...state.persons.values()].filter((p) => p.retired && !p.archived && isPlayerRole(p.role) && p.life
     && bondIndex(p.life.bonds?.[teamId] ?? 0) >= 6 && (p.life.age ?? 99) <= 62);
   if (idols.length && rng.next() < 0.5) {
     const idol = idols.sort((a, b) => (b.life.bonds[teamId] ?? 0) - (a.life.bonds[teamId] ?? 0))[0];
@@ -165,6 +167,7 @@ export function interimMatch(state, stint, margin, seq) {
 
 // Al cerrar una liga: algunos de los que se retiraron esa temporada se vuelven DT.
 export function retiredToCoaches(state, match, season) {
+  if (!exPlayerCoaches(state)) return [];
   if (season.status !== 'finished' || season.structure?.kind !== 'league' || lastPlayedId(state, season) !== match.id) return [];
   const out = [];
   // Freno: si ya sobran DT libres (tantos como clubes), solo se animan los ídolos y los líderes, y menos.

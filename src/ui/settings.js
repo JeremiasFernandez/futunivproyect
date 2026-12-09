@@ -3,7 +3,7 @@ import { h, openModal, toast, replace } from './dom.js';
 import { app } from './app-context.js';
 import { COACH_STABILITY, MATCH_BALANCE, matchBalance } from '../core/simulation.js';
 import { DEPARTURE_RATES, DEPARTURE_MODES, departureRate, departureMode } from '../core/decisions.js';
-import { COACH_CREATION, coachCreation } from '../core/coachOrigins.js';
+import { COACH_CREATION, coachCreation, exPlayerCoaches } from '../core/coachOrigins.js';
 import { coachRetirementOn } from '../core/coachLife.js';
 import { sfx } from './sound.js';
 import { icon } from './icons.js';
@@ -154,6 +154,8 @@ function peopleTab(state) {
         select('Estabilidad de los técnicos', Object.entries(COACH_STABILITY), state.meta.config.coachStability ?? 'normal', (v) => saveUniverse((s) => { s.meta.config.coachStability = v; }))),
       option('DTs nuevos', 'Los DT que cargaste vos van primero cuando un club busca técnico. "Solo si faltan": el juego inventa un DT únicamente cuando no queda ninguno libre. "Nunca": no aparece ningún DT inventado; las vacantes se cubren con los DT que ya existen y con ex jugadores, y si no hay nadie el club espera.',
         select('DTs nuevos', Object.entries(COACH_CREATION), coachCreation(state), (v) => saveUniverse((s) => { s.meta.config.coachCreation = v; }))),
+      option('Ex jugadores como DT', 'Algunos jugadores que se retiran se vuelven DT, y un ídolo retirado puede agarrar su club como interino. Con "No", ningún retirado pasa a ser DT.',
+        select('Ex jugadores como DT', [['yes', 'Sí'], ['no', 'No']], exPlayerCoaches(state) ? 'yes' : 'no', (v) => saveUniverse((s) => { s.meta.config.exPlayerCoaches = v === 'yes'; }))),
       option('Retiro de técnicos', 'Desde los 64 años un DT puede dejar la dirección técnica, y a los 72 ya se retiraron todos. También se retiran los que pasan muchos años sin club. Apagado: ningún DT se retira, aunque los jugadores sí. Independiente del retiro de jugadores.',
         toggle('Retiro de técnicos', coachRetirementOn(state.meta.config), (value) => saveUniverse((s) => { s.meta.config.coachRetirement = value; })))),
   ];
