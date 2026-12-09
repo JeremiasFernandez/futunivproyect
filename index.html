@@ -3312,7 +3312,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.16.8';
+const APP_VERSION = '0.16.9';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -3831,12 +3831,18 @@ function soloEloDelta(elo, opponentElo, goalsFor, goalsAgainst, rating) {
   return round2(64 * (performance - expected));
 }
 
+// Cambia cada vez que se mueve el ELO de un jugador: la media por ranking (prestige.js) lo usa para saber
+// cuándo volver a ordenar a todos.
+let playerEloVersion = 0;
+const playerEloStamp = () => playerEloVersion;
+
 // Única función que modifica un ELO. kind: 'team' | 'player'.
 function adjustElo(state, kind, id, delta) {
   const rec = kind === 'team' ? state.teams.get(id) : state.persons.get(id);
   if (!rec || typeof rec.elo !== 'number') throw new DomainError('No se puede ajustar el ELO de esa entidad.', 'BAD_ELO_TARGET');
   if (!Number.isFinite(delta)) throw new DomainError('Cambio de ELO inválido.', 'BAD_ELO');
   rec.elo = Math.max(0, round2(rec.elo + delta));
+  if (kind !== 'team') playerEloVersion++;
   state.put(kind === 'team' ? 'teams' : 'persons', rec);
   return rec.elo;
 }
@@ -3853,7 +3859,7 @@ function eloLevel(elo) {
 }
 
 
-return { shownTeamElo: shownTeamElo, shownTeamEloDelta: shownTeamEloDelta, expectedScore: expectedScore, teamEloDelta: teamEloDelta, playerEloDelta: playerEloDelta, soloEloDelta: soloEloDelta, adjustElo: adjustElo, applyEloChanges: applyEloChanges, eloLevel: eloLevel };
+return { shownTeamElo: shownTeamElo, shownTeamEloDelta: shownTeamEloDelta, expectedScore: expectedScore, teamEloDelta: teamEloDelta, playerEloDelta: playerEloDelta, soloEloDelta: soloEloDelta, playerEloStamp: playerEloStamp, adjustElo: adjustElo, applyEloChanges: applyEloChanges, eloLevel: eloLevel };
 };
 __defs["core/statistics.js"] = function () {
 const { shownTeamElo } = __req("core/elo.js");
@@ -5745,6 +5751,8 @@ __defs["core/prestige.js"] = function () {
 const { teamOf } = __req("core/selectors.js");
 const { teamFanLevel } = __req("core/fans.js");
 const { importanceOf } = __req("core/importance.js");
+const { isPlayerRole, DEFAULT_ELO } = __req("core/constants.js");
+const { playerEloStamp } = __req("core/elo.js");
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const prestigeOf = state => state.meta.federationPrestige ?? 1;
 
@@ -5767,8 +5775,67 @@ function playerMedia(elo, prestige, solo = false) {
   }
   return clamp(Math.round(100 * clamp(elo / 1000, 0, 1) * (0.82 + 0.18 * progress)), 1, 100);
 }
-function mediaOf(state, player, prestige = prestigeOf(state)) {
-  return playerMedia(player.elo, prestige, teamOf(state, player.id)?.soloPlayerId === player.id);
+// ---------- Media por ranking ----------
+// Cambio del 09/12/2026: antes la media era el ELO dividido 10 (con techo en 1000), y como el ELO de todos
+// sube y baja junto, más de la mitad terminaba con la misma media tope. Ahora sale del puesto del jugador
+// entre todos los del universo ordenados por ELO: el 1.º tiene 93, el 5.º 90, el 25.º 80, la mitad de la
+// tabla 55 y el último 30 (en universos de menos de 250 jugadores los cortes del 5.º y el 25.º se achican).
+// Los empatados comparten el puesto del medio: en un universo recién creado todos andan por 55.
+// El prestigio de la federación achica toda la escala, como antes (con prestigio 1 el mejor tiene 76).
+// Los clubes de jugador único siguen con su propia escala (playerMedia con solo).
+const prestigeScale = (prestige) => 0.82 + 0.18 * (prestige - 1) / 99;
+
+const TOP_MEDIA = 93;
+function rankMedia(rank, total) {
+  if (total <= 1) return TOP_MEDIA;
+  const k = Math.min(1, total / 250);
+  const top5 = Math.max(1.5, 5 * k), top25 = Math.max(top5 + 1, 25 * k);
+  if (rank <= 1) return TOP_MEDIA;
+  if (rank <= top5) return TOP_MEDIA - (TOP_MEDIA - 90) * Math.log(rank) / Math.log(top5);
+  if (rank <= top25) return 90 - 10 * Math.log(rank / top5) / Math.log(top25 / top5);
+  const p = clamp((rank - top25) / Math.max(1, total - top25), 0, 1);
+  return 80 - 50 * p ** 0.85;
+}
+
+const pools = new WeakMap();
+// ELO de todos los jugadores activos (sin los de clubes de jugador único), de mayor a menor.
+function eloPool(state) {
+  const key = `${state.meta.seq}|${state.persons.size}|${state.teams.size}|${playerEloStamp()}`;
+  const hit = pools.get(state);
+  if (hit?.key === key) return hit.elos;
+  const solo = new Set();
+  for (const t of state.teams.values()) if (t.soloPlayerId && !t.archived) solo.add(t.soloPlayerId);
+  const elos = [];
+  for (const p of state.persons.values()) if (isPlayerRole(p.role) && !p.retired && !p.archived && !solo.has(p.id)) elos.push(p.elo ?? DEFAULT_ELO);
+  elos.sort((a, b) => b - a);
+  pools.set(state, { key, elos });
+  return elos;
+}
+// Primer índice de la lista (de mayor a menor) cuyo valor cumple ok.
+function firstIndex(elos, ok) {
+  let lo = 0, hi = elos.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (ok(elos[mid])) hi = mid; else lo = mid + 1; }
+  return lo;
+}
+// Media de un jugador con este ELO en el universo de hoy.
+function relativeMedia(state, elo, prestige = prestigeOf(state)) {
+  const elos = eloPool(state);
+  if (!elos.length) return playerMedia(elo, prestige);
+  const value = elo ?? DEFAULT_ELO;
+  const higher = firstIndex(elos, (e) => e <= value), equal = firstIndex(elos, (e) => e < value) - higher;
+  const total = elos.length + (equal ? 0 : 1);
+  return clamp(Math.round(rankMedia(higher + (equal + 1) / 2, total) * prestigeScale(prestige)), 1, 100);
+}
+// La media de un jugador del montón (la mitad de la tabla): la referencia de la simulación.
+function middleMedia(state, prestige = prestigeOf(state)) {
+  const total = Math.max(1, eloPool(state).length);
+  return Math.round(rankMedia((total + 1) / 2, total) * prestigeScale(prestige));
+}
+
+function mediaOf(state, player, prestige = prestigeOf(state), team) {
+  const club = team === undefined ? teamOf(state, player.id) : team;
+  if (club?.soloPlayerId === player.id) return playerMedia(player.elo, prestige, true);
+  return relativeMedia(state, player.elo, prestige);
 }
 function mediaBand(value) {
   if(value<=20)return 'purple';
@@ -5805,7 +5872,7 @@ function seasonGain(clubs) {
   return Math.min(1,Math.max(0.1,clubs/24));
 }
 
-return { prestigeOf: prestigeOf, orderedHonors: orderedHonors, playerMedia: playerMedia, mediaOf: mediaOf, mediaBand: mediaBand, fanTarget: fanTarget, supporters: supporters, evolveFans: evolveFans, setPrestige: setPrestige, seasonGain: seasonGain };
+return { prestigeOf: prestigeOf, orderedHonors: orderedHonors, playerMedia: playerMedia, TOP_MEDIA: TOP_MEDIA, rankMedia: rankMedia, relativeMedia: relativeMedia, middleMedia: middleMedia, mediaOf: mediaOf, mediaBand: mediaBand, fanTarget: fanTarget, supporters: supporters, evolveFans: evolveFans, setPrestige: setPrestige, seasonGain: seasonGain };
 };
 __defs["ui/brand.js"] = function () {
 // Logos de la marca (Futuniv). Se embeben en el bundle para que el index.html siga siendo un solo archivo.
@@ -5893,7 +5960,7 @@ return { clubLifeEnabled: clubLifeEnabled, CLUB_DNA: CLUB_DNA, hasDna: hasDna, P
 };
 __defs["core/economy.js"] = function () {
 const { isPlayerRole } = __req("core/constants.js");
-const { prestigeOf, playerMedia, supporters } = __req("core/prestige.js");
+const { prestigeOf, playerMedia, relativeMedia, supporters } = __req("core/prestige.js");
 const { membersOf, teamOf } = __req("core/selectors.js");
 const { fansOf, fanLevelIndex, shiftFans } = __req("core/fans.js");
 const { seasonTitles } = __req("core/titles.js");
@@ -5950,7 +6017,7 @@ function playerValue(state, player, { team, prestige = prestigeOf(state) } = {})
   if (!player || player.retired || !isPlayerRole(player.role)) return 0;
   const club = team === undefined ? teamOf(state, player.id) : team;
   const solo = !!club && club.soloPlayerId === player.id;
-  const media = playerMedia(player.elo ?? 500, prestige, solo);
+  const media = solo ? playerMedia(player.elo ?? 500, prestige, true) : relativeMedia(state, player.elo, prestige);
   let value = 50_000 * Math.exp(0.065 * media);
   const life = player.life;
   if (!solo) value *= ageFactor(life?.age);
@@ -7870,7 +7937,7 @@ function fillVacancies(state) {
       const greenhorn=r<0.25 && seasoned && p.generatedCoach && (coachLifeOf(state,p).played ?? 0)<ROOKIE_GAMES;
       if (!greenhorn && (!anyone || rep<anyone.rep)) anyone={p,rep};
       if (!canAfford(state,team,coachSalary(rep))) continue;
-      if (!cheapest || rep<cheapest.rep) cheapest={p,rep};
+      if (!greenhorn && (!cheapest || rep<cheapest.rep)) cheapest={p,rep};
       const home=coachTrait(state,p,'hijoDelClub') && originClub(state,p.id)===team.id;
       if (!home && rep>target+600+Math.min(waiting,300)*2) continue; // "es poco club para mí"
       const played=coachLifeOf(state,p).played ?? 0;
@@ -10489,7 +10556,7 @@ return { getSeason: getSeason, createSeason: createSeason, setSeasonParticipants
 __defs["core/simulation.js"] = function () {
 const { canUseSuperAyudin, aidWeight } = __req("core/ayudin.js");
 const { stadiumCapacity } = __req("core/clubTraits.js");
-const { supporters, evolveFans, playerMedia, prestigeOf } = __req("core/prestige.js");
+const { supporters, evolveFans, playerMedia, prestigeOf, relativeMedia, middleMedia } = __req("core/prestige.js");
 const { coachSnapshot, fillVacancies, tacticalEdge } = __req("core/coaches.js");
 const { rivalryType, derbyDelta } = __req("core/rivalries.js");
 const { DEFAULT_ELO, GOALKEEPER, HOME_ADVANTAGE_ELO, isPlayerRole } = __req("core/constants.js");
@@ -10754,9 +10821,9 @@ function simulateMatch(state, matchId) {
   }
   const federation=prestigeOf(state);
   // La media del jugador inclina su nota: los mejores suelen calificar más alto y los flojos más bajo.
-  // Se mide contra la media de un jugador recién creado (ELO inicial), que no recibe ni suma ni resta.
-  const baseMedia=playerMedia(DEFAULT_ELO, federation);
-  const mediaEdge=(p)=>clamp(MEDIA_RATING_WEIGHT*(playerMedia(p.eloBefore, federation)-baseMedia), -MEDIA_RATING_CAP, MEDIA_RATING_CAP);
+  // Se mide contra la media de un jugador de la mitad de la tabla del universo, que no recibe ni suma ni resta.
+  const baseMedia=middleMedia(state, federation);
+  const mediaEdge=(p)=>clamp(MEDIA_RATING_WEIGHT*(relativeMedia(state, p.eloBefore, federation)-baseMedia), -MEDIA_RATING_CAP, MEDIA_RATING_CAP);
   for (const [side, opponent] of [[home, away], [away, home]]) {
     const soloId = state.teams.get(side.teamId).soloPlayerId;
     for (const p of side.players) {
@@ -10806,10 +10873,14 @@ function simulateMatch(state, matchId) {
         ? soloEloDelta(p.eloBefore, average, side.stats.goals, opponent.stats.goals, p.rating)
         : agedEloChange(state.persons.get(p.id)?.life?.age, playerEloDelta({ elo: p.eloBefore, opponentAvgElo: average, matchRating: p.rating, minutes: p.minutes }));
       p.eloAfter = adjustElo(state, 'player', p.id, change);
-      // Mismo cálculo que mediaOf, sin reconstruir el índice de pertenencias después de cada cambio de ELO.
-      p.mediaAfter=playerMedia(p.eloAfter, federation, state.teams.get(side.teamId).soloPlayerId === p.id);
     }
     side.coach = match.coaches[side === home ? 0 : 1];
+  }
+  // La media depende del ranking de todos: se calcula cuando ya se movió el ELO de los dos planteles.
+  // Mismo cálculo que mediaOf, sin reconstruir el índice de pertenencias.
+  for (const side of sides) {
+    const solo = state.teams.get(side.teamId).soloPlayerId;
+    for (const p of side.players) p.mediaAfter = solo === p.id ? playerMedia(p.eloAfter, federation, true) : relativeMedia(state, p.eloAfter, federation);
   }
   return match;
 }

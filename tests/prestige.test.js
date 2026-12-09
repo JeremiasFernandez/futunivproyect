@@ -7,7 +7,7 @@ import {simulateMatchday} from '../src/core/simulation.js';
 import {createPerson} from '../src/core/people.js';
 import {movePerson} from '../src/core/transfers.js';
 import {adjustElo} from '../src/core/elo.js';
-import {playerMedia,mediaBand,mediaOf,fanTarget,supporters,setPrestige,prestigeOf} from '../src/core/prestige.js';
+import {playerMedia,mediaBand,mediaOf,fanTarget,supporters,setPrestige,prestigeOf,middleMedia,rankMedia} from '../src/core/prestige.js';
 
 test('Calibración de Media y seguidores, extremos y umbrales de color',()=>{
   for(const elo of [0,200,500,800,1000,16000]){
@@ -33,11 +33,12 @@ test('Dos ligas, traspaso, partido, cierre, exportación y reapertura',async()=>
     for(const v of [0,101,NaN])assert.throws(()=>setPrestige(s,v));
     setPrestige(s,100);
     const seasons=leagues.map((l,i)=>startSeason(s,createSeason(s,l.id,{participantIds:clubs.slice(2*i,2*i+2).map(t=>t.id)}).id));
-    assert.equal(mediaOf(s,p),50);
+    // Todos con el mismo ELO: comparten la mitad de la tabla.
+    assert.equal(mediaOf(s,p),middleMedia(s));
     movePerson(s,p.id,clubs[2].id);
-    assert.equal(mediaOf(s,p),50);
+    assert.equal(mediaOf(s,p),middleMedia(s));
     adjustElo(s,'player',p.id,100);
-    assert.equal(mediaOf(s,p),60);
+    assert.equal(mediaOf(s,p),93,'el mejor del universo');
     const before=p.elo;
     const report=simulateMatchday(s,seasons[1].id)[0].report;
     assert(report.attendance>0);
@@ -46,7 +47,7 @@ test('Dos ligas, traspaso, partido, cierre, exportación y reapertura',async()=>
     assert.equal(log.eloAfter,p.elo);
     const fans=supporters(s,clubs[2]);
     setPrestige(s,1);
-    assert(mediaOf(s,p)<60);
+    assert(mediaOf(s,p)<93);
     assert(Math.abs(supporters(s,clubs[2])-fans)<=1+fans*.025);
     while(seasons[0].status==='active')simulateMatchday(s,seasons[0].id);
     assert.equal(prestigeOf(s),1.1);
@@ -101,4 +102,24 @@ test('La Media individual distingue ELO altos en una federación de prestigio ba
   const values=[1000,1200,1500,2000].map(elo=>playerMedia(elo,2,true));
   assert.equal(new Set(values).size,4);
   assert.ok(values.every((value,i)=>value<55 && (!i || value>values[i-1])));
+});
+
+test('Media por ranking: el mejor 93, el 5.º 90, el 25.º 80, la mitad ~55 y el último 30; nunca se amontonan arriba', async () => {
+  assert.equal(rankMedia(1, 800), 93);
+  assert.equal(Math.round(rankMedia(5, 800)), 90);
+  assert.equal(Math.round(rankMedia(25, 800)), 80);
+  assert.ok(Math.abs(rankMedia(400, 800) - 55) <= 3);
+  assert.equal(Math.round(rankMedia(800, 800)), 30);
+  const { session } = await newSession(); const s = session.state;
+  setPrestige(s, 100);
+  const teams = Array.from({ length: 30 }, (_, i) => fullTeam(s, 'C' + i, 500, 9));
+  const players = [...s.persons.values()].filter((p) => p.role !== 'dt');
+  // Aunque casi todos tengan el ELO por las nubes, la media sigue repartida.
+  players.forEach((p, i) => adjustElo(s, 'player', p.id, 2000 + i));
+  const medias = players.map((p) => mediaOf(s, p)).sort((a, b) => b - a);
+  assert.equal(medias[0], 93);
+  assert.ok(medias.filter((m) => m >= 90).length <= 6, '90+ solo para los ~5 mejores');
+  assert.ok(medias.filter((m) => m >= 80).length <= 26, '80+ solo para los ~25 mejores');
+  assert.ok(medias.at(-1) <= 31);
+  assert.ok(teams.length === 30);
 });

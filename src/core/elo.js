@@ -48,12 +48,18 @@ export function soloEloDelta(elo, opponentElo, goalsFor, goalsAgainst, rating) {
   return round2(64 * (performance - expected));
 }
 
+// Cambia cada vez que se mueve el ELO de un jugador: la media por ranking (prestige.js) lo usa para saber
+// cuándo volver a ordenar a todos.
+let playerEloVersion = 0;
+export const playerEloStamp = () => playerEloVersion;
+
 // Única función que modifica un ELO. kind: 'team' | 'player'.
 export function adjustElo(state, kind, id, delta) {
   const rec = kind === 'team' ? state.teams.get(id) : state.persons.get(id);
   if (!rec || typeof rec.elo !== 'number') throw new DomainError('No se puede ajustar el ELO de esa entidad.', 'BAD_ELO_TARGET');
   if (!Number.isFinite(delta)) throw new DomainError('Cambio de ELO inválido.', 'BAD_ELO');
   rec.elo = Math.max(0, round2(rec.elo + delta));
+  if (kind !== 'team') playerEloVersion++;
   state.put(kind === 'team' ? 'teams' : 'persons', rec);
   return rec.elo;
 }

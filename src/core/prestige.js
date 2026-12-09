@@ -1,6 +1,8 @@
 import { teamOf } from './selectors.js';
 import { teamFanLevel } from './fans.js';
 import { importanceOf } from './importance.js';
+import { isPlayerRole, DEFAULT_ELO } from './constants.js';
+import { playerEloStamp } from './elo.js';
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 export const prestigeOf = state => state.meta.federationPrestige ?? 1;
 
@@ -23,8 +25,67 @@ export function playerMedia(elo, prestige, solo = false) {
   }
   return clamp(Math.round(100 * clamp(elo / 1000, 0, 1) * (0.82 + 0.18 * progress)), 1, 100);
 }
-export function mediaOf(state, player, prestige = prestigeOf(state)) {
-  return playerMedia(player.elo, prestige, teamOf(state, player.id)?.soloPlayerId === player.id);
+// ---------- Media por ranking ----------
+// Cambio del 09/12/2026: antes la media era el ELO dividido 10 (con techo en 1000), y como el ELO de todos
+// sube y baja junto, más de la mitad terminaba con la misma media tope. Ahora sale del puesto del jugador
+// entre todos los del universo ordenados por ELO: el 1.º tiene 93, el 5.º 90, el 25.º 80, la mitad de la
+// tabla 55 y el último 30 (en universos de menos de 250 jugadores los cortes del 5.º y el 25.º se achican).
+// Los empatados comparten el puesto del medio: en un universo recién creado todos andan por 55.
+// El prestigio de la federación achica toda la escala, como antes (con prestigio 1 el mejor tiene 76).
+// Los clubes de jugador único siguen con su propia escala (playerMedia con solo).
+const prestigeScale = (prestige) => 0.82 + 0.18 * (prestige - 1) / 99;
+
+export const TOP_MEDIA = 93;
+export function rankMedia(rank, total) {
+  if (total <= 1) return TOP_MEDIA;
+  const k = Math.min(1, total / 250);
+  const top5 = Math.max(1.5, 5 * k), top25 = Math.max(top5 + 1, 25 * k);
+  if (rank <= 1) return TOP_MEDIA;
+  if (rank <= top5) return TOP_MEDIA - (TOP_MEDIA - 90) * Math.log(rank) / Math.log(top5);
+  if (rank <= top25) return 90 - 10 * Math.log(rank / top5) / Math.log(top25 / top5);
+  const p = clamp((rank - top25) / Math.max(1, total - top25), 0, 1);
+  return 80 - 50 * p ** 0.85;
+}
+
+const pools = new WeakMap();
+// ELO de todos los jugadores activos (sin los de clubes de jugador único), de mayor a menor.
+function eloPool(state) {
+  const key = `${state.meta.seq}|${state.persons.size}|${state.teams.size}|${playerEloStamp()}`;
+  const hit = pools.get(state);
+  if (hit?.key === key) return hit.elos;
+  const solo = new Set();
+  for (const t of state.teams.values()) if (t.soloPlayerId && !t.archived) solo.add(t.soloPlayerId);
+  const elos = [];
+  for (const p of state.persons.values()) if (isPlayerRole(p.role) && !p.retired && !p.archived && !solo.has(p.id)) elos.push(p.elo ?? DEFAULT_ELO);
+  elos.sort((a, b) => b - a);
+  pools.set(state, { key, elos });
+  return elos;
+}
+// Primer índice de la lista (de mayor a menor) cuyo valor cumple ok.
+function firstIndex(elos, ok) {
+  let lo = 0, hi = elos.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (ok(elos[mid])) hi = mid; else lo = mid + 1; }
+  return lo;
+}
+// Media de un jugador con este ELO en el universo de hoy.
+export function relativeMedia(state, elo, prestige = prestigeOf(state)) {
+  const elos = eloPool(state);
+  if (!elos.length) return playerMedia(elo, prestige);
+  const value = elo ?? DEFAULT_ELO;
+  const higher = firstIndex(elos, (e) => e <= value), equal = firstIndex(elos, (e) => e < value) - higher;
+  const total = elos.length + (equal ? 0 : 1);
+  return clamp(Math.round(rankMedia(higher + (equal + 1) / 2, total) * prestigeScale(prestige)), 1, 100);
+}
+// La media de un jugador del montón (la mitad de la tabla): la referencia de la simulación.
+export function middleMedia(state, prestige = prestigeOf(state)) {
+  const total = Math.max(1, eloPool(state).length);
+  return Math.round(rankMedia((total + 1) / 2, total) * prestigeScale(prestige));
+}
+
+export function mediaOf(state, player, prestige = prestigeOf(state), team) {
+  const club = team === undefined ? teamOf(state, player.id) : team;
+  if (club?.soloPlayerId === player.id) return playerMedia(player.elo, prestige, true);
+  return relativeMedia(state, player.elo, prestige);
 }
 export function mediaBand(value) {
   if(value<=20)return 'purple';

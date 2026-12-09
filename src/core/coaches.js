@@ -91,7 +91,7 @@ export function fillVacancies(state) {
       const greenhorn=r<0.25 && seasoned && p.generatedCoach && (coachLifeOf(state,p).played ?? 0)<ROOKIE_GAMES;
       if (!greenhorn && (!anyone || rep<anyone.rep)) anyone={p,rep};
       if (!canAfford(state,team,coachSalary(rep))) continue;
-      if (!cheapest || rep<cheapest.rep) cheapest={p,rep};
+      if (!greenhorn && (!cheapest || rep<cheapest.rep)) cheapest={p,rep};
       const home=coachTrait(state,p,'hijoDelClub') && originClub(state,p.id)===team.id;
       if (!home && rep>target+600+Math.min(waiting,300)*2) continue; // "es poco club para mí"
       const played=coachLifeOf(state,p).played ?? 0;

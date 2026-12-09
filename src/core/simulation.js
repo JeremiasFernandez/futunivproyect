@@ -1,6 +1,6 @@
 import { canUseSuperAyudin, aidWeight } from './ayudin.js';
 import { stadiumCapacity } from './clubTraits.js';
-import { supporters, evolveFans, playerMedia, prestigeOf } from './prestige.js';
+import { supporters, evolveFans, playerMedia, prestigeOf, relativeMedia, middleMedia } from './prestige.js';
 import { coachSnapshot, fillVacancies, tacticalEdge } from './coaches.js';
 import { rivalryType, derbyDelta } from './rivalries.js';
 import { DEFAULT_ELO, GOALKEEPER, HOME_ADVANTAGE_ELO, isPlayerRole } from './constants.js';
@@ -265,9 +265,9 @@ export function simulateMatch(state, matchId) {
   }
   const federation=prestigeOf(state);
   // La media del jugador inclina su nota: los mejores suelen calificar más alto y los flojos más bajo.
-  // Se mide contra la media de un jugador recién creado (ELO inicial), que no recibe ni suma ni resta.
-  const baseMedia=playerMedia(DEFAULT_ELO, federation);
-  const mediaEdge=(p)=>clamp(MEDIA_RATING_WEIGHT*(playerMedia(p.eloBefore, federation)-baseMedia), -MEDIA_RATING_CAP, MEDIA_RATING_CAP);
+  // Se mide contra la media de un jugador de la mitad de la tabla del universo, que no recibe ni suma ni resta.
+  const baseMedia=middleMedia(state, federation);
+  const mediaEdge=(p)=>clamp(MEDIA_RATING_WEIGHT*(relativeMedia(state, p.eloBefore, federation)-baseMedia), -MEDIA_RATING_CAP, MEDIA_RATING_CAP);
   for (const [side, opponent] of [[home, away], [away, home]]) {
     const soloId = state.teams.get(side.teamId).soloPlayerId;
     for (const p of side.players) {
@@ -317,10 +317,14 @@ export function simulateMatch(state, matchId) {
         ? soloEloDelta(p.eloBefore, average, side.stats.goals, opponent.stats.goals, p.rating)
         : agedEloChange(state.persons.get(p.id)?.life?.age, playerEloDelta({ elo: p.eloBefore, opponentAvgElo: average, matchRating: p.rating, minutes: p.minutes }));
       p.eloAfter = adjustElo(state, 'player', p.id, change);
-      // Mismo cálculo que mediaOf, sin reconstruir el índice de pertenencias después de cada cambio de ELO.
-      p.mediaAfter=playerMedia(p.eloAfter, federation, state.teams.get(side.teamId).soloPlayerId === p.id);
     }
     side.coach = match.coaches[side === home ? 0 : 1];
+  }
+  // La media depende del ranking de todos: se calcula cuando ya se movió el ELO de los dos planteles.
+  // Mismo cálculo que mediaOf, sin reconstruir el índice de pertenencias.
+  for (const side of sides) {
+    const solo = state.teams.get(side.teamId).soloPlayerId;
+    for (const p of side.players) p.mediaAfter = solo === p.id ? playerMedia(p.eloAfter, federation, true) : relativeMedia(state, p.eloAfter, federation);
   }
   return match;
 }

@@ -1,5 +1,5 @@
 import { isPlayerRole } from './constants.js';
-import { prestigeOf, playerMedia, supporters } from './prestige.js';
+import { prestigeOf, playerMedia, relativeMedia, supporters } from './prestige.js';
 import { membersOf, teamOf } from './selectors.js';
 import { fansOf, fanLevelIndex, shiftFans } from './fans.js';
 import { seasonTitles } from './titles.js';
@@ -56,7 +56,7 @@ export function playerValue(state, player, { team, prestige = prestigeOf(state) 
   if (!player || player.retired || !isPlayerRole(player.role)) return 0;
   const club = team === undefined ? teamOf(state, player.id) : team;
   const solo = !!club && club.soloPlayerId === player.id;
-  const media = playerMedia(player.elo ?? 500, prestige, solo);
+  const media = solo ? playerMedia(player.elo ?? 500, prestige, true) : relativeMedia(state, player.elo, prestige);
   let value = 50_000 * Math.exp(0.065 * media);
   const life = player.life;
   if (!solo) value *= ageFactor(life?.age);
