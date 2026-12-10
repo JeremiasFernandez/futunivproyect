@@ -134,3 +134,27 @@ Cada 4 temporadas de liga, igual que antes, hay elecciones con 3 candidatos:
 - Al cerrar la próxima liga, `ensurePresident` migra el presidente guardado: pone `ideal`, `traits`, `from` y `start`, y deja el estilo viejo en `legacyStyle`.
 - El log, las elecciones anteriores y el resto de la historia no se tocan.
 - El modo clásico no se toca.
+
+
+## Transmisión de partidos (09/12/2026)
+
+El motor no cambia: los dados de siempre y la misma duración (unos 5 segundos un partido y 3 por partido en una fecha; un partido con un momento grande puede durar hasta 1 segundo más). Lo nuevo es cómo se cuenta.
+
+- **`src/ui/matchDrama.js`** (sin pantalla, con tests): recorre los pasos del partido y da, para cada uno:
+  - una temperatura de 0 a 100, que se traduce en un clima (frío, normal, caliente o fuego);
+  - el momento a mostrar: remontada épica, lo dio vuelta, lo empató, sobre la hora, lluvia de goles, locura, hat-trick, goleada, paliza, expulsado, aburrido, tensión, batacazo, partido histórico, ganó por penales o para el olvido;
+  - el tono del gol: cada gol del partido suena un semitono más agudo, hasta el 11.º.
+
+  Solo mira lo que ya pasó, así que nunca adelanta lo que viene.
+- **`src/ui/broadcast.js`:** tablero con los colores de los dos clubes (`clubColor.js`), una línea de tiempo con los eventos y el último evento del lado del equipo que lo protagoniza.
+  - **Gol:** toma el tablero con el color del equipo y tira confeti. Si el gol trae un momento, el gol grita el momento («¡REMONTADA ÉPICA!») con sus colores.
+  - **Momentos sin gol:** se muestran en una franja.
+  - **Clima:** luces de estadio, brasas en «fuego», gris en «frío», y en la tensión final el reloj late y el borde pulsa en rojo.
+  - **Penales:** tiro por tiro, con puntos.
+  - **Final:** el ganador brilla y el perdedor se apaga.
+- **Fecha:** versión liviana, con solo los momentos grandes. Al terminar aparecen hasta 4 chips con lo destacado, cada uno con link a su partido.
+- **Sonido:**
+  - un ambiente de tribuna continuo que sube con la temperatura y explota en cada gol;
+  - el gol con altura variable;
+  - un latido en la tensión, grillos y bostezo en el aburrimiento, un sonido de sorpresa en el batacazo y un pitazo triste en el 0-0.
+- **Movimiento reducido:** quedan los carteles y los colores, sin sacudidas ni partículas.

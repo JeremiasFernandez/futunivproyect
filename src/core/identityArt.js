@@ -13,6 +13,14 @@ export function assignArt(records,isClub=false) {
   return seed;
 }
 const memo=new Map();
+// Color principal del escudo o la cara automática (el mismo que usa automaticArt).
+export function automaticColor(entity,isClub) {
+  if(!entity) return colors[0];
+  let seed=entity.artSeed;
+  if(!Number.isInteger(seed)) seed=Array.from(entity.id??entity.name??'').reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,0);
+  const n=((seed>>>0)*7919)%(isClub?4000:51840);
+  return colors[n%colors.length];
+}
 export function automaticArt(entity,isClub) {
   if(!entity) return null;
   let seed=entity.artSeed;

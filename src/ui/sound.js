@@ -124,11 +124,38 @@ const SOUNDS = {
     tone({ f: 2220, f2: 2670, d: 0.19, type: 'triangle', v: 0.13 });
     tone({ f: 2490, f2: 2140, t: 0.21, d: 0.09, v: 0.13 });
   },
-  stadiumGoal: () => {
-    noise({ d: 0.62, v: 0.27, from: 520, to: 1480, q: 0.5 });
-    tone({ f: 100, f2: 54, d: 0.23, v: 0.48 });
-    notes([349, 466, 587, 698], { step: 0.055, d: 0.26, v: 0.25 });
+  // pitch: semitonos hacia arriba (cada gol del partido suena más agudo); heat: 0-100, alarga y sube el rugido.
+  stadiumGoal: ({ pitch = 0, heat = 40 } = {}) => {
+    const k = 2 ** (pitch / 12);
+    const roar = 0.62 + heat * 0.007;
+    noise({ d: roar, v: 0.22 + heat * 0.0015, from: 520 * k, to: 1480 * k, q: 0.5 });
+    tone({ f: 100 * k, f2: 54 * k, d: 0.23, v: 0.48 });
+    notes([349, 466, 587, 698].map((f) => f * k), { step: 0.055, d: 0.26, v: 0.25 });
+    if (pitch >= 5) notes([1397, 1760].map((f) => f * k), { step: 0.06, d: 0.3, v: 0.1, t: 0.25 });
   },
+  // Momento grande: remontada, sobre la hora, lluvia de goles.
+  stadiumBig: ({ pitch = 0 } = {}) => {
+    const k = 2 ** (Math.min(pitch, 7) / 12);
+    noise({ d: 1.1, v: 0.2, from: 300, to: 4200, q: 0.4 });
+    notes([523, 659, 784, 1047, 1319].map((f) => f * k), { step: 0.07, d: 0.3, v: 0.22, type: 'sawtooth', t: 0.05 });
+    tone({ f: 1047 * k, t: 0.42, d: 0.7, v: 0.12 });
+  },
+  stadiumHeart: () => {
+    tone({ f: 62, f2: 44, d: 0.12, v: 0.5 });
+    tone({ f: 58, f2: 40, t: 0.17, d: 0.14, v: 0.38 });
+  },
+  stadiumCrickets: () => {
+    for (let i = 0; i < 6; i++) tone({ f: 4300 + (i % 2) * 120, t: (i % 3) * 0.05 + Math.floor(i / 3) * 0.42, d: 0.035, v: 0.045, type: 'triangle' });
+  },
+  stadiumYawn: () => {
+    tone({ f: 330, f2: 170, d: 0.85, type: 'triangle', v: 0.1 });
+    noise({ d: 0.9, v: 0.05, from: 260, to: 180, q: 1.2 });
+  },
+  stadiumUpset: () => {
+    tone({ f: 300, f2: 1200, d: 0.35, type: 'sawtooth', v: 0.13 });
+    notes([1175, 1480, 1760], { step: 0.08, d: 0.25, v: 0.16, t: 0.3 });
+  },
+  stadiumFinalCold: () => notes([440, 392, 330], { step: 0.16, d: 0.3, v: 0.1 }),
   stadiumYellow: () => tone({ f: 1560, f2: 1320, d: 0.13, type: 'triangle', v: 0.17 }),
   stadiumRed: () => notes([380, 250, 175], { step: 0.065, d: 0.19, v: 0.20 }),
   stadiumKick: () => {
@@ -140,6 +167,76 @@ const SOUNDS = {
   off: () => notes([660, 440], { step: 0.05, d: 0.1, v: 0.22 }),
 };
 
+// ---------- Ambiente de tribuna ----------
+// Un murmullo continuo que sube y baja con la temperatura del partido (0-100) y explota con cada gol.
+let crowd = null;
+function crowdNodes() {
+  const c = audio();
+  if (!c) return null;
+  if (crowd) return crowd;
+  if (!noiseBuf) {
+    noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  const src = c.createBufferSource();
+  src.buffer = noiseBuf;
+  src.loop = true;
+  const band = c.createBiquadFilter();
+  band.type = 'bandpass'; band.frequency.value = 700; band.Q.value = 0.6;
+  const low = c.createBiquadFilter();
+  low.type = 'lowpass'; low.frequency.value = 1800;
+  // Un vaivén lento para que suene a gente y no a ruido.
+  const lfo = c.createOscillator(), lfoGain = c.createGain();
+  lfo.frequency.value = 0.35; lfoGain.gain.value = 0.012;
+  const gain = c.createGain();
+  gain.gain.value = 0.0001;
+  lfo.connect(lfoGain).connect(gain.gain);
+  src.connect(band).connect(low).connect(gain).connect(master);
+  src.start(); lfo.start();
+  crowd = { c, src, lfo, gain, band, level: 0 };
+  return crowd;
+}
+const crowdLevel = (heat) => 0.012 + Math.max(0, Math.min(100, heat)) * 0.0011;
+
+export const ambience = {
+  start(heat = 30) {
+    const n = crowdNodes();
+    if (!n) return;
+    const t = n.c.currentTime;
+    n.gain.gain.cancelScheduledValues(t);
+    n.gain.gain.setValueAtTime(Math.max(0.0001, n.gain.gain.value), t);
+    n.gain.gain.linearRampToValueAtTime(crowdLevel(heat), t + 0.6);
+  },
+  set(heat) {
+    if (!crowd) return;
+    const t = crowd.c.currentTime;
+    crowd.gain.gain.cancelScheduledValues(t);
+    crowd.gain.gain.setValueAtTime(crowd.gain.gain.value, t);
+    crowd.gain.gain.linearRampToValueAtTime(crowdLevel(heat), t + 0.5);
+    crowd.band.frequency.linearRampToValueAtTime(600 + heat * 4, t + 0.5);
+  },
+  // Explosión de la tribuna: sube fuerte y vuelve a su nivel.
+  surge(heat = 50, strength = 1) {
+    if (!crowd) return;
+    const t = crowd.c.currentTime, g = crowd.gain.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(Math.min(0.3, crowdLevel(heat) * (2.2 + strength)), t + 0.12);
+    g.linearRampToValueAtTime(crowdLevel(heat), t + 1.4 + strength * 0.4);
+  },
+  stop() {
+    if (!crowd) return;
+    const n = crowd;
+    crowd = null;
+    const t = n.c.currentTime;
+    n.gain.gain.cancelScheduledValues(t);
+    n.gain.gain.setValueAtTime(n.gain.gain.value, t);
+    n.gain.gain.linearRampToValueAtTime(0.0001, t + 0.7);
+    setTimeout(() => { try { n.src.stop(); n.lfo.stop(); } catch { /* ya parado */ } }, 900);
+  },
+};
+
 export const sfx = {
   configure(opts) {
     Object.assign(cfg, opts);
@@ -149,7 +246,7 @@ export const sfx = {
     return cfg.enabled;
   },
   // Sonido de prueba incluso si estaba apagado el de pasar el cursor.
-  play(name) {
+  play(name, opts) {
     if (name === 'hover' && !cfg.hover) return;
     const now = performance.now();
     if (lastPlay[name] && now - lastPlay[name] < 35) return; // evita ráfagas
@@ -157,7 +254,7 @@ export const sfx = {
     const play = SOUNDS[name];
     if (!play || !audio()) return;
     try {
-      play();
+      play(opts);
     } catch {
       /* el audio nunca debe romper la app */
     }
