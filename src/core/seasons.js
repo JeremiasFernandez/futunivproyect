@@ -19,7 +19,7 @@ import { marketCanComplete, freeAgentWindow, freeAgentsAfterMatch } from './free
 import { newId } from './ids.js';
 import { DomainError } from './errors.js';
 import { createRng } from './prng.js';
-import { roundRobin, nextPow2, seedOrder, roundName, legsFor, isNeutral, roundFormat, qualifiersPerGroup, groupQualifierSlots, groupLetter, potsByTier } from './fixtures.js';
+import { roundRobin, nextPow2, seedOrder, roundName, legsFor, isNeutral, roundFormat, roundInfo, qualifiersPerGroup, groupQualifierSlots, groupLetter, potsByTier } from './fixtures.js';
 import { getCompetition, normalizeConfig, checkLinks } from './competitions.js';
 import { tierOf, completeness } from './selectors.js';
 import { activeCompetitions, seasonsOf, openSeasonOf, latestFinishedSeason, seasonMatches, seasonTies, matchesOfTie, seasonHasResults, seasonStandings } from './compQueries.js';
@@ -164,6 +164,7 @@ export function resetSeason(state, seasonId) {
   season.structure = null;
   season.status = 'setup';
   season.startedSeq = null;
+  delete season.thirdId;
   syncPreparingSeasons(state);
   season.drawNonce += 1; // el próximo sorteo será distinto
   return state.put('seasons', season);
@@ -309,10 +310,16 @@ function buildKnockout(state, season, rng) {
   const R = Math.log2(P);
   const ties = [];
   let base = st.groupMatchdays + 1;
+  // Tercer puesto (opcional): los perdedores de las semifinales, a partido único en cancha neutral, la fecha antes de la final.
+  const third = cfg.thirdPlace && R >= 2;
   for (let r = 0; r < R; r++) {
     const format = roundFormat(cfg, r === R - 1);
     const legs = legsFor(format, r, R);
     const playoff = format === 'two_legs_playoff';
+    if (third && r === R - 1) {
+      st.third = { index: R, name: 'Tercer puesto', legs: 1, baseMatchday: base, format: 'single_neutral', playoff: false, third: true };
+      base += 1;
+    }
     st.rounds.push({ index: r, name: roundName(r, R), legs, baseMatchday: base, format, playoff });
     base += legs + Number(playoff);
     ties[r] = Array.from({ length: P / 2 ** (r + 1) }, (_, j) => ({
@@ -343,6 +350,8 @@ function buildKnockout(state, season, rng) {
       tie.srcB = { type: 'winner', tieId: ties[r - 1][2 * j + 1].id };
     });
   }
+  if (third) ties.push([{ id: newId('k_'), seasonId: season.id, round: R, index: 0, legs: 1, a: null, b: null, seedA: null, seedB: null,
+    srcA: { type: 'loser', tieId: ties[R - 2][0].id }, srcB: { type: 'loser', tieId: ties[R - 2][1].id }, bye: false, winnerId: null, decidedBy: null, third: true }]);
   for (const tie of ties.flat()) state.put('ties', tie);
   season.structure = st;
 
@@ -360,7 +369,7 @@ function openFirstTie(state, season, tie) {
 
 // Crea los partidos de un cruce cuando ya se conocen los dos equipos. El mejor sembrado cierra de local.
 function activateTie(state, season, tie) {
-  const rd = season.structure.rounds[tie.round];
+  const rd = roundInfo(season.structure, tie.round);
   const better = tie.seedA <= tie.seedB ? tie.a : tie.b;
   const worse = better === tie.a ? tie.b : tie.a;
   for (let leg = 1; leg <= rd.legs; leg++) {
@@ -378,15 +387,44 @@ function seedOf(season, teamId) {
   return season.structure.seeds[teamId] ?? 1e9;
 }
 
+const thirdTieOf = (state, season) => (season.structure.third ? seasonTies(state, season.id).find((t) => t.third) : null);
+
 // Registra al ganador de un cruce y lo avanza al siguiente. En la final, define al campeón.
+// Con tercer puesto, la copa cierra cuando están definidos la final y el tercer puesto.
 function settleTie(state, season, tie, winnerId, decidedBy) {
   tie.winnerId = winnerId;
   tie.decidedBy = decidedBy;
   state.put('ties', tie);
   const R = season.structure.rounds.length;
+  const third = thirdTieOf(state, season);
+  if (tie.third) {
+    season.thirdId = winnerId;
+    state.put('seasons', season);
+    const final = seasonTies(state, season.id).find((t) => t.round === R - 1);
+    if (final?.winnerId) finishSeason(state, season, final.winnerId);
+    return;
+  }
   if (tie.round === R - 1) {
+    if (third && !third.winnerId) {
+      // Normalmente el tercer puesto ya se jugó (va la fecha anterior). Si no tiene rivales, se cierra ahora (y eso cierra la copa).
+      if (!(third.a && third.b)) settleTie(state, season, third, third.a || third.b || null, 'bye');
+      return;
+    }
     finishSeason(state, season, winnerId);
     return;
+  }
+  if (third && tie.round === R - 2) {
+    // El que pierde la semifinal va al tercer puesto.
+    const loser = tie.a === winnerId ? tie.b : tie.a;
+    const slot = tie.index % 2 === 0 ? 'a' : 'b';
+    third[slot] = loser ?? null;
+    third[slot === 'a' ? 'seedA' : 'seedB'] = loser ? seedOf(season, loser) : null;
+    state.put('ties', third);
+    const semis = seasonTies(state, season.id).filter((t) => t.round === R - 2);
+    if (semis.every((t) => t.winnerId)) {
+      if (third.a && third.b) activateTie(state, season, third);
+      else { third.bye = true; third.legs = 0; settleTie(state, season, third, third.a || third.b || null, 'bye'); }
+    }
   }
   const next = seasonTies(state, season.id).find((t) => t.round === tie.round + 1 && t.index === Math.floor(tie.index / 2));
   const slot = tie.index % 2 === 0 ? 'a' : 'b';
@@ -411,7 +449,7 @@ function finishSeason(state, season, championId) {
   season.celebrationPending = !!championId;
   state.put('seasons', season);
   const feedsRecopa = activeCompetitions(state).some((c) => c.recopa?.sourceIds.includes(season.competitionId));
-  if (season.structure.kind === 'league' || season.config.cupTargetId || feedsRecopa) syncPreparingSeasons(state);
+  if (season.structure.kind === 'league' || season.config.cupTargetId || season.config.thirdPlaceTargetId || feedsRecopa) syncPreparingSeasons(state);
 }
 
 // ---------- Resultados ----------
@@ -443,12 +481,12 @@ function aggregate(tie, matches, current, res) {
 export function knockoutDecision(state, season, match) {
   if (match.stage !== 'knockout') return null;
   const tie = state.ties.get(match.tieId);
-  const rd = season.structure.rounds[tie.round];
+  const rd = roundInfo(season.structure, tie.round);
   if (rd.playoff && match.leg !== 3) return null;
   const others = matchesOfTie(state, tie.id).filter((m) => m.id !== match.id);
   if (others.some((m) => !m.result)) return null;
   const [ga, gb] = match.leg === 3 ? [0, 0] : aggregate(tie, others, { id: null }, null);
-  const rule = tie.round === season.structure.rounds.length - 1 ? season.config.finalTieRule : season.config.tieRule;
+  const rule = !tie.third && tie.round === season.structure.rounds.length - 1 ? season.config.finalTieRule : season.config.tieRule;
   return { rule, margin: match.homeId === tie.a ? ga - gb : gb - ga };
 }
 
@@ -478,7 +516,7 @@ function tieOutcome(state, season, tie) {
   if (!ms.length || ms.some((m) => !m.result)) return null;
   const last = ms[ms.length - 1];
   const [ga, gb] = aggregate(tie, last.leg === 3 ? [last] : ms, { id: null }, null);
-  const rd = season.structure.rounds[tie.round];
+  const rd = roundInfo(season.structure, tie.round);
   if (ga === gb && rd.playoff && last.leg !== 3) {
     addMatch(state, season, { stage: 'knockout', round: tie.round, matchday: rd.baseMatchday + 2, tieId: tie.id, leg: 3, homeId: last.homeId, awayId: last.awayId, neutral: true });
     return null;
@@ -709,6 +747,26 @@ export function suggestParticipants(state, competitionId) {
       add(next.teamId, 'league', { championId: champ, leagueId: next.leagueId, leaguePosition: next.position });
       notes.push(`El campeón de ${source.name} ya estaba clasificado: el cupo pasa al ${next.position}.º de ${state.competitions.get(next.leagueId)?.name}.`);
     } else notes.push(`El campeón de ${source.name} ya estaba clasificado y no hay a quién pasarle el cupo.`);
+  }
+  // Copas cuyo tercer puesto clasifica acá: entra el tercero. Si ya estaba adentro, el cuarto (el que perdió ese partido).
+  for (const source of activeCompetitions(state)) {
+    if (source.kind !== 'knockout' || source.id === comp.id) continue;
+    const finished = latestFinishedSeason(state, source.id);
+    const rules = finished?.config ?? source.config;
+    if (!rules.thirdPlace || rules.thirdPlaceTargetId !== comp.id) continue;
+    hasSource = true;
+    if (!finished) { notes.push(source.name + ' todavía no terminó una edición.'); continue; }
+    const prevTarget = seasonsOf(state, comp.id).filter((x) => x.status !== 'setup').at(-1);
+    if (prevTarget && (finished.finishedSeq ?? 0) < (prevTarget.startedSeq ?? 0)) { notes.push(`${source.name} todavía no jugó una edición nueva.`); continue; }
+    const tie = seasonTies(state, finished.id).find((t) => t.third);
+    if (!tie?.winnerId) { notes.push(`${source.name} no jugó un tercer puesto en su última edición.`); continue; }
+    const fourth = tie.a === tie.winnerId ? tie.b : tie.a;
+    const inside = (id) => incoming.has(id) || (comp.kind === 'league' && ids.includes(id));
+    const pick = [[tie.winnerId, 'third'], [fourth, 'fourth']].find(([id]) => id && alive(id) && !inside(id));
+    if (!pick) { notes.push(`El tercero de ${source.name} ya estaba clasificado y no hay a quién pasarle el cupo.`); continue; }
+    incoming.add(pick[0]);
+    origins.push({ teamId: pick[0], scope: 'cup', position: pick[1] === 'third' ? 3 : 4, via: pick[1], sourceId: source.id, sourceSeasonId: finished.id, targetId: comp.id, targetNumber: destNumber });
+    notes.push(pick[1] === 'third' ? `Clasifica el tercero de ${source.name}.` : `El tercero de ${source.name} ya estaba clasificado: entra el cuarto.`);
   }
   if (hasSource || incoming.size) ids = comp.kind === 'league' ? [...new Set([...ids, ...incoming])] : [...incoming];
   return { ids: [...new Set(ids.filter(alive))], notes, origins };

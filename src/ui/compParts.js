@@ -1,3 +1,4 @@
+import { roundInfo } from '../core/fixtures.js';
 import { derbyBadge } from './derbies.js';
 import { h } from './dom.js';
 
@@ -80,7 +81,7 @@ export function matchLabel(season, m) {
   const st = season.structure;
   if (m.stage === 'group') return st.groups[m.groupIndex].name;
   if (m.stage === 'knockout') {
-    const rd = st.rounds[m.round];
+    const rd = roundInfo(st, m.round);
     return rd.legs === 2 ? `${rd.name} · ${['Ida', 'Vuelta', 'Desempate'][m.leg - 1]}` : rd.name;
   }
   return null;
@@ -183,10 +184,20 @@ export function bracketView(state, season, ties, simulate = null, currentDay = n
     },
   }, rd.name));
 
+  // Tercer puesto: va aparte, debajo del cuadro (no es una ronda hacia el título).
+  const thirdTie = st.third ? ties.find((t) => t.third) : null;
+  const thirdEl = thirdTie ? h('section', { class: 'bracket-third', 'aria-label': 'Tercer puesto' },
+    h('h3', { class: 'bracket-title' }, '🥉 Tercer puesto',
+      (matchesByTie.get(thirdTie.id) || []).some((m) => !m.result && m.matchday === currentDay) ? h('span', { class: 'br-now' }, 'En juego') : null,
+      h('small', null, 'Partido único en cancha neutral')),
+    h('div', { class: 'tie-wrap' }, tieCard(thirdTie, st.third))) : null;
   const championId = tiesOf(lastIndex)[0]?.winnerId;
   const champion = championId && state.teams.get(championId);
+  const third = season.thirdId && state.teams.get(season.thirdId);
   return h('div', { class: 'bracket-wrap' },
-    champion ? h('div', { class: 'bracket-champ' }, icon('trophy', 26), h('div', null, h('small', null, 'Campeón'), h('strong', null, champion.name))) : null,
+    champion ? h('div', { class: 'bracket-champ' }, icon('trophy', 26), h('div', null, h('small', null, 'Campeón'), h('strong', null, champion.name)),
+      third ? h('div', { class: 'bracket-third-chip' }, h('small', null, '🥉 Tercero'), h('strong', null, third.name)) : null) : null,
     h('div', { class: 'br-chips' }, chips),
-    h('div', { class: 'bracket-scroll' }, bracket));
+    h('div', { class: 'bracket-scroll' }, bracket),
+    thirdEl);
 }

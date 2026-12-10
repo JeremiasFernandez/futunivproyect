@@ -1,4 +1,4 @@
-import { seasonTitles } from './titles.js';
+import { countedTitles } from './titles.js';
 import { isCoach, isPlayerRole } from './constants.js';
 import { seasonStandings, seasonTies } from './compQueries.js';
 import { historyIndex, scopedHistory, statsByEntity, groupHistory, playerTotals, teamTotals } from './statistics.js';
@@ -9,7 +9,7 @@ const playedSeasons = (state) => [...state.seasons.values()].filter((season) => 
 
 export function titlesOf(state, { teamId, playerId, competitionId } = {}) {
   const stints = playerId ? state.index().stintsByPerson.get(playerId) ?? [] : [];
-  return [...state.seasons.values()].flatMap(seasonTitles).filter((s) => (!competitionId || s.competitionId === competitionId)
+  return [...state.seasons.values()].flatMap((s) => countedTitles(state, s)).filter((s) => (!competitionId || s.competitionId === competitionId)
     && (!teamId || s.championId === teamId)
     && (!playerId || stints.some((stint) => stint.teamId === s.championId && isPlayerRole(stint.role)
       && stint.fromSeq <= s.finishedSeq && (stint.toSeq == null || stint.toSeq > s.finishedSeq))))
@@ -48,7 +48,10 @@ function seasonTeamResult(state, season, teamId) {
     return `${season.status === 'finished' ? 'Puesto final' : 'Puesto actual'} · ${row.position}.º`;
   }
   if (season.championId === teamId) return 'Campeón';
-  const ties = seasonTies(state, season.id).filter((tie) => tie.a === teamId || tie.b === teamId);
+  if (season.thirdId === teamId) return 'Tercer puesto';
+  const all = seasonTies(state, season.id).filter((tie) => tie.a === teamId || tie.b === teamId);
+  if (all.some((t) => t.third && t.winnerId)) return 'Cuarto puesto';
+  const ties = all.filter((t) => !t.third);
   const last = ties.at(-1);
   if (last) {
     const name = season.structure.rounds[last.round].name;

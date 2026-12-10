@@ -1,6 +1,6 @@
 import { createRng } from './prng.js';
 import { prestigeOf, supporters } from './prestige.js';
-import { seasonTitles } from './titles.js';
+import { seasonTitles, countedTitles } from './titles.js';
 import { seasonMatches, seasonTies } from './compQueries.js';
 import { leagueMovements } from './history.js';
 import { lastPlayedId } from './lives.js';
@@ -92,7 +92,7 @@ function history(state) {
   const titles = new Map(), cups = new Map(), finals = new Map();
   for (const s of state.seasons.values()) {
     const cup = state.competitions.get(s.competitionId)?.kind !== 'league';
-    for (const t of seasonTitles(s)) {
+    for (const t of countedTitles(state, s)) {
       if (!t.championId) continue;
       titles.set(t.championId, (titles.get(t.championId) ?? 0) + 1);
       if (cup) cups.set(t.championId, (cups.get(t.championId) ?? 0) + 1);

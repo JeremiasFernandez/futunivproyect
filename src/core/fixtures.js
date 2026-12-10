@@ -2,7 +2,9 @@ import { TIERS } from './constants.js';
 
 // ---------- Todos contra todos ----------
 // Devuelve las fechas; cada fecha es una lista de [local, visitante].
-// Con cantidad impar de equipos, uno descansa en cada fecha. legs: 1 = solo ida, 2 = ida y vuelta.
+// Con cantidad impar de equipos, uno descansa en cada fecha. legs = cantidad de vueltas (1 = solo ida, 2 = ida y vuelta,
+// 3 o más = se repite la rueda alternando la localía; con vueltas impares cada club tiene casi tantos partidos
+// de más como local como de visitante, porque la rueda base ya reparte las localías parejas).
 // Construcción clásica con aritmética modular: los equipos 0..m-1 giran y el último queda fijo. En la fecha r,
 // i juega contra (r - i) mod m. La localía se decide por paridad, lo que garantiza que ningún equipo encadene
 // más de 2 partidos seguidos como local o visitante y que las localías queden casi parejas.
@@ -27,9 +29,13 @@ export function roundRobin(ids, { legs = 1 } = {}) {
     }
     rounds.push(round);
   }
-  if (legs === 2) return [...rounds, ...rounds.map((rd) => rd.map(([h, a]) => [a, h]))];
-  return rounds;
+  const flipped = rounds.map((rd) => rd.map(([h, a]) => [a, h]));
+  return Array.from({ length: Math.max(1, legs) }, (_, k) => (k % 2 ? flipped : rounds)).flat();
 }
+
+// Máximo de vueltas de una liga y su nombre para mostrar.
+export const MAX_LEAGUE_LEGS = 50;
+export const legsLabel = (n) => (Number(n) === 1 ? 'Solo ida' : Number(n) === 2 ? 'Ida y vuelta' : `${n} vueltas`);
 
 // ---------- Cuadro eliminatorio ----------
 export function nextPow2(n) {
@@ -101,6 +107,11 @@ export function groupQualifierSlots(counts, size) {
     for (const group of available) slots[assigned.get(group) ?? open.shift()] = { group, pos };
   }
   return slots;
+}
+
+// Datos de una ronda del cuadro. El tercer puesto va aparte (structure.third) con el índice siguiente a la final.
+export function roundInfo(structure, index) {
+  return structure?.rounds?.[index] ?? (structure?.third && structure.third.index === index ? structure.third : null);
 }
 
 export function isNeutral(format, leg, legs) {

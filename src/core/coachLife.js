@@ -5,7 +5,7 @@ import { rivalryType } from './rivalries.js';
 import { activeStintOf, incompleteAfterLeaving } from './selectors.js';
 import { closeStint } from './stints.js';
 import { publish } from './press.js';
-import { importanceOf } from './importance.js';
+import { titleImportance } from './importance.js';
 
 // ---------- DT vivos: perfil ----------
 // Cada DT tiene rasgos de nacimiento, edad, ánimo, un vínculo con cada hinchada (mucho más sensible a los
@@ -194,10 +194,12 @@ export function coachLivesAfterMatch(state, match, season) {
 // Títulos: la hinchada lo adora y queda en su biografía.
 export function coachTitle(state, person, title, seq) {
   const life = coachLifeOf(state, person);
-  const imp = importanceOf(state, title.competitionId);
+  const imp = titleImportance(state, title);
   life.titles++;
   const comp = state.competitions.get(title.competitionId)?.name ?? 'el torneo';
-  life.milestones.unshift({ seq, kind: 'title', teamId: title.championId, text: `${imp.level >= 4 ? '🏆' : '🥇'} Campeón de ${comp} con ${state.teams.get(title.championId)?.name ?? 'su club'}` });
+  life.milestones.unshift({ seq, kind: 'title', teamId: title.championId, text: title.third
+    ? `🥉 Tercer puesto en ${comp} con ${state.teams.get(title.championId)?.name ?? 'su club'}`
+    : `${imp.level >= 4 ? '🏆' : '🥇'} Campeón de ${comp} con ${state.teams.get(title.championId)?.name ?? 'su club'}` });
   moveCoachBond(state, person, title.championId, 30 * imp.bond, seq);
   life.mood = clamp(life.mood + 15 * imp.mood, 0, 100);
   state.put('persons', person);

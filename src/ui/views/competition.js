@@ -15,7 +15,7 @@ import { COMP_KINDS, KNOCKOUT_FORMATS, TIE_RULES } from '../../core/constants.js
 import { createSeason } from '../../core/seasons.js';
 import { removeCompetition } from '../../core/competitions.js';
 import { seasonsOf, openSeasonOf } from '../../core/compQueries.js';
-import { roundFormat } from '../../core/fixtures.js';
+import { roundFormat, legsLabel } from '../../core/fixtures.js';
 import { statisticsPanel } from './statistics.js';
 
 const STATUS = { setup: 'En preparación', active: 'En curso', finished: 'Finalizada' };
@@ -23,7 +23,7 @@ const STATUS_CHIP = { setup: 'chip-transfer', active: 'chip-signing', finished: 
 
 export function rulesSummary(kind, c) {
   if (kind === 'league') {
-    const out = [c.splitSeason ? 'Apertura y Clausura' : c.legs === 2 ? 'Ida y vuelta' : 'Solo ida', `${c.pointsWin}-${c.pointsDraw}-${c.pointsLoss} pts`];
+    const out = [c.splitSeason ? 'Apertura y Clausura' : legsLabel(c.legs), `${c.pointsWin}-${c.pointsDraw}-${c.pointsLoss} pts`];
     if (c.splitSeason) out.push(TITLE_MODES[c.titleMode || 'annual']);
     if (c.secondaryEnabled) out.push(c.secondaryCount + ' por clasificación secundaria');
     if (c.qualifyCount) out.push(`${c.qualifyCount} clasifican`);
@@ -35,6 +35,7 @@ export function rulesSummary(kind, c) {
   out.push(`Empate: ${TIE_RULES[c.tieRule].split(' (')[0].toLowerCase()}`);
   if (c.finalTieRule !== c.tieRule) out.push(`Empate en la final: ${TIE_RULES[c.finalTieRule].split(' (')[0].toLowerCase()}`);
   if (c.cupTargetId) out.push(c.cupSlotRule === 'league' ? 'El campeón clasifica (si ya estaba, el cupo va a la liga)' : 'El campeón clasifica (si ya estaba, va el subcampeón)');
+  if (c.thirdPlace) out.push(`Tercer puesto · ${c.thirdPlaceLevel ? '★'.repeat(c.thirdPlaceLevel) : 'sin título'}${c.thirdPlaceTargetId ? ' · clasifica' : ''}`);
   return out;
 }
 

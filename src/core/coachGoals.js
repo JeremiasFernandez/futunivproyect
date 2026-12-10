@@ -31,7 +31,7 @@ export function cupGoal(state, season, teamId) {
 // Pasos que ya dio el equipo y si sigue en carrera.
 export function cupReached(state, season, teamId) {
   const { groups, rounds, total } = shape(season);
-  const ties = seasonTies(state, season.id);
+  const ties = seasonTies(state, season.id).filter((t) => !t.third); // el tercer puesto no es un paso hacia el título
   const inRound = (r) => ties.some((t) => t.round === r && (t.a === teamId || t.b === teamId));
   const qualified = groups ? inRound(0) : true;
   const wins = ties.filter((t) => t.winnerId === teamId).length;

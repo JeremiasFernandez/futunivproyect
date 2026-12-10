@@ -46,7 +46,7 @@ test('competiciones: nombre único, tipo obligatorio y reglas validadas', async 
   const l = league(s, 'Liga Argentina');
   throwsDomain(() => league(s, 'liga argentina'), 'NAME_TAKEN');
   assert.deepEqual([l.config.pointsWin, l.config.pointsDraw, l.config.pointsLoss, l.config.legs], [3, 1, 0, 2]);
-  throwsDomain(() => league(s, 'Mala', { legs: 3 }), 'BAD_CONFIG');
+  throwsDomain(() => league(s, 'Mala', { legs: 51 }), 'BAD_CONFIG');
   throwsDomain(() => league(s, 'Mala', { pointsWin: '' }), 'BAD_CONFIG');
   throwsDomain(() => league(s, 'Mala', { qualifyCount: -1 }), 'BAD_CONFIG');
   const raro = league(s, 'Puntos raros', { pointsWin: 5, pointsDraw: -1, pointsLoss: -3 });

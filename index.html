@@ -2267,7 +2267,8 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 
 /* ---------- Formulario de liga / copa: tarjetas, zonas y avanzadas ---------- */
 .choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
-.choice-grid.is-compact { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.choice-grid.is-compact { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+@media (max-width: 480px) { .choice-grid.is-compact { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .choice-card { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: rgba(5, 10, 28, 0.55); cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
 .choice-card:hover { border-color: rgba(255, 255, 255, 0.32); transform: translateY(-1px); }
 .choice-card input { position: absolute; opacity: 0; pointer-events: none; }
@@ -3155,6 +3156,11 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 .bc-embers { display: none; }
 .bc-stage[data-climate="caliente"] .bc-embers, .bc-stage[data-climate="fuego"] .bc-embers { display: block; }
 .broadcast { scroll-margin-top: 76px; }
+/* Tercer puesto: debajo del cuadro, aparte de las rondas hacia el título */
+.bracket-third { margin-top: 16px; max-width: 380px; }
+.bracket-third .bracket-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.bracket-third-chip { margin-left: auto; padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, 0.15); }
+.bracket-third-chip small, .bracket-third-chip strong { display: block; }
 
 </style>
 </head>
@@ -3710,7 +3716,98 @@ const app = {
 
 return { app: app };
 };
+__defs["core/errors.js"] = function () {
+// Error de reglas del dominio (validaciones). Se lanza SIEMPRE antes de modificar el estado.
+class DomainError extends Error {
+  constructor(message, code = 'DOMAIN', details = null) {
+    super(message);
+    this.name = 'DomainError';
+    this.code = code;
+    this.details = details;
+  }
+}
+
+return { DomainError: DomainError };
+};
+__defs["core/importance.js"] = function () {
+const { DomainError } = __req("core/errors.js");
+
+// ---------- Importancia de las competiciones ----------
+// La elige el usuario (de 1 a 5 estrellas; las copas también pueden tener 0: se juegan, pero no dan título).
+// El tercer puesto de una copa es un título aparte, con al menos una estrella menos que la copa. Pesa en todo lo que rodea a un título: cuánto festeja la
+// hinchada, el premio en plata, cuánto se encariñan los jugadores, cuánto pesa cada partido para la
+// tribuna y el orden de la vitrina. Ganar una competición Máxima lleva a la hinchada al Éxtasis.
+
+// Copa sin título (0 estrellas): un torneo de exhibición. Hay campeón, pero no suma a la vitrina, no da premio ni festejo.
+const NO_TITLE = { level: 0, glory: 0, id: 'exhibicion', label: 'Sin título', text: 'Un torneo de exhibición: se juega y hay ganador, pero no da un título de verdad.', fans: 0, prize: 0, mood: 0, bond: 0, match: 0.6, ecstasy: false };
+
+const IMPORTANCE = [
+  { level: 1, glory: 1, id: 'menor', label: 'Menor', text: 'Un torneo de verano o una copita: alegra, pero nadie lo festeja mucho.', fans: 12, prize: 0.3, mood: 0.5, bond: 0.5, match: 0.75, ecstasy: false },
+  { level: 2, glory: 2, id: 'comun', label: 'Común', text: 'Una copa nacional o una liga de ascenso. Se festeja, pero no es la gloria.', fans: 20, prize: 0.6, mood: 0.75, bond: 0.75, match: 0.9, ecstasy: false },
+  { level: 3, glory: 4, id: 'importante', label: 'Importante', text: 'La liga de primera. Ganarla es un gran logro.', fans: 30, prize: 1, mood: 1, bond: 1, match: 1, ecstasy: false },
+  { level: 4, glory: 8, id: 'grande', label: 'Grande', text: 'Una copa internacional o un torneo de mucho peso: los hinchas lo recuerdan por años.', fans: 45, prize: 2, mood: 1.3, bond: 1.4, match: 1.15, ecstasy: false },
+  { level: 5, glory: 15, id: 'maxima', label: 'Máxima', text: 'La Libertadores de tu universo: ganarla lleva a la hinchada al Éxtasis.', fans: 65, prize: 4, mood: 1.6, bond: 2, match: 1.3, ecstasy: true },
+];
+
+// Si nunca se eligió: las ligas de primera son Importantes; las de ascenso y las copas, Comunes.
+function defaultImportance(state, comp) {
+  if (!comp) return 3;
+  if (comp.kind !== 'league') return 2;
+  const levels = state.meta.divisions ?? [];
+  const at = levels.findIndex((l) => l.id === comp.id);
+  return at > 0 ? 2 : 3;
+}
+
+const levelInfo = (level) => (level <= 0 ? NO_TITLE : IMPORTANCE[Math.min(5, level) - 1]);
+
+function importanceOf(state, compOrId) {
+  const comp = typeof compOrId === 'string' ? state.competitions.get(compOrId) : compOrId;
+  const level = comp?.importance ?? defaultImportance(state, comp);
+  // Solo las copas pueden ser de 0 estrellas.
+  return levelInfo(comp?.kind === 'league' ? Math.max(1, level) : Math.max(0, level));
+}
+
+// Importancia de un título: la de su competición, salvo el tercer puesto, que trae la suya.
+const titleImportance = (state, title) => (title.third ? levelInfo(title.level) : importanceOf(state, title.competitionId));
+
+// Estrellas del tercer puesto de una edición: las elegidas, nunca más que la copa menos una.
+function thirdPlaceLevel(state, season) {
+  const cup = importanceOf(state, season.competitionId).level;
+  return Math.max(0, Math.min(season.config?.thirdPlaceLevel ?? cup - 1, cup - 1));
+}
+
+function setImportance(state, compId, level) {
+  const comp = state.competitions.get(compId);
+  if (!comp) throw new DomainError('Esa competición no existe.', 'NOT_FOUND');
+  const min = comp.kind === 'league' ? 1 : 0;
+  if (!Number.isInteger(level) || level < min || level > 5) throw new DomainError(min ? 'La importancia de una liga va de 1 a 5 estrellas.' : 'La importancia va de 0 a 5 estrellas.', 'BAD_IMPORTANCE');
+  comp.importance = level;
+  return state.put('competitions', comp);
+}
+
+const stars = (level) => '★'.repeat(level) + '☆'.repeat(5 - level);
+
+// Gloria: un título vale según su importancia (Menor 1, Común 2, Importante 4, Grande 8, Máxima 15).
+// Sirve para comparar vitrinas: una Libertadores pesa casi como cuatro ligas.
+function gloryOf(state, titles) {
+  return titles.reduce((sum, t) => sum + titleImportance(state, t).glory, 0);
+}
+
+// Títulos agrupados por nivel, del más importante al menos: [{ imp, count }].
+function titlesByLevel(state, titles) {
+  const counts = new Map();
+  for (const t of titles) {
+    const imp = titleImportance(state, t);
+    counts.set(imp.level, (counts.get(imp.level) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[0] - a[0]).map(([level, count]) => ({ imp: levelInfo(level), count }));
+}
+
+return { NO_TITLE: NO_TITLE, IMPORTANCE: IMPORTANCE, defaultImportance: defaultImportance, levelInfo: levelInfo, importanceOf: importanceOf, titleImportance: titleImportance, thirdPlaceLevel: thirdPlaceLevel, setImportance: setImportance, stars: stars, gloryOf: gloryOf, titlesByLevel: titlesByLevel };
+};
 __defs["core/titles.js"] = function () {
+const { importanceOf, thirdPlaceLevel } = __req("core/importance.js");
+
 const TITLE_MODES = {
   annual: 'Campeón por tabla acumulada',
   both: 'Dos títulos: Apertura y Clausura',
@@ -3728,14 +3825,32 @@ function seasonTitles(season) {
   }));
 }
 
-return { TITLE_MODES: TITLE_MODES, seasonTitles: seasonTitles };
+// El tercer puesto de una copa, como título propio (con sus estrellas). null si no hubo o no da título.
+function thirdPlaceTitle(state, season) {
+  if (season.status !== 'finished' || !season.thirdId) return null;
+  const level = thirdPlaceLevel(state, season);
+  if (level < 1) return null;
+  return { ...season, label: season.label + ' · Tercer puesto', titleScope: 'third', tournament: 'Tercer puesto', third: true, level,
+    // Se entrega al cerrar la copa (con el último partido), junto con el título del campeón.
+    championId: season.thirdId, winningCoachId: null, awardMatchId: null, celebrationPending: false };
+}
+
+// Los títulos que de verdad cuentan (vitrina, premios, festejos, biografías): los de la copa o liga si dan título
+// (1 estrella o más) y el tercer puesto si se le dieron estrellas. seasonTitles sigue mostrando a todos los campeones.
+function countedTitles(state, season) {
+  const main = importanceOf(state, season.competitionId).level > 0 ? seasonTitles(season).filter((t) => t.championId) : [];
+  const third = thirdPlaceTitle(state, season);
+  return third ? [...main, third] : main;
+}
+
+return { TITLE_MODES: TITLE_MODES, seasonTitles: seasonTitles, thirdPlaceTitle: thirdPlaceTitle, countedTitles: countedTitles };
 };
 __defs["core/constants.js"] = function () {
 // Constantes del dominio. Sin dependencias.
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.19.1';
+const APP_VERSION = '0.20.0';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -4028,7 +4143,7 @@ const teamHasSeasons = (state, teamId) => [...state.seasons.values()].some((s) =
 return { activeCompetitions: activeCompetitions, seasonsOf: seasonsOf, openSeasonOf: openSeasonOf, latestFinishedSeason: latestFinishedSeason, seasonMatches: seasonMatches, preMatchUnbeatenRuns: preMatchUnbeatenRuns, seasonTies: seasonTies, matchesOfTie: matchesOfTie, seasonHasResults: seasonHasResults, pointsOf: pointsOf, seasonStandings: seasonStandings, currentMatchday: currentMatchday, teamInOpenSeason: teamInOpenSeason, teamInActiveSeason: teamInActiveSeason, teamHasSeasons: teamHasSeasons };
 };
 __defs["core/selectors.js"] = function () {
-const { seasonTitles } = __req("core/titles.js");
+const { seasonTitles, countedTitles } = __req("core/titles.js");
 const { isCoach } = __req("core/constants.js");
 const { ROLES, ROLE_ORDER, GOALKEEPER, HEAD_COACH, isPlayerRole } = __req("core/constants.js");
 const { computeTiers, computeRanks } = __req("core/tiers.js");
@@ -4151,7 +4266,7 @@ function personHasHistory(state, personId) {
   for (const t of state.transfers.values()) if (t.personId === personId) return true;
   const stints = state.index().stintsByPerson.get(personId) ?? [];
   if (stints.some(s => isCoach(s))) return true;
-  for (const season of [...state.seasons.values()].flatMap(seasonTitles)) {
+  for (const season of [...state.seasons.values()].flatMap((s) => countedTitles(state, s))) {
     if (stints.some((s) => s.teamId === season.championId && isPlayerRole(s.role)
       && s.fromSeq <= season.finishedSeq && (s.toSeq == null || s.toSeq > season.finishedSeq))) return true;
   }
@@ -4189,19 +4304,6 @@ function squadFull(state, teamId) {
 }
 
 return { activeTeams: activeTeams, activePersons: activePersons, activeStintOf: activeStintOf, teamOf: teamOf, membersOf: membersOf, freeAgents: freeAgents, headCoachOf: headCoachOf, membersByGroup: membersByGroup, completeness: completeness, incompleteAfterLeaving: incompleteAfterLeaving, tierOf: tierOf, rankOf: rankOf, stintHistory: stintHistory, transfersOfPerson: transfersOfPerson, transfersOfTeam: transfersOfTeam, allTransfers: allTransfers, teamHasHistory: teamHasHistory, personHasHistory: personHasHistory, summary: summary, imageOf: imageOf, SQUAD_LIMIT: SQUAD_LIMIT, squadSize: squadSize, squadFull: squadFull };
-};
-__defs["core/errors.js"] = function () {
-// Error de reglas del dominio (validaciones). Se lanza SIEMPRE antes de modificar el estado.
-class DomainError extends Error {
-  constructor(message, code = 'DOMAIN', details = null) {
-    super(message);
-    this.name = 'DomainError';
-    this.code = code;
-    this.details = details;
-  }
-}
-
-return { DomainError: DomainError };
 };
 __defs["core/elo.js"] = function () {
 const { ELO_LEVEL_SIZE, ELO_SCALE, TEAM_ELO_K, PLAYER_ELO_K, HOME_ADVANTAGE_ELO, DEFAULT_ELO, TEAM_ELO_STRETCH } = __req("core/constants.js");
@@ -5087,7 +5189,7 @@ function recordTransfer(state, { personId, role, fromTeamId, toTeamId, kind, fee
 return { openStint: openStint, closeStint: closeStint, recordTransfer: recordTransfer };
 };
 __defs["core/history.js"] = function () {
-const { seasonTitles } = __req("core/titles.js");
+const { countedTitles } = __req("core/titles.js");
 const { isCoach, isPlayerRole } = __req("core/constants.js");
 const { seasonStandings, seasonTies } = __req("core/compQueries.js");
 const { historyIndex, scopedHistory, statsByEntity, groupHistory, playerTotals, teamTotals } = __req("core/statistics.js");
@@ -5098,7 +5200,7 @@ const playedSeasons = (state) => [...state.seasons.values()].filter((season) => 
 
 function titlesOf(state, { teamId, playerId, competitionId } = {}) {
   const stints = playerId ? state.index().stintsByPerson.get(playerId) ?? [] : [];
-  return [...state.seasons.values()].flatMap(seasonTitles).filter((s) => (!competitionId || s.competitionId === competitionId)
+  return [...state.seasons.values()].flatMap((s) => countedTitles(state, s)).filter((s) => (!competitionId || s.competitionId === competitionId)
     && (!teamId || s.championId === teamId)
     && (!playerId || stints.some((stint) => stint.teamId === s.championId && isPlayerRole(stint.role)
       && stint.fromSeq <= s.finishedSeq && (stint.toSeq == null || stint.toSeq > s.finishedSeq))))
@@ -5137,7 +5239,10 @@ function seasonTeamResult(state, season, teamId) {
     return `${season.status === 'finished' ? 'Puesto final' : 'Puesto actual'} · ${row.position}.º`;
   }
   if (season.championId === teamId) return 'Campeón';
-  const ties = seasonTies(state, season.id).filter((tie) => tie.a === teamId || tie.b === teamId);
+  if (season.thirdId === teamId) return 'Tercer puesto';
+  const all = seasonTies(state, season.id).filter((tie) => tie.a === teamId || tie.b === teamId);
+  if (all.some((t) => t.third && t.winnerId)) return 'Cuarto puesto';
+  const ties = all.filter((t) => !t.third);
   const last = ties.at(-1);
   if (last) {
     const name = season.structure.rounds[last.round].name;
@@ -5222,77 +5327,18 @@ function teamCareer(state, id) {
 
 return { titlesOf: titlesOf, bestOf: bestOf, playerCareer: playerCareer, leagueMovements: leagueMovements, bestStreak: bestStreak, teamCareer: teamCareer };
 };
-__defs["core/importance.js"] = function () {
-const { DomainError } = __req("core/errors.js");
-
-// ---------- Importancia de las competiciones ----------
-// La elige el usuario (de 1 a 5 estrellas). Pesa en todo lo que rodea a un título: cuánto festeja la
-// hinchada, el premio en plata, cuánto se encariñan los jugadores, cuánto pesa cada partido para la
-// tribuna y el orden de la vitrina. Ganar una competición Máxima lleva a la hinchada al Éxtasis.
-
-const IMPORTANCE = [
-  { level: 1, glory: 1, id: 'menor', label: 'Menor', text: 'Un torneo de verano o una copita: alegra, pero nadie lo festeja mucho.', fans: 12, prize: 0.3, mood: 0.5, bond: 0.5, match: 0.75, ecstasy: false },
-  { level: 2, glory: 2, id: 'comun', label: 'Común', text: 'Una copa nacional o una liga de ascenso. Se festeja, pero no es la gloria.', fans: 20, prize: 0.6, mood: 0.75, bond: 0.75, match: 0.9, ecstasy: false },
-  { level: 3, glory: 4, id: 'importante', label: 'Importante', text: 'La liga de primera. Ganarla es un gran logro.', fans: 30, prize: 1, mood: 1, bond: 1, match: 1, ecstasy: false },
-  { level: 4, glory: 8, id: 'grande', label: 'Grande', text: 'Una copa internacional o un torneo de mucho peso: los hinchas lo recuerdan por años.', fans: 45, prize: 2, mood: 1.3, bond: 1.4, match: 1.15, ecstasy: false },
-  { level: 5, glory: 15, id: 'maxima', label: 'Máxima', text: 'La Libertadores de tu universo: ganarla lleva a la hinchada al Éxtasis.', fans: 65, prize: 4, mood: 1.6, bond: 2, match: 1.3, ecstasy: true },
-];
-
-// Si nunca se eligió: las ligas de primera son Importantes; las de ascenso y las copas, Comunes.
-function defaultImportance(state, comp) {
-  if (!comp) return 3;
-  if (comp.kind !== 'league') return 2;
-  const levels = state.meta.divisions ?? [];
-  const at = levels.findIndex((l) => l.id === comp.id);
-  return at > 0 ? 2 : 3;
-}
-
-function importanceOf(state, compOrId) {
-  const comp = typeof compOrId === 'string' ? state.competitions.get(compOrId) : compOrId;
-  const level = comp?.importance ?? defaultImportance(state, comp);
-  return IMPORTANCE[Math.min(5, Math.max(1, level)) - 1];
-}
-
-function setImportance(state, compId, level) {
-  const comp = state.competitions.get(compId);
-  if (!comp) throw new DomainError('Esa competición no existe.', 'NOT_FOUND');
-  if (!Number.isInteger(level) || level < 1 || level > 5) throw new DomainError('La importancia va de 1 a 5 estrellas.', 'BAD_IMPORTANCE');
-  comp.importance = level;
-  return state.put('competitions', comp);
-}
-
-const stars = (level) => '★'.repeat(level) + '☆'.repeat(5 - level);
-
-// Gloria: un título vale según su importancia (Menor 1, Común 2, Importante 4, Grande 8, Máxima 15).
-// Sirve para comparar vitrinas: una Libertadores pesa casi como cuatro ligas.
-function gloryOf(state, titles) {
-  return titles.reduce((sum, t) => sum + importanceOf(state, t.competitionId).glory, 0);
-}
-
-// Títulos agrupados por nivel, del más importante al menos: [{ imp, count }].
-function titlesByLevel(state, titles) {
-  const counts = new Map();
-  for (const t of titles) {
-    const imp = importanceOf(state, t.competitionId);
-    counts.set(imp.level, (counts.get(imp.level) ?? 0) + 1);
-  }
-  return [...counts].sort((a, b) => b[0] - a[0]).map(([level, count]) => ({ imp: IMPORTANCE[level - 1], count }));
-}
-
-return { IMPORTANCE: IMPORTANCE, defaultImportance: defaultImportance, importanceOf: importanceOf, setImportance: setImportance, stars: stars, gloryOf: gloryOf, titlesByLevel: titlesByLevel };
-};
 __defs["core/lives.js"] = function () {
 const { GOALKEEPER, isPlayerRole } = __req("core/constants.js");
 const { createRng } = __req("core/prng.js");
 const { rivalryType, rivalryIndex } = __req("core/rivalries.js");
 const { historyIndex } = __req("core/statistics.js");
-const { seasonTitles } = __req("core/titles.js");
+const { seasonTitles, countedTitles } = __req("core/titles.js");
 const { seasonMatches } = __req("core/compQueries.js");
 const { membersOf, activeStintOf, incompleteAfterLeaving, teamOf } = __req("core/selectors.js");
 const { closeStint } = __req("core/stints.js");
 const { publish } = __req("core/press.js");
 const { titlesOf } = __req("core/history.js");
-const { importanceOf } = __req("core/importance.js");
+const { importanceOf, titleImportance } = __req("core/importance.js");
 const { adjustElo } = __req("core/elo.js");
 
 // ---------- Jugadores vivos ----------
@@ -5453,7 +5499,7 @@ function lastPlayedId(state, season) {
 
 // Títulos que se definieron con este partido.
 function titlesDecidedBy(state, season, match) {
-  return seasonTitles(season).filter((title) => title.championId
+  return countedTitles(state, season).filter((title) => title.championId
     && (title.awardMatchId ? title.awardMatchId === match.id : lastPlayedId(state, season) === match.id));
 }
 
@@ -5465,8 +5511,10 @@ function awardTitle(state, person, life, title, live) {
   const club = state.teams.get(title.championId)?.name ?? 'su club';
   const competition = state.competitions.get(title.competitionId)?.name;
   life.titles++;
-  milestone(life, { seq: title.finishedSeq ?? 0, kind: 'title', titleKey: key, seasonId: title.id, teamId: title.championId, text: `¡Campeón de ${competition ? competition + ' · ' : ''}${title.label} con ${club}!` });
-  const imp = importanceOf(state, title.competitionId);
+  milestone(life, { seq: title.finishedSeq ?? 0, kind: 'title', titleKey: key, seasonId: title.id, teamId: title.championId, text: title.third
+    ? `🥉 Tercer puesto de ${competition ? competition + ' · ' : ''}${title.label.replace(' · Tercer puesto', '')} con ${club}`
+    : `¡Campeón de ${competition ? competition + ' · ' : ''}${title.label} con ${club}!` });
+  const imp = titleImportance(state, title);
   shiftMood(life, 25 * imp.mood, title.finishedSeq ?? 0, `Salió campeón con ${club}`);
   moveBond(state, person, life, title.championId, (life.traits.includes('leal') ? 28 : 20) * imp.bond, title.finishedSeq ?? 0, live);
 }
@@ -5984,12 +6032,12 @@ __defs["core/fans.js"] = function () {
 const { HOME_ADVANTAGE_ELO, isPlayerRole } = __req("core/constants.js");
 const { expectedScore } = __req("core/elo.js");
 const { rivalryType } = __req("core/rivalries.js");
-const { seasonTitles } = __req("core/titles.js");
+const { seasonTitles, countedTitles } = __req("core/titles.js");
 const { matchQuality } = __req("core/matchQuality.js");
 const { divisionLevels } = __req("core/divisions.js");
 const { lastPlayedId, bondIndex } = __req("core/lives.js");
 const { publish } = __req("core/press.js");
-const { importanceOf } = __req("core/importance.js");
+const { importanceOf, titleImportance } = __req("core/importance.js");
 
 // ---------- Hinchada viva ----------
 // Cada club tiene el humor de su hinchada: un número de -100 a 100 que se mueve con los resultados
@@ -6114,12 +6162,12 @@ function fansAfterMatch(state, match, season) {
     shiftFans(state, team, delta + extra + calm, seq, text);
   }
   // Títulos definidos en este partido
-  for (const title of seasonTitles(season)) {
+  for (const title of countedTitles(state, season)) {
     if (!title.championId) continue;
     if (title.awardMatchId ? title.awardMatchId !== match.id : lastPlayedId(state, season) !== match.id) continue;
     const champion = state.teams.get(title.championId);
     if (!champion) continue;
-    const imp = importanceOf(state, title.competitionId);
+    const imp = titleImportance(state, title);
     const fans = champion.fans ?? (champion.fans = { mood: REST, notes: [], streak: 0 });
     // Títulos seguidos: el segundo (o más) antes de que pase una temporada. Las copas Menores no cuentan.
     if (imp.level >= 2 && fans.titleMatch !== match.id) { // dos títulos en el mismo partido cuentan como uno
@@ -6134,7 +6182,7 @@ function fansAfterMatch(state, match, season) {
   }
   // Eliminación en una serie
   const tie = match.tieId && state.ties.get(match.tieId);
-  if (tie?.winnerId && !tie.fansDone) {
+  if (tie?.winnerId && !tie.fansDone && !tie.third) { // perder el tercer puesto no es quedar afuera: ya estaban eliminados
     const loserId = tie.a === tie.winnerId ? tie.b : tie.a;
     const loser = state.teams.get(loserId);
     const final = season.structure?.rounds && tie.round === season.structure.rounds.length - 1;
@@ -6182,7 +6230,7 @@ return { FAN_LEVELS: FAN_LEVELS, ECSTASY: ECSTASY, fanLevelIndex: fanLevelIndex,
 __defs["core/prestige.js"] = function () {
 const { teamOf } = __req("core/selectors.js");
 const { teamFanLevel } = __req("core/fans.js");
-const { importanceOf } = __req("core/importance.js");
+const { titleImportance } = __req("core/importance.js");
 const { isPlayerRole, DEFAULT_ELO } = __req("core/constants.js");
 const { playerEloStamp } = __req("core/elo.js");
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -6190,7 +6238,7 @@ const prestigeOf = state => state.meta.federationPrestige ?? 1;
 
 // Vitrina: primero lo más importante (lo elige el usuario en cada competición), después por nombre y edición.
 function orderedHonors(state,titles){
-  return titles.map(season=>({season,importance:importanceOf(state,season.competitionId)}))
+  return titles.map(season=>({season,importance:titleImportance(state,season)}))
     .sort((a,b)=>b.importance.level-a.importance.level
       || state.competitions.get(a.season.competitionId).name.localeCompare(state.competitions.get(b.season.competitionId).name,'es')
       || b.season.number-a.season.number);
@@ -6515,11 +6563,11 @@ const { isPlayerRole } = __req("core/constants.js");
 const { prestigeOf, playerMedia, relativeMedia, supporters } = __req("core/prestige.js");
 const { membersOf, teamOf } = __req("core/selectors.js");
 const { fansOf, fanLevelIndex, shiftFans } = __req("core/fans.js");
-const { seasonTitles } = __req("core/titles.js");
+const { seasonTitles, countedTitles } = __req("core/titles.js");
 const { lastPlayedId } = __req("core/lives.js");
 const { publish } = __req("core/press.js");
 const { hasDna, presidentStyle } = __req("core/clubTraits.js");
-const { importanceOf } = __req("core/importance.js");
+const { importanceOf, titleImportance } = __req("core/importance.js");
 const { headCoachOf, activeStintOf } = __req("core/selectors.js");
 const { reputationOf, coachSalary } = __req("core/coachReputation.js");
 
@@ -6704,16 +6752,16 @@ function economyAfterMatch(state, match, season) {
     state.put('teams', team);
   }
   // Premios por títulos definidos en este partido: un pedacito del valor de todos los participantes.
-  for (const title of seasonTitles(season)) {
+  for (const title of countedTitles(state, season)) {
     if (!title.championId) continue;
     if (title.awardMatchId ? title.awardMatchId !== match.id : lastPlayedId(state, season) !== match.id) continue;
     const champion = state.teams.get(title.championId);
     if (!champion || champion.soloPlayerId) continue;
     const pot = (season.participantIds ?? []).reduce((sum, id) => sum + (values.get(id) ?? squadValue(state, id, prestige)), 0);
-    const prize = sig2(pot * 0.01 * importanceOf(state, title.competitionId).prize);
+    const prize = sig2(pot * 0.01 * titleImportance(state, title).prize);
     const eco = ensureEconomy(state, champion);
     book(eco, 'prizes', prize);
-    note(eco, title.finishedSeq ?? seq, `Premio por ganar ${state.competitions.get(title.competitionId)?.name ?? 'la copa'}`, prize);
+    note(eco, title.finishedSeq ?? seq, `Premio por ${title.third ? 'el tercer puesto de' : 'ganar'} ${state.competitions.get(title.competitionId)?.name ?? 'la copa'}`, prize);
     state.put('teams', champion);
   }
   // Cierre de liga: se guarda el balance de la temporada y se arranca uno nuevo.
@@ -6844,7 +6892,7 @@ function cupGoal(state, season, teamId) {
 // Pasos que ya dio el equipo y si sigue en carrera.
 function cupReached(state, season, teamId) {
   const { groups, rounds, total } = shape(season);
-  const ties = seasonTies(state, season.id);
+  const ties = seasonTies(state, season.id).filter((t) => !t.third); // el tercer puesto no es un paso hacia el título
   const inRound = (r) => ties.some((t) => t.round === r && (t.a === teamId || t.b === teamId));
   const qualified = groups ? inRound(0) : true;
   const wins = ties.filter((t) => t.winnerId === teamId).length;
@@ -6884,8 +6932,8 @@ function cupGap(state, season, teamId, goal, tie) {
 return { isCup: isCup, cupGoal: cupGoal, cupReached: cupReached, cupGoalText: cupGoalText, cupReachedText: cupReachedText, cupGap: cupGap };
 };
 __defs["core/greatness.js"] = function () {
-const { seasonTitles } = __req("core/titles.js");
-const { importanceOf } = __req("core/importance.js");
+const { seasonTitles, countedTitles } = __req("core/titles.js");
+const { importanceOf, titleImportance } = __req("core/importance.js");
 const { seasonStandings } = __req("core/compQueries.js");
 const { cupReached } = __req("core/coachGoals.js");
 
@@ -6954,7 +7002,7 @@ function greatnessScores(state) {
   for (const season of state.seasons.values()) {
     if (season.status === 'setup') continue;
     const weight = importanceOf(state, season.competitionId).glory;
-    for (const t of seasonTitles(season)) if (t.championId) { const r = row(t.championId); r.glory += weight; r.titles++; }
+    for (const t of countedTitles(state, season)) if (t.championId) { const r = row(t.championId); r.glory += titleImportance(state, t).glory; r.titles++; }
     if (season.status !== 'finished') continue;
     for (const [id, perf] of seasonPerformance(state, season)) { const r = row(id); r.campaign += campaignPoints(weight, perf); r.seasons++; }
   }
@@ -7177,7 +7225,7 @@ const { rivalryType } = __req("core/rivalries.js");
 const { activeStintOf, incompleteAfterLeaving } = __req("core/selectors.js");
 const { closeStint } = __req("core/stints.js");
 const { publish } = __req("core/press.js");
-const { importanceOf } = __req("core/importance.js");
+const { titleImportance } = __req("core/importance.js");
 
 // ---------- DT vivos: perfil ----------
 // Cada DT tiene rasgos de nacimiento, edad, ánimo, un vínculo con cada hinchada (mucho más sensible a los
@@ -7366,10 +7414,12 @@ function coachLivesAfterMatch(state, match, season) {
 // Títulos: la hinchada lo adora y queda en su biografía.
 function coachTitle(state, person, title, seq) {
   const life = coachLifeOf(state, person);
-  const imp = importanceOf(state, title.competitionId);
+  const imp = titleImportance(state, title);
   life.titles++;
   const comp = state.competitions.get(title.competitionId)?.name ?? 'el torneo';
-  life.milestones.unshift({ seq, kind: 'title', teamId: title.championId, text: `${imp.level >= 4 ? '🏆' : '🥇'} Campeón de ${comp} con ${state.teams.get(title.championId)?.name ?? 'su club'}` });
+  life.milestones.unshift({ seq, kind: 'title', teamId: title.championId, text: title.third
+    ? `🥉 Tercer puesto en ${comp} con ${state.teams.get(title.championId)?.name ?? 'su club'}`
+    : `${imp.level >= 4 ? '🏆' : '🥇'} Campeón de ${comp} con ${state.teams.get(title.championId)?.name ?? 'su club'}` });
   moveCoachBond(state, person, title.championId, 30 * imp.bond, seq);
   life.mood = clamp(life.mood + 15 * imp.mood, 0, 100);
   state.put('persons', person);
@@ -8692,7 +8742,7 @@ function currentYear(state) {
 return { assignYear: assignYear, migrateYears: migrateYears, yearOf: yearOf, setSeasonYear: setSeasonYear, currentYear: currentYear };
 };
 __defs["core/coaches.js"] = function () {
-const { seasonTitles } = __req("core/titles.js");
+const { seasonTitles, countedTitles } = __req("core/titles.js");
 const { historyIndex } = __req("core/statistics.js");
 const { isCoach, isPlayerRole } = __req("core/constants.js");
 const { DEFAULT_ELO, HOME_ADVANTAGE_ELO } = __req("core/constants.js");
@@ -8880,7 +8930,7 @@ function migrateReputation(state) {
   for (const season of state.seasons.values()) {
     if (season.status!=='finished') continue;
     for (const [teamId,award] of Object.entries(season.coachAwards ?? {}))
-      if (award.title || seasonTitles(season).some(t=>t.championId===teamId))
+      if (award.title || countedTitles(state,season).some(t=>t.championId===teamId && !t.third))
         glory.set(award.id,(glory.get(award.id)??0)+importanceOf(state,season.competitionId).glory);
   }
   for (const s of state.stints.values()) if (isCoach(s) && s.endReason==='dismissed') fired.set(s.personId,(fired.get(s.personId)??0)+1);
@@ -8898,7 +8948,7 @@ function coachSnapshot(state, teamId) {
 function objective(state,season,teamId,elo) {
   const teams=season.participantIds.map(id=>state.teams.get(id));
   const team=state.teams.get(teamId);
-  const prestige=[...state.seasons.values()].some(s=>s.competitionId===season.competitionId && s.status==='finished' && s.id!==season.id && seasonTitles(s).some(title=>title.championId===teamId));
+  const prestige=[...state.seasons.values()].some(s=>s.competitionId===season.competitionId && s.status==='finished' && s.id!==season.id && countedTitles(state,s).some(title=>title.championId===teamId && !title.third));
   const level=team.elo + clamp((elo-team.elo)*0.15,-45,45)+(prestige?18:0);
   // Los clubes de nivel idéntico comparten una expectativa intermedia.
   return 1+Math.round(teams.filter(t=>t.id!==teamId).reduce((sum,t)=>sum+expectedScore(t.elo,level),0));
@@ -9004,7 +9054,7 @@ function gloryRanks(state) {
   if (gloryCache.key===key && gloryCache.state===state) return gloryCache.ranks;
   const glory=new Map();
   for (const s of state.seasons.values()) if (s.status==='finished')
-    for (const t of seasonTitles(s)) if (t.championId) glory.set(t.championId,(glory.get(t.championId)??0)+gloryOf(state,[t]));
+    for (const t of countedTitles(state,s)) if (t.championId) glory.set(t.championId,(glory.get(t.championId)??0)+gloryOf(state,[t]));
   const teams=[...state.teams.values()].filter(t=>!t.national);
   const fans=new Map(teams.map(t=>[t.id,supporters(state,t)]));
   teams.sort((a,b)=>(glory.get(b.id)??0)-(glory.get(a.id)??0) || fans.get(b.id)-fans.get(a.id) || b.elo-a.elo);
@@ -9026,7 +9076,7 @@ function playsLeagues(state,teamId) {
 function contractReview(state,stint) {
   const c=stint.contract, teamId=stint.teamId;
   const seasons=c.seasons.map(id=>state.seasons.get(id)).filter(s=>s?.status==='finished');
-  const titles=seasons.flatMap(seasonTitles).filter(t=>t.championId===teamId && (t.finishedSeq??0)>=stint.fromSeq);
+  const titles=seasons.flatMap(s=>countedTitles(state,s)).filter(t=>t.championId===teamId && (t.finishedSeq??0)>=stint.fromSeq);
   const glory=gloryOf(state,titles);
   const leagues=seasons.filter(s=>s.structure?.kind==='league' && c.goals[s.id] && s.finalOrder?.includes(teamId));
   const met=leagues.filter(s=>s.finalOrder.indexOf(teamId)+1<=c.goals[s.id]).length;
@@ -9101,7 +9151,7 @@ function answerRenewal(state,stintId,renew) {
 
 // Lo que deja una temporada en la reputación: títulos por su gloria, objetivo de liga, descenso y tamaño del club.
 function seasonReputation(state,season,teamId,place,c) {
-  const titles=seasonTitles(season).filter(t=>t.championId===teamId);
+  const titles=countedTitles(state,season).filter(t=>t.championId===teamId);
   let delta=gloryOf(state,titles)*40;
   if (isCup(season)) { if (c.cupGoals?.[season.id]) delta+=clamp((cupReached(state,season,teamId).steps-c.cupGoals[season.id])*15,-45,60); }
   else if (place && c.goals[season.id]) delta+=clamp((c.goals[season.id]-place)*15,-75,75);
@@ -9128,7 +9178,7 @@ function closeCoachSeason(state,season) {
     const coach=state.persons.get(snap.id), stint=state.stints.get(snap.stintId), c=stint?.contract;
     if (!coach || !c?.seasons.includes(season.id)) continue;
     const place=standings ? standings.indexOf(teamId)+1 : null;
-    const title=teamId===season.championId;
+    const title=teamId===season.championId && importanceOf(state,season.competitionId).level>0; // una copa de 0 estrellas no da título
     const bonus=(title?5:0)+(place?clamp((c.goals[season.id]-place)*0.65,-3,3):0);
     const eloAfter=changeRating(state,coach,bonus);
     season.coachAwards[teamId]={id:coach.id,stintId:stint.id,title,place,eloAfter};
@@ -9144,7 +9194,7 @@ function closeCoachSeason(state,season) {
     state.put('stints',stint);
   }
   // Títulos en la biografía y la hinchada (también los de fases con trofeo propio).
-  for (const title of seasonTitles(season)) {
+  for (const title of countedTitles(state,season)) {
     const id=title.winningCoachId ?? season.coachAwards[title.championId]?.id;
     const coach=id && state.persons.get(id);
     if (coach && isCoach(coach)) coachTitle(state,coach,{...title,competitionId:title.competitionId ?? season.competitionId},season.finishedSeq ?? state.meta.seq);
@@ -9223,6 +9273,146 @@ function pickCoachOfSeason(state,season) {
 
 return { coachRating: coachRating, tacticalEdge: tacticalEdge, hireCoach: hireCoach, ROOKIE_GAMES: ROOKIE_GAMES, fillVacancies: fillVacancies, wantedReputation: wantedReputation, migrateCoaches: migrateCoaches, coachSnapshot: coachSnapshot, evaluateCoaches: evaluateCoaches, winlessLimit: winlessLimit, gloryRanks: gloryRanks, contractReview: contractReview, renewContract: renewContract, pendingRenewals: pendingRenewals, answerRenewal: answerRenewal, closeCoachSeason: closeCoachSeason, idleLimit: idleLimit, idleYears: idleYears, retireIdleCoaches: retireIdleCoaches };
 };
+__defs["core/fixtures.js"] = function () {
+const { TIERS } = __req("core/constants.js");
+
+// ---------- Todos contra todos ----------
+// Devuelve las fechas; cada fecha es una lista de [local, visitante].
+// Con cantidad impar de equipos, uno descansa en cada fecha. legs = cantidad de vueltas (1 = solo ida, 2 = ida y vuelta,
+// 3 o más = se repite la rueda alternando la localía; con vueltas impares cada club tiene casi tantos partidos
+// de más como local como de visitante, porque la rueda base ya reparte las localías parejas).
+// Construcción clásica con aritmética modular: los equipos 0..m-1 giran y el último queda fijo. En la fecha r,
+// i juega contra (r - i) mod m. La localía se decide por paridad, lo que garantiza que ningún equipo encadene
+// más de 2 partidos seguidos como local o visitante y que las localías queden casi parejas.
+function roundRobin(ids, { legs = 1 } = {}) {
+  const teams = [...ids];
+  if (teams.length < 2) return [];
+  if (teams.length % 2) teams.push(null); // descanso
+  const m = teams.length - 1;
+  const fixed = teams[m];
+  const rounds = [];
+  for (let r = 0; r < m; r++) {
+    const round = [];
+    for (let i = 0; i < m; i++) {
+      const j = (((r - i) % m) + m) % m;
+      if (j < i) continue;
+      if (i === j) {
+        if (fixed !== null) round.push(r % 2 === 0 ? [fixed, teams[i]] : [teams[i], fixed]);
+        continue;
+      }
+      const d = (((i - j) % m) + m) % m;
+      round.push(d % 2 === 1 ? [teams[i], teams[j]] : [teams[j], teams[i]]);
+    }
+    rounds.push(round);
+  }
+  const flipped = rounds.map((rd) => rd.map(([h, a]) => [a, h]));
+  return Array.from({ length: Math.max(1, legs) }, (_, k) => (k % 2 ? flipped : rounds)).flat();
+}
+
+// Máximo de vueltas de una liga y su nombre para mostrar.
+const MAX_LEAGUE_LEGS = 50;
+const legsLabel = (n) => (Number(n) === 1 ? 'Solo ida' : Number(n) === 2 ? 'Ida y vuelta' : `${n} vueltas`);
+
+// ---------- Cuadro eliminatorio ----------
+function nextPow2(n) {
+  let p = 1;
+  while (p < n) p *= 2;
+  return p;
+}
+
+// Orden clásico de siembra: posiciones consecutivas se enfrentan (1-P, 4-(P-3), 2-(P-1)...).
+function seedOrder(size) {
+  let order = [1];
+  while (order.length < size) {
+    const total = order.length * 2;
+    order = order.flatMap((s) => [s, total + 1 - s]);
+  }
+  return order;
+}
+
+function roundName(roundIndex, totalRounds) {
+  const left = totalRounds - roundIndex;
+  return { 1: 'Final', 2: 'Semifinales', 3: 'Cuartos de final', 4: 'Octavos de final', 5: 'Dieciseisavos de final' }[left] || `Ronda de ${2 ** left}`;
+}
+
+// Cantidad de partidos de un cruce según el formato. La final puede ser a partido único aparte.
+function legsFor(format, roundIndex, totalRounds) {
+  if (format === 'two_legs' || format === 'two_legs_neutral_second' || format === 'two_legs_playoff') return 2;
+  if (format === 'two_legs_single_final') return roundIndex === totalRounds - 1 ? 1 : 2;
+  return 1;
+}
+
+function roundFormat(config, final = false) {
+  if (final && config.finalFormat) return config.finalFormat;
+  if (config.format === 'two_legs_single_final') return final ? 'single' : 'two_legs';
+  return config.format;
+}
+
+// Cada posición ocupa una banda de semillas. Dentro de la banda inferior,
+// buscamos cruces entre grupos distintos sin cambiar las posiciones ganadas.
+function qualifiersPerGroup(config) {
+  return config.groupAdvanceByGroup ?? Array(config.groups).fill(config.groupAdvance);
+}
+
+function groupQualifierSlots(counts, size) {
+  const slots = [null];
+  const groups = counts.map((_, i) => i);
+  for (let pos = 1; pos <= Math.max(...counts); pos++) {
+    const qualified = groups.filter((group) => counts[group] >= pos);
+    const start = slots.length;
+    slots.push(...qualified.map((group) => ({ group, pos })));
+    if (pos === 1) continue;
+    const seeds = qualified.map((_, i) => start + i).filter((seed) => seed > size / 2);
+    const available = seeds.map((seed) => slots[seed].group);
+    const assigned = new Map();
+    function assign(seed, seen) {
+      const opponent = slots[size + 1 - seed].group;
+      const preferred = (opponent ^ 1) % groups.length;
+      for (const group of [preferred, ...available.filter((g) => g !== preferred)]) {
+        if (group === opponent || !available.includes(group) || seen.has(group)) continue;
+        seen.add(group);
+        if (!assigned.has(group) || assign(assigned.get(group), seen)) {
+          assigned.set(group, seed);
+          return true;
+        }
+      }
+      return false;
+    }
+    for (const seed of seeds) assign(seed, new Set());
+    const open = seeds.filter((seed) => ![...assigned.values()].includes(seed));
+    for (const group of available) slots[assigned.get(group) ?? open.shift()] = { group, pos };
+  }
+  return slots;
+}
+
+// Datos de una ronda del cuadro. El tercer puesto va aparte (structure.third) con el índice siguiente a la final.
+function roundInfo(structure, index) {
+  return structure?.rounds?.[index] ?? (structure?.third && structure.third.index === index ? structure.third : null);
+}
+
+function isNeutral(format, leg, legs) {
+  if (format === 'single_neutral') return true;
+  if (format === 'two_legs_neutral_second') return legs === 2 && leg === 2;
+  return false;
+}
+
+const groupLetter = (i) => String.fromCharCode(65 + i);
+
+// Ordena equipos por tier (S primero) y mezcla al azar dentro de cada tier.
+// tierOf(id) puede devolver null (sin tiers todavía): en ese caso todos forman un único bombo.
+function potsByTier(ids, tierOf, rng) {
+  const buckets = new Map();
+  for (const id of ids) {
+    const key = tierOf(id) || '-';
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(id);
+  }
+  const order = [...TIERS, '-'];
+  return order.filter((t) => buckets.has(t)).map((t) => ({ tier: t === '-' ? null : t, teamIds: rng.shuffle(buckets.get(t)) }));
+}
+
+return { roundRobin: roundRobin, MAX_LEAGUE_LEGS: MAX_LEAGUE_LEGS, legsLabel: legsLabel, nextPow2: nextPow2, seedOrder: seedOrder, roundName: roundName, legsFor: legsFor, roundFormat: roundFormat, qualifiersPerGroup: qualifiersPerGroup, groupQualifierSlots: groupQualifierSlots, roundInfo: roundInfo, isNeutral: isNeutral, groupLetter: groupLetter, potsByTier: potsByTier };
+};
 __defs["core/qualification.js"] = function () {
 const { seasonsOf } = __req("core/compQueries.js");
 
@@ -9261,6 +9451,7 @@ function awardQualifications(state, season, scope, order) {
 return { QUALIFICATION_SCOPES: QUALIFICATION_SCOPES, qualificationRoutes: qualificationRoutes, phaseRoutesFor: phaseRoutesFor, awardQualifications: awardQualifications };
 };
 __defs["core/competitions.js"] = function () {
+const { MAX_LEAGUE_LEGS } = __req("core/fixtures.js");
 const { applyLabelPlaces } = __req("core/labelPlaces.js");
 const { QUALIFICATION_SCOPES, qualificationRoutes } = __req("core/qualification.js");
 const { TITLE_MODES } = __req("core/titles.js");
@@ -9315,7 +9506,7 @@ function normalizeConfig(kind, input = {}) {
       pointsDraw: int(c.pointsDraw, -100, 100, 'Los puntos por empate'),
       pointsLoss: int(c.pointsLoss, -100, 100, 'Los puntos por derrota'),
       ...(c.splitSeason === true ? { splitSeason: true, carryPoints: c.carryPoints === true, titleMode: oneOf(c.titleMode ?? 'both', Object.keys(TITLE_MODES), 'sistema de títulos') } : {}),
-      legs: c.splitSeason === true ? 1 : oneOf(c.legs, [1, 2], 'partidos por enfrentamiento'),
+      legs: c.splitSeason === true ? 1 : int(c.legs, 1, MAX_LEAGUE_LEGS, 'La cantidad de vueltas'),
       qualifyCount: int(c.qualifyCount, 0, 64, 'La cantidad de clasificados'),
       qualifyTargetId: c.qualifyTargetId || null,
       secondaryEnabled: c.secondaryEnabled === true,
@@ -9358,6 +9549,12 @@ function normalizeConfig(kind, input = {}) {
       ...(c.cupTargetId ? { cupTargetId: c.cupTargetId, cupSlotRule: oneOf(c.cupSlotRule ?? 'runnerUp', Object.keys(CUP_SLOT_RULES), 'cupo libre') } : {}),
       // Copa que se juega cada varios años: solo cuentan los clasificados de la última temporada de cada liga.
       ...(c.lastYearOnly === true ? { lastYearOnly: true } : {}),
+      // Partido por el tercer puesto (opcional): sus estrellas como título (siempre menos que la copa) y, si se quiere, un cupo.
+      ...(c.thirdPlace === true ? {
+        thirdPlace: true,
+        thirdPlaceLevel: int(c.thirdPlaceLevel ?? 0, 0, 4, 'La importancia del tercer puesto'),
+        ...(c.thirdPlaceTargetId ? { thirdPlaceTargetId: c.thirdPlaceTargetId } : {}),
+      } : {}),
     };
   }
   throw new DomainError('Tipo de competición inválido.', 'BAD_KIND');
@@ -9386,7 +9583,7 @@ function pruneDeadLinks(state, config, provided = {}) {
     const target=state.competitions.get(r.targetId);
     return target && !target.archived;
   });
-  for (const key of ['qualifyTargetId', 'secondaryTargetId', 'relegateTargetId', 'cupTargetId']) {
+  for (const key of ['qualifyTargetId', 'secondaryTargetId', 'relegateTargetId', 'cupTargetId', 'thirdPlaceTargetId']) {
     if (provided[key] !== undefined) continue;
     const t = config[key] && state.competitions.get(config[key]);
     if (config[key] && (!t || t.archived)) config[key] = null;
@@ -9395,9 +9592,11 @@ function pruneDeadLinks(state, config, provided = {}) {
 }
 
 function checkCupLink(state, selfId, config) {
-  if (!config.cupTargetId) return;
-  const target = state.competitions.get(config.cupTargetId);
-  if (!target || target.archived || target.id === selfId) throw new DomainError('Elegí otra competición activa para el campeón de la copa.', 'BAD_TARGET');
+  for (const [key, who] of [['cupTargetId', 'el campeón de la copa'], ['thirdPlaceTargetId', 'el tercero de la copa']]) {
+    if (!config[key]) continue;
+    const target = state.competitions.get(config[key]);
+    if (!target || target.archived || target.id === selfId) throw new DomainError(`Elegí otra competición activa para ${who}.`, 'BAD_TARGET');
+  }
 }
 
 function getCompetition(state, id) {
@@ -9427,6 +9626,8 @@ function updateCompetition(state, id, patch) {
   if (comp.kind === 'league') checkLinks(state, id, config);
   else checkCupLink(state, id, config);
   if (!config.cupTargetId) { delete config.cupTargetId; delete config.cupSlotRule; }
+  if (!config.thirdPlace) { delete config.thirdPlaceLevel; delete config.thirdPlaceTargetId; }
+  else if (!config.thirdPlaceTargetId) delete config.thirdPlaceTargetId;
   validateImage(patch.image);
   comp.name = name;
   const draft = openSeasonOf(state,id);
@@ -9898,7 +10099,7 @@ function coverMatch(state,season,m) {
   if(derby||big||partidazo) publish(state,m.id,'Cancha',derby?(draw?'Clásico igualado: '+h.name+' '+score+' '+a.name:winner.name+' se quedó con el clásico'):partidazo?'¡Partidazo! '+h.name+' '+score+' '+a.name:winner.name+' gana por goleada',line+qualityLine(state,m),draw?h.id:winner.id,null,{...about,minor:!partidazo});
   const tie=state.ties.get(m.tieId);
   const rounds=season.structure?.rounds?.length??0;
-  if(tie?.winnerId && season.status!=='finished' && tie.round>=rounds-2){ // solo semifinales: quién llega a la final
+  if(tie?.winnerId && !tie.third && season.status!=='finished' && tie.round>=rounds-2){ // solo semifinales: quién llega a la final
     const through=state.teams.get(tie.winnerId),out=state.teams.get(tie.a===through.id?tie.b:tie.a);
     const final=tie.round===rounds-2;
     publish(state,'round/'+tie.id,'Copas',final?through.name+' es finalista de '+comp:through.name+' sigue en carrera',line+' La serie dejó a '+out.name+' fuera de la competición.',through.id,null,{...about,minor:!final});
@@ -10238,7 +10439,7 @@ return { ELECTION_EVERY: ELECTION_EVERY, THIRD_WIN: THIRD_WIN, THIRD_WIN_CRISIS:
 __defs["core/clubLife.js"] = function () {
 const { createRng } = __req("core/prng.js");
 const { prestigeOf, supporters } = __req("core/prestige.js");
-const { seasonTitles } = __req("core/titles.js");
+const { seasonTitles, countedTitles } = __req("core/titles.js");
 const { seasonMatches, seasonTies } = __req("core/compQueries.js");
 const { leagueMovements } = __req("core/history.js");
 const { lastPlayedId } = __req("core/lives.js");
@@ -10330,7 +10531,7 @@ function history(state) {
   const titles = new Map(), cups = new Map(), finals = new Map();
   for (const s of state.seasons.values()) {
     const cup = state.competitions.get(s.competitionId)?.kind !== 'league';
-    for (const t of seasonTitles(s)) {
+    for (const t of countedTitles(state, s)) {
       if (!t.championId) continue;
       titles.set(t.championId, (titles.get(t.championId) ?? 0) + 1);
       if (cup) cups.set(t.championId, (cups.get(t.championId) ?? 0) + 1);
@@ -10719,135 +10920,6 @@ function freeAgentsAfterMatch(state, match) {
 
 return { freeAgentMarketOn: freeAgentMarketOn, marketCanComplete: marketCanComplete, freeAgentWindow: freeAgentWindow, freeAgentsAfterMatch: freeAgentsAfterMatch };
 };
-__defs["core/fixtures.js"] = function () {
-const { TIERS } = __req("core/constants.js");
-
-// ---------- Todos contra todos ----------
-// Devuelve las fechas; cada fecha es una lista de [local, visitante].
-// Con cantidad impar de equipos, uno descansa en cada fecha. legs: 1 = solo ida, 2 = ida y vuelta.
-// Construcción clásica con aritmética modular: los equipos 0..m-1 giran y el último queda fijo. En la fecha r,
-// i juega contra (r - i) mod m. La localía se decide por paridad, lo que garantiza que ningún equipo encadene
-// más de 2 partidos seguidos como local o visitante y que las localías queden casi parejas.
-function roundRobin(ids, { legs = 1 } = {}) {
-  const teams = [...ids];
-  if (teams.length < 2) return [];
-  if (teams.length % 2) teams.push(null); // descanso
-  const m = teams.length - 1;
-  const fixed = teams[m];
-  const rounds = [];
-  for (let r = 0; r < m; r++) {
-    const round = [];
-    for (let i = 0; i < m; i++) {
-      const j = (((r - i) % m) + m) % m;
-      if (j < i) continue;
-      if (i === j) {
-        if (fixed !== null) round.push(r % 2 === 0 ? [fixed, teams[i]] : [teams[i], fixed]);
-        continue;
-      }
-      const d = (((i - j) % m) + m) % m;
-      round.push(d % 2 === 1 ? [teams[i], teams[j]] : [teams[j], teams[i]]);
-    }
-    rounds.push(round);
-  }
-  if (legs === 2) return [...rounds, ...rounds.map((rd) => rd.map(([h, a]) => [a, h]))];
-  return rounds;
-}
-
-// ---------- Cuadro eliminatorio ----------
-function nextPow2(n) {
-  let p = 1;
-  while (p < n) p *= 2;
-  return p;
-}
-
-// Orden clásico de siembra: posiciones consecutivas se enfrentan (1-P, 4-(P-3), 2-(P-1)...).
-function seedOrder(size) {
-  let order = [1];
-  while (order.length < size) {
-    const total = order.length * 2;
-    order = order.flatMap((s) => [s, total + 1 - s]);
-  }
-  return order;
-}
-
-function roundName(roundIndex, totalRounds) {
-  const left = totalRounds - roundIndex;
-  return { 1: 'Final', 2: 'Semifinales', 3: 'Cuartos de final', 4: 'Octavos de final', 5: 'Dieciseisavos de final' }[left] || `Ronda de ${2 ** left}`;
-}
-
-// Cantidad de partidos de un cruce según el formato. La final puede ser a partido único aparte.
-function legsFor(format, roundIndex, totalRounds) {
-  if (format === 'two_legs' || format === 'two_legs_neutral_second' || format === 'two_legs_playoff') return 2;
-  if (format === 'two_legs_single_final') return roundIndex === totalRounds - 1 ? 1 : 2;
-  return 1;
-}
-
-function roundFormat(config, final = false) {
-  if (final && config.finalFormat) return config.finalFormat;
-  if (config.format === 'two_legs_single_final') return final ? 'single' : 'two_legs';
-  return config.format;
-}
-
-// Cada posición ocupa una banda de semillas. Dentro de la banda inferior,
-// buscamos cruces entre grupos distintos sin cambiar las posiciones ganadas.
-function qualifiersPerGroup(config) {
-  return config.groupAdvanceByGroup ?? Array(config.groups).fill(config.groupAdvance);
-}
-
-function groupQualifierSlots(counts, size) {
-  const slots = [null];
-  const groups = counts.map((_, i) => i);
-  for (let pos = 1; pos <= Math.max(...counts); pos++) {
-    const qualified = groups.filter((group) => counts[group] >= pos);
-    const start = slots.length;
-    slots.push(...qualified.map((group) => ({ group, pos })));
-    if (pos === 1) continue;
-    const seeds = qualified.map((_, i) => start + i).filter((seed) => seed > size / 2);
-    const available = seeds.map((seed) => slots[seed].group);
-    const assigned = new Map();
-    function assign(seed, seen) {
-      const opponent = slots[size + 1 - seed].group;
-      const preferred = (opponent ^ 1) % groups.length;
-      for (const group of [preferred, ...available.filter((g) => g !== preferred)]) {
-        if (group === opponent || !available.includes(group) || seen.has(group)) continue;
-        seen.add(group);
-        if (!assigned.has(group) || assign(assigned.get(group), seen)) {
-          assigned.set(group, seed);
-          return true;
-        }
-      }
-      return false;
-    }
-    for (const seed of seeds) assign(seed, new Set());
-    const open = seeds.filter((seed) => ![...assigned.values()].includes(seed));
-    for (const group of available) slots[assigned.get(group) ?? open.shift()] = { group, pos };
-  }
-  return slots;
-}
-
-function isNeutral(format, leg, legs) {
-  if (format === 'single_neutral') return true;
-  if (format === 'two_legs_neutral_second') return legs === 2 && leg === 2;
-  return false;
-}
-
-const groupLetter = (i) => String.fromCharCode(65 + i);
-
-// Ordena equipos por tier (S primero) y mezcla al azar dentro de cada tier.
-// tierOf(id) puede devolver null (sin tiers todavía): en ese caso todos forman un único bombo.
-function potsByTier(ids, tierOf, rng) {
-  const buckets = new Map();
-  for (const id of ids) {
-    const key = tierOf(id) || '-';
-    if (!buckets.has(key)) buckets.set(key, []);
-    buckets.get(key).push(id);
-  }
-  const order = [...TIERS, '-'];
-  return order.filter((t) => buckets.has(t)).map((t) => ({ tier: t === '-' ? null : t, teamIds: rng.shuffle(buckets.get(t)) }));
-}
-
-return { roundRobin: roundRobin, nextPow2: nextPow2, seedOrder: seedOrder, roundName: roundName, legsFor: legsFor, roundFormat: roundFormat, qualifiersPerGroup: qualifiersPerGroup, groupQualifierSlots: groupQualifierSlots, isNeutral: isNeutral, groupLetter: groupLetter, potsByTier: potsByTier };
-};
 __defs["core/seasons.js"] = function () {
 const { assignYear, yearOf } = __req("core/years.js");
 const { recopaEntrants } = __req("core/recopa.js");
@@ -10870,7 +10942,7 @@ const { marketCanComplete, freeAgentWindow, freeAgentsAfterMatch } = __req("core
 const { newId } = __req("core/ids.js");
 const { DomainError } = __req("core/errors.js");
 const { createRng } = __req("core/prng.js");
-const { roundRobin, nextPow2, seedOrder, roundName, legsFor, isNeutral, roundFormat, qualifiersPerGroup, groupQualifierSlots, groupLetter, potsByTier } = __req("core/fixtures.js");
+const { roundRobin, nextPow2, seedOrder, roundName, legsFor, isNeutral, roundFormat, roundInfo, qualifiersPerGroup, groupQualifierSlots, groupLetter, potsByTier } = __req("core/fixtures.js");
 const { getCompetition, normalizeConfig, checkLinks } = __req("core/competitions.js");
 const { tierOf, completeness } = __req("core/selectors.js");
 const { activeCompetitions, seasonsOf, openSeasonOf, latestFinishedSeason, seasonMatches, seasonTies, matchesOfTie, seasonHasResults, seasonStandings } = __req("core/compQueries.js");
@@ -11015,6 +11087,7 @@ function resetSeason(state, seasonId) {
   season.structure = null;
   season.status = 'setup';
   season.startedSeq = null;
+  delete season.thirdId;
   syncPreparingSeasons(state);
   season.drawNonce += 1; // el próximo sorteo será distinto
   return state.put('seasons', season);
@@ -11160,10 +11233,16 @@ function buildKnockout(state, season, rng) {
   const R = Math.log2(P);
   const ties = [];
   let base = st.groupMatchdays + 1;
+  // Tercer puesto (opcional): los perdedores de las semifinales, a partido único en cancha neutral, la fecha antes de la final.
+  const third = cfg.thirdPlace && R >= 2;
   for (let r = 0; r < R; r++) {
     const format = roundFormat(cfg, r === R - 1);
     const legs = legsFor(format, r, R);
     const playoff = format === 'two_legs_playoff';
+    if (third && r === R - 1) {
+      st.third = { index: R, name: 'Tercer puesto', legs: 1, baseMatchday: base, format: 'single_neutral', playoff: false, third: true };
+      base += 1;
+    }
     st.rounds.push({ index: r, name: roundName(r, R), legs, baseMatchday: base, format, playoff });
     base += legs + Number(playoff);
     ties[r] = Array.from({ length: P / 2 ** (r + 1) }, (_, j) => ({
@@ -11194,6 +11273,8 @@ function buildKnockout(state, season, rng) {
       tie.srcB = { type: 'winner', tieId: ties[r - 1][2 * j + 1].id };
     });
   }
+  if (third) ties.push([{ id: newId('k_'), seasonId: season.id, round: R, index: 0, legs: 1, a: null, b: null, seedA: null, seedB: null,
+    srcA: { type: 'loser', tieId: ties[R - 2][0].id }, srcB: { type: 'loser', tieId: ties[R - 2][1].id }, bye: false, winnerId: null, decidedBy: null, third: true }]);
   for (const tie of ties.flat()) state.put('ties', tie);
   season.structure = st;
 
@@ -11211,7 +11292,7 @@ function openFirstTie(state, season, tie) {
 
 // Crea los partidos de un cruce cuando ya se conocen los dos equipos. El mejor sembrado cierra de local.
 function activateTie(state, season, tie) {
-  const rd = season.structure.rounds[tie.round];
+  const rd = roundInfo(season.structure, tie.round);
   const better = tie.seedA <= tie.seedB ? tie.a : tie.b;
   const worse = better === tie.a ? tie.b : tie.a;
   for (let leg = 1; leg <= rd.legs; leg++) {
@@ -11229,15 +11310,44 @@ function seedOf(season, teamId) {
   return season.structure.seeds[teamId] ?? 1e9;
 }
 
+const thirdTieOf = (state, season) => (season.structure.third ? seasonTies(state, season.id).find((t) => t.third) : null);
+
 // Registra al ganador de un cruce y lo avanza al siguiente. En la final, define al campeón.
+// Con tercer puesto, la copa cierra cuando están definidos la final y el tercer puesto.
 function settleTie(state, season, tie, winnerId, decidedBy) {
   tie.winnerId = winnerId;
   tie.decidedBy = decidedBy;
   state.put('ties', tie);
   const R = season.structure.rounds.length;
+  const third = thirdTieOf(state, season);
+  if (tie.third) {
+    season.thirdId = winnerId;
+    state.put('seasons', season);
+    const final = seasonTies(state, season.id).find((t) => t.round === R - 1);
+    if (final?.winnerId) finishSeason(state, season, final.winnerId);
+    return;
+  }
   if (tie.round === R - 1) {
+    if (third && !third.winnerId) {
+      // Normalmente el tercer puesto ya se jugó (va la fecha anterior). Si no tiene rivales, se cierra ahora (y eso cierra la copa).
+      if (!(third.a && third.b)) settleTie(state, season, third, third.a || third.b || null, 'bye');
+      return;
+    }
     finishSeason(state, season, winnerId);
     return;
+  }
+  if (third && tie.round === R - 2) {
+    // El que pierde la semifinal va al tercer puesto.
+    const loser = tie.a === winnerId ? tie.b : tie.a;
+    const slot = tie.index % 2 === 0 ? 'a' : 'b';
+    third[slot] = loser ?? null;
+    third[slot === 'a' ? 'seedA' : 'seedB'] = loser ? seedOf(season, loser) : null;
+    state.put('ties', third);
+    const semis = seasonTies(state, season.id).filter((t) => t.round === R - 2);
+    if (semis.every((t) => t.winnerId)) {
+      if (third.a && third.b) activateTie(state, season, third);
+      else { third.bye = true; third.legs = 0; settleTie(state, season, third, third.a || third.b || null, 'bye'); }
+    }
   }
   const next = seasonTies(state, season.id).find((t) => t.round === tie.round + 1 && t.index === Math.floor(tie.index / 2));
   const slot = tie.index % 2 === 0 ? 'a' : 'b';
@@ -11262,7 +11372,7 @@ function finishSeason(state, season, championId) {
   season.celebrationPending = !!championId;
   state.put('seasons', season);
   const feedsRecopa = activeCompetitions(state).some((c) => c.recopa?.sourceIds.includes(season.competitionId));
-  if (season.structure.kind === 'league' || season.config.cupTargetId || feedsRecopa) syncPreparingSeasons(state);
+  if (season.structure.kind === 'league' || season.config.cupTargetId || season.config.thirdPlaceTargetId || feedsRecopa) syncPreparingSeasons(state);
 }
 
 // ---------- Resultados ----------
@@ -11294,12 +11404,12 @@ function aggregate(tie, matches, current, res) {
 function knockoutDecision(state, season, match) {
   if (match.stage !== 'knockout') return null;
   const tie = state.ties.get(match.tieId);
-  const rd = season.structure.rounds[tie.round];
+  const rd = roundInfo(season.structure, tie.round);
   if (rd.playoff && match.leg !== 3) return null;
   const others = matchesOfTie(state, tie.id).filter((m) => m.id !== match.id);
   if (others.some((m) => !m.result)) return null;
   const [ga, gb] = match.leg === 3 ? [0, 0] : aggregate(tie, others, { id: null }, null);
-  const rule = tie.round === season.structure.rounds.length - 1 ? season.config.finalTieRule : season.config.tieRule;
+  const rule = !tie.third && tie.round === season.structure.rounds.length - 1 ? season.config.finalTieRule : season.config.tieRule;
   return { rule, margin: match.homeId === tie.a ? ga - gb : gb - ga };
 }
 
@@ -11329,7 +11439,7 @@ function tieOutcome(state, season, tie) {
   if (!ms.length || ms.some((m) => !m.result)) return null;
   const last = ms[ms.length - 1];
   const [ga, gb] = aggregate(tie, last.leg === 3 ? [last] : ms, { id: null }, null);
-  const rd = season.structure.rounds[tie.round];
+  const rd = roundInfo(season.structure, tie.round);
   if (ga === gb && rd.playoff && last.leg !== 3) {
     addMatch(state, season, { stage: 'knockout', round: tie.round, matchday: rd.baseMatchday + 2, tieId: tie.id, leg: 3, homeId: last.homeId, awayId: last.awayId, neutral: true });
     return null;
@@ -11560,6 +11670,26 @@ function suggestParticipants(state, competitionId) {
       add(next.teamId, 'league', { championId: champ, leagueId: next.leagueId, leaguePosition: next.position });
       notes.push(`El campeón de ${source.name} ya estaba clasificado: el cupo pasa al ${next.position}.º de ${state.competitions.get(next.leagueId)?.name}.`);
     } else notes.push(`El campeón de ${source.name} ya estaba clasificado y no hay a quién pasarle el cupo.`);
+  }
+  // Copas cuyo tercer puesto clasifica acá: entra el tercero. Si ya estaba adentro, el cuarto (el que perdió ese partido).
+  for (const source of activeCompetitions(state)) {
+    if (source.kind !== 'knockout' || source.id === comp.id) continue;
+    const finished = latestFinishedSeason(state, source.id);
+    const rules = finished?.config ?? source.config;
+    if (!rules.thirdPlace || rules.thirdPlaceTargetId !== comp.id) continue;
+    hasSource = true;
+    if (!finished) { notes.push(source.name + ' todavía no terminó una edición.'); continue; }
+    const prevTarget = seasonsOf(state, comp.id).filter((x) => x.status !== 'setup').at(-1);
+    if (prevTarget && (finished.finishedSeq ?? 0) < (prevTarget.startedSeq ?? 0)) { notes.push(`${source.name} todavía no jugó una edición nueva.`); continue; }
+    const tie = seasonTies(state, finished.id).find((t) => t.third);
+    if (!tie?.winnerId) { notes.push(`${source.name} no jugó un tercer puesto en su última edición.`); continue; }
+    const fourth = tie.a === tie.winnerId ? tie.b : tie.a;
+    const inside = (id) => incoming.has(id) || (comp.kind === 'league' && ids.includes(id));
+    const pick = [[tie.winnerId, 'third'], [fourth, 'fourth']].find(([id]) => id && alive(id) && !inside(id));
+    if (!pick) { notes.push(`El tercero de ${source.name} ya estaba clasificado y no hay a quién pasarle el cupo.`); continue; }
+    incoming.add(pick[0]);
+    origins.push({ teamId: pick[0], scope: 'cup', position: pick[1] === 'third' ? 3 : 4, via: pick[1], sourceId: source.id, sourceSeasonId: finished.id, targetId: comp.id, targetNumber: destNumber });
+    notes.push(pick[1] === 'third' ? `Clasifica el tercero de ${source.name}.` : `El tercero de ${source.name} ya estaba clasificado: entra el cuarto.`);
   }
   if (hasSource || incoming.size) ids = comp.kind === 'league' ? [...new Set([...ids, ...incoming])] : [...incoming];
   return { ids: [...new Set(ids.filter(alive))], notes, origins };
@@ -16514,7 +16644,7 @@ function seriesChart(state, key, { totalDates, teams, ticks, title, axis, unit, 
 return { pointsChart: pointsChart, seriesChart: seriesChart };
 };
 __defs["core/deskMetrics.js"] = function () {
-const { seasonTitles } = __req("core/titles.js");
+const { seasonTitles, countedTitles } = __req("core/titles.js");
 function positionColor(position, season, kind) {
   if (!position) return 'neutral';
   if (position<=3) return ['gold','silver','bronze'][position-1];
@@ -16529,9 +16659,10 @@ function resultRates(row) {
   return Object.fromEntries(['won','drawn','lost'].map(key=>[key+'Pct',row.played?100*row[key]/row.played:null]));
 }
 
-function trophyStandings(seasons) {
+// Con state, solo los títulos que cuentan (sin copas de 0 estrellas y con los terceros puestos que dan título).
+function trophyStandings(seasons, state = null) {
   const clubs=new Map();
-  for (const s of [...new Map(seasons.map(s=>[s.id,s])).values()].flatMap(seasonTitles)) {
+  for (const s of [...new Map(seasons.map(s=>[s.id,s])).values()].flatMap(x=>state ? countedTitles(state,x) : seasonTitles(x))) {
     if (!clubs.has(s.championId)) clubs.set(s.championId,[]);
     clubs.get(s.championId).push(s);
   }
@@ -16550,7 +16681,7 @@ const { icon } = __req("ui/icons.js");
 const { seasonLink } = __req("ui/statsParts.js");
 const { gradeColor } = __req("ui/playerTimeline.js");
 const { seriesChart } = __req("ui/pointsChart.js");
-const { seasonTitles } = __req("core/titles.js");
+const { seasonTitles, countedTitles } = __req("core/titles.js");
 const { orderedHonors } = __req("core/prestige.js");
 const { stars, gloryOf, titlesByLevel } = __req("core/importance.js");
 const { trophyCup, levelSummary } = __req("ui/trophyParts.js");
@@ -16769,7 +16900,7 @@ function seasonRows(state, id, career, d) {
   const rows = [...groups].sort((a, b) => b[0] - a[0]).map(([year, list]) => {
     const tot = list.reduce((a, r) => ({ played: a.played + r.totals.played, won: a.won + r.totals.won, drawn: a.drawn + r.totals.drawn, lost: a.lost + r.totals.lost, gf: a.gf + r.totals.gf, ga: a.ga + r.totals.ga }),
       { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0 });
-    const titles = list.flatMap((r) => seasonTitles(r.season).filter((t) => t.championId === id));
+    const titles = list.flatMap((r) => countedTitles(state, r.season).filter((t) => t.championId === id));
     const moves = career.movements.filter((m) => list.some((r) => r.season.id === m.origin.id));
     return h('li', { class: `ch-season${titles.length ? ' has-title' : ''}` },
       h('div', { class: 'ch-season-num' }, h('small', null, 'Año'), h('strong', null, year)),
@@ -19181,6 +19312,7 @@ function matchRankingPanel(state, entries) {
 return { qualityBadge: qualityBadge, qualityPanel: qualityPanel, matchRankingPanel: matchRankingPanel };
 };
 __defs["ui/compParts.js"] = function () {
+const { roundInfo } = __req("core/fixtures.js");
 const { derbyBadge } = __req("ui/derbies.js");
 const { h } = __req("ui/dom.js");
 
@@ -19263,7 +19395,7 @@ function matchLabel(season, m) {
   const st = season.structure;
   if (m.stage === 'group') return st.groups[m.groupIndex].name;
   if (m.stage === 'knockout') {
-    const rd = st.rounds[m.round];
+    const rd = roundInfo(st, m.round);
     return rd.legs === 2 ? `${rd.name} · ${['Ida', 'Vuelta', 'Desempate'][m.leg - 1]}` : rd.name;
   }
   return null;
@@ -19366,19 +19498,29 @@ function bracketView(state, season, ties, simulate = null, currentDay = null) {
     },
   }, rd.name));
 
+  // Tercer puesto: va aparte, debajo del cuadro (no es una ronda hacia el título).
+  const thirdTie = st.third ? ties.find((t) => t.third) : null;
+  const thirdEl = thirdTie ? h('section', { class: 'bracket-third', 'aria-label': 'Tercer puesto' },
+    h('h3', { class: 'bracket-title' }, '🥉 Tercer puesto',
+      (matchesByTie.get(thirdTie.id) || []).some((m) => !m.result && m.matchday === currentDay) ? h('span', { class: 'br-now' }, 'En juego') : null,
+      h('small', null, 'Partido único en cancha neutral')),
+    h('div', { class: 'tie-wrap' }, tieCard(thirdTie, st.third))) : null;
   const championId = tiesOf(lastIndex)[0]?.winnerId;
   const champion = championId && state.teams.get(championId);
+  const third = season.thirdId && state.teams.get(season.thirdId);
   return h('div', { class: 'bracket-wrap' },
-    champion ? h('div', { class: 'bracket-champ' }, icon('trophy', 26), h('div', null, h('small', null, 'Campeón'), h('strong', null, champion.name))) : null,
+    champion ? h('div', { class: 'bracket-champ' }, icon('trophy', 26), h('div', null, h('small', null, 'Campeón'), h('strong', null, champion.name)),
+      third ? h('div', { class: 'bracket-third-chip' }, h('small', null, '🥉 Tercero'), h('strong', null, third.name)) : null) : null,
     h('div', { class: 'br-chips' }, chips),
-    h('div', { class: 'bracket-scroll' }, bracket));
+    h('div', { class: 'bracket-scroll' }, bracket),
+    thirdEl);
 }
 
 return { compEmblem: compEmblem, standingsTable: standingsTable, matchLabel: matchLabel, matchCard: matchCard, bracketView: bracketView };
 };
 __defs["ui/compForms.js"] = function () {
 const { QUALIFICATION_SCOPES } = __req("core/qualification.js");
-const { IMPORTANCE, importanceOf, setImportance, stars } = __req("core/importance.js");
+const { IMPORTANCE, NO_TITLE, importanceOf, setImportance, stars, levelInfo } = __req("core/importance.js");
 const { TITLE_MODES } = __req("core/titles.js");
 const { h, field, formModal, toast } = __req("ui/dom.js");
 const { app } = __req("ui/app-context.js");
@@ -19387,7 +19529,7 @@ const { compEmblem } = __req("ui/compParts.js");
 const { icon } = __req("ui/icons.js");
 const { imageOf } = __req("core/selectors.js");
 const { GROUP_OPTIONS, GROUP_ADVANCE_OPTIONS, KNOCKOUT_FORMATS, TIE_RULES, DEFAULT_LEAGUE_CONFIG, DEFAULT_KNOCKOUT_CONFIG } = __req("core/constants.js");
-const { roundFormat } = __req("core/fixtures.js");
+const { roundFormat, MAX_LEAGUE_LEGS, legsLabel } = __req("core/fixtures.js");
 const { createCompetition, updateCompetition, CUP_SLOT_RULES } = __req("core/competitions.js");
 const { activeCompetitions } = __req("core/compQueries.js");
 const { updateSeasonConfig, renameSeason, knockoutDraw } = __req("core/seasons.js");
@@ -19490,11 +19632,21 @@ function configFields(kind, cfg, { selfId = null, season = null } = {}) {
       { value: 'regular', icon: 'table', title: 'Liga tradicional', text: 'Todos contra todos en una sola tabla.' },
       { value: 'split', icon: 'split', title: 'Apertura y Clausura', text: 'Dos torneos cortos por año y una tabla acumulada.' },
     ], c.splitSeason ? 'split' : 'regular');
-    const legs = choice('Partidos entre cada par de equipos', [
-      { value: 1, icon: 'oneway', title: 'Solo ida', text: 'Cada par se enfrenta una vez.' },
-      { value: 2, icon: 'twoway', title: 'Ida y vuelta', text: 'Una vez de local y otra de visitante.' },
-    ], c.legs);
-    const legsField = group('Partidos entre cada par', legs);
+    // De 1 a 5 vueltas con un toque; más que eso, "Personalizable" y se escribe la cantidad.
+    const legCount = Number(c.legs) || 2;
+    const legs = choice('Vueltas entre cada par de equipos', [
+      { value: 1, title: '1', text: 'Solo ida' },
+      { value: 2, title: '2', text: 'Ida y vuelta' },
+      { value: 3, title: '3', text: 'vueltas' },
+      { value: 4, title: '4', text: 'vueltas' },
+      { value: 5, title: '5', text: 'vueltas' },
+      { value: 'custom', title: '✎', text: 'Personalizable' },
+    ], legCount > 5 ? 'custom' : legCount, { compact: true });
+    const customLegs = numInput(legCount > 5 ? legCount : 6, { min: 6, max: MAX_LEAGUE_LEGS, 'aria-label': 'Cantidad de vueltas' });
+    const customRow = h('div', { class: 'zone-line' }, h('span', null, 'Cantidad de vueltas'), customLegs, h('small', { class: 'muted' }, `de 6 a ${MAX_LEAGUE_LEGS}`));
+    const legsValue = () => (legs.value === 'custom' ? Math.min(MAX_LEAGUE_LEGS, Math.max(1, Math.round(Number(customLegs.value) || 6))) : Number(legs.value));
+    const legsHint = h('span', { class: 'field-hint' });
+    const legsField = h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Vueltas entre cada par'), legs, customRow, legsHint);
     const qCount = numInput(c.qualifyCount, { min: 0, max: 64, 'aria-label': 'Cuántos clasifican' });
     const qTarget = select([['', 'Ninguna (solo pinta la zona)'], ...others.map((o) => [o.id, o.name])], c.qualifyTargetId || '', 'Destino de los clasificados');
     const rCount = numInput(c.relegateCount, { min: 0, max: 64, 'aria-label': 'Cuántos descienden' });
@@ -19555,6 +19707,10 @@ function configFields(kind, cfg, { selfId = null, season = null } = {}) {
     const sync = () => {
       const split = format.value === 'split';
       legsField.hidden = split;
+      customRow.hidden = legs.value !== 'custom';
+      const n = legsValue();
+      legsHint.textContent = n === 1 ? 'Cada par se enfrenta una vez.' : n === 2 ? 'Una vez de local y otra de visitante.'
+        : `Cada par se enfrenta ${n} veces, alternando la localía${n % 2 ? ' (con vueltas impares, la localía de más se reparte entre todos)' : ''}.`;
       splitBox.hidden = !split;
       secondaryRow.hidden = !enabled.checked;
       const first = Math.max(0, Number(qCount.value) || 0);
@@ -19563,7 +19719,7 @@ function configFields(kind, cfg, { selfId = null, season = null } = {}) {
       secondaryRange.hidden = !enabled.checked;
     };
     const summaryText = () => {
-      const parts = [format.value === 'split' ? 'Apertura y Clausura, una rueda cada uno.' : `Todos contra todos, ${legs.value === '2' ? 'ida y vuelta' : 'solo ida'}.`];
+      const parts = [format.value === 'split' ? 'Apertura y Clausura, una rueda cada uno.' : `Todos contra todos, ${legsValue() <= 2 ? legsLabel(legsValue()).toLowerCase() : `a ${legsValue()} vueltas`}.`];
       const q = Number(qCount.value) || 0;
       const r = Number(rCount.value) || 0;
       if (q) parts.push(`${q === 1 ? 'El primero clasifica' : `Los ${q} primeros clasifican`}${nameOf(qTarget) ? ` a ${nameOf(qTarget)}` : ''}.`);
@@ -19578,7 +19734,7 @@ function configFields(kind, cfg, { selfId = null, season = null } = {}) {
       group('¿Qué pasa al final?', zones, 'Con una liga de destino, la temporada siguiente se arma sola: los que bajan van a esa liga y la misma cantidad sube.'));
     return {
       nodes: [assemble(basic, adv, summaryText, sync)],
-      read: () => ({ qualifyingLabelIds:labelIds(), pointsWin: win.value, pointsDraw: draw.value, pointsLoss: loss.value, splitSeason: format.value === 'split', phaseRoutes:format.value === 'split' ? [...editors].map(read=>read()) : [], titleMode: titles.value, carryPoints: carry.value === 'carry', legs: legs.value, qualifyCount: qCount.value, qualifyTargetId: qTarget.value || null, secondaryEnabled: enabled.checked, secondaryCount: secondary.value, secondaryTargetId: target.value || null, relegateCount: rCount.value, relegateTargetId: rTarget.value || null }),
+      read: () => ({ qualifyingLabelIds:labelIds(), pointsWin: win.value, pointsDraw: draw.value, pointsLoss: loss.value, splitSeason: format.value === 'split', phaseRoutes:format.value === 'split' ? [...editors].map(read=>read()) : [], titleMode: titles.value, carryPoints: carry.value === 'carry', legs: legsValue(), qualifyCount: qCount.value, qualifyTargetId: qTarget.value || null, secondaryEnabled: enabled.checked, secondaryCount: secondary.value, secondaryTargetId: target.value || null, relegateCount: rCount.value, relegateTargetId: rTarget.value || null }),
     };
   }
 
@@ -19604,6 +19760,27 @@ function configFields(kind, cfg, { selfId = null, season = null } = {}) {
     { value: 'two_legs', icon: 'twoway', title: 'Ida y vuelta', text: 'Dos partidos: pasa el que gana en el global.' },
   ], familyOf(startFormat));
   const cupTarget = select([['', 'No clasifica a nada'], ...others.map((o) => [o.id, o.name])], c.cupTargetId || '', 'El campeón clasifica a');
+  // ---- Tercer puesto (opcional, apagado de entrada) ----
+  // Sus estrellas como título: como mucho, una menos que la copa (y 0 = sin título, solo el honor del podio).
+  const selfComp = selfId ? state.competitions.get(selfId) : null;
+  let cupLevel = selfComp ? importanceOf(state, selfComp).level : 2;
+  const thirdOn = h('input', { type: 'checkbox', checked: !!c.thirdPlace, class: 'switch' });
+  const thirdLevel = select([], null, 'Importancia del tercer puesto');
+  const thirdTarget = select([['', 'No clasifica a nada'], ...others.map((o) => [o.id, o.name])], c.thirdPlaceTargetId || '', 'El tercero clasifica a');
+  const fillThirdLevel = () => {
+    const keep = Number(thirdLevel.value || (c.thirdPlace ? c.thirdPlaceLevel : cupLevel - 1));
+    const top = Math.max(0, cupLevel - 1);
+    thirdLevel.replaceChildren(...Array.from({ length: top + 1 }, (_, i) => top - i)
+      .map((n) => option(n, n ? `${stars(n)} · ${levelInfo(n).label}` : 'Sin título (solo el honor del podio)', n === Math.min(keep, top))));
+  };
+  fillThirdLevel();
+  const thirdBox = h('div', { class: 'stack form-box' },
+    h('div', { class: 'field-row' },
+      field('Cuánto vale como título', thirdLevel, 'Siempre al menos una estrella menos que la copa.'),
+      field('El tercero clasifica a', thirdTarget, 'Si el tercero ya estaba clasificado, entra el cuarto.')));
+  const thirdSection = h('div', { class: 'stack' },
+    h('label', { class: 'switch-row' }, thirdOn, h('span', null, 'Partido por el tercer puesto', h('small', { class: 'muted' }, ' · lo juegan los que perdieron las semifinales, en cancha neutral, la fecha antes de la final'))),
+    thirdBox);
 
   // ---- Avanzadas ----
   const groupLegs = select([[1, 'Solo ida'], [2, 'Ida y vuelta']], c.groupLegs, 'Partidos en grupos');
@@ -19692,6 +19869,7 @@ function configFields(kind, cfg, { selfId = null, season = null } = {}) {
     syncGroups();
     if (!FAMILIES[family.value].includes(variant.value)) fillVariant();
     cupSlotBox.hidden = !cupTarget.value;
+    thirdBox.hidden = !thirdOn.checked;
   };
   const summaryText = () => {
     const g = groupCount();
@@ -19702,13 +19880,17 @@ function configFields(kind, cfg, { selfId = null, season = null } = {}) {
     const tie = { none: 'avanza el mejor sembrado', extra_pens: 'hay prórroga y penales', pens: 'se va directo a penales' }[tieRule.value];
     parts.push(`Si empatan, ${tie}.`);
     parts.push(nameOf(cupTarget) ? `El campeón juega ${nameOf(cupTarget)}.` : 'El campeón no clasifica a otra competición.');
+    if (thirdOn.checked) parts.push(`Hay partido por el tercer puesto${Number(thirdLevel.value) ? ` (vale ${stars(Number(thirdLevel.value))})` : ' (sin título)'}${nameOf(thirdTarget) ? ` y el tercero juega ${nameOf(thirdTarget)}` : ''}.`);
     return parts.join(' ');
   };
   const basic = h('div', { class: 'stack' },
     group('¿Cómo se juega?', structure), groupBox,
     group('Partidos de cada cruce', family),
-    field('El campeón clasifica a', cupTarget, 'Por ejemplo: el campeón de la copa nacional juega la copa continental.'));
+    field('El campeón clasifica a', cupTarget, 'Por ejemplo: el campeón de la copa nacional juega la copa continental.'),
+    thirdSection);
   return {
+    // La importancia se elige afuera (en el formulario de la competición): al cambiarla se ajustan las estrellas del tercer puesto.
+    setCupLevel: (level) => { cupLevel = level; fillThirdLevel(); },
     nodes: [assemble(basic, adv, summaryText, sync)],
     read: () => ({
       qualifyingLabelIds:labelIds(), groups: groupCount(), groupLegs: groupLegs.value, groupAdvance: advance.value || c.groupAdvance,
@@ -19716,6 +19898,7 @@ function configFields(kind, cfg, { selfId = null, season = null } = {}) {
       groupPointsWin: gWin.value, groupPointsDraw: gDraw.value, groupPointsLoss: gLoss.value, format: variant.value,
       finalFormat: finalFormat.value === 'same' ? variant.value : finalFormat.value, tieRule: tieRule.value, finalTieRule: finalRule.value,
       cupTargetId: cupTarget.value || null, cupSlotRule: cupSlot.value, lastYearOnly: lastYear.checked,
+      thirdPlace: thirdOn.checked, thirdPlaceLevel: Number(thirdLevel.value) || 0, thirdPlaceTargetId: thirdOn.checked ? thirdTarget.value || null : null,
     }),
   };
 }
@@ -19786,9 +19969,15 @@ async function openCompetitionForm({ competition = null, kind = null } = {}) {
     } }, label))) : null;
   if (recopaBox) { cupBox.hidden = mode !== 'copa'; recopaBox.hidden = mode !== 'recopa'; }
   const current = competition ? importanceOf(state, competition).level : (k === 'league' ? 3 : 2);
-  const importance = choice('Importancia', IMPORTANCE.map((l) => ({ value: l.level, title: stars(l.level), text: l.label })), current, { compact: true });
+  // Las copas también pueden ser de 0 estrellas: se juegan, pero no dan un título de verdad.
+  const levels = k === 'league' ? IMPORTANCE : [NO_TITLE, ...IMPORTANCE];
+  const importance = choice('Importancia', levels.map((l) => ({ value: l.level, title: l.level ? stars(l.level) : '☆ 0', text: l.label })), current, { compact: true });
   const importanceHint = h('span', { class: 'field-hint' });
-  const syncImportance = () => { const l = IMPORTANCE.find((x) => x.level === Number(importance.value)); importanceHint.textContent = `${l.text} Define cuánto se festeja un título, el premio y el peso de cada partido.`; };
+  const syncImportance = () => {
+    const l = levelInfo(Number(importance.value));
+    importanceHint.textContent = l.level ? `${l.text} Define cuánto se festeja un título, el premio y el peso de cada partido.` : `${l.text} El campeón queda en la historia de la copa, pero no suma a su vitrina.`;
+    cf.setCupLevel?.(l.level);
+  };
   importance.addEventListener('change', syncImportance); syncImportance();
   return formModal({
     wide: true,
@@ -21234,7 +21423,7 @@ function competitionDesk(state, competition, seasons, entries, {compact,recordSe
 return { competitionDesk: competitionDesk };
 };
 __defs["core/records.js"] = function () {
-const { seasonTitles } = __req("core/titles.js");
+const { seasonTitles, countedTitles } = __req("core/titles.js");
 const { isPlayerRole } = __req("core/constants.js");
 const { groupHistory, playerTotals, statsByEntity, teamTotals, generalView } = __req("core/statistics.js");
 
@@ -21277,7 +21466,7 @@ function titleCandidates(state, seasons) {
     if (!stintsByTeam.has(stint.teamId)) stintsByTeam.set(stint.teamId, []);
     stintsByTeam.get(stint.teamId).push(stint);
   }
-  for (const season of seasons.flatMap(seasonTitles).sort((a, b) => a.finishedSeq - b.finishedSeq)) {
+  for (const season of seasons.flatMap((s) => countedTitles(state, s)).sort((a, b) => a.finishedSeq - b.finishedSeq)) {
     const id = season.championId;
     team.set(id, { id, value: (team.get(id)?.value ?? 0) + 1, season });
     const holders = new Set((stintsByTeam.get(id) ?? []).filter((s) => isPlayerRole(s.role)
@@ -21369,7 +21558,7 @@ const { link, crest } = __req("ui/components.js");
 const { icon } = __req("ui/icons.js");
 const { blank } = __req("ui/sportsDesk.js");
 const { trophyStandings } = __req("core/deskMetrics.js");
-const { importanceOf, gloryOf, titlesByLevel, stars } = __req("core/importance.js");
+const { importanceOf, gloryOf, titlesByLevel, stars, titleImportance } = __req("core/importance.js");
 const { trophyCup, levelSummary } = __req("ui/trophyParts.js");
 const { statNumber, statsEntityLink, seasonLink } = __req("ui/statsParts.js");
 const { seasonsOf } = __req("core/compQueries.js");
@@ -21438,7 +21627,7 @@ function statisticsPanel(state, competition = null, season = null) {
     if (season) return null;
     // En el palmarés de todo el universo se ordena por gloria: una Libertadores vale más que varias copas chicas.
     const byGlory=!competition;
-    const clubs=trophyStandings(seasons).map(c=>({...c,glory:gloryOf(state,c.wins),top:titlesByLevel(state,c.wins)[0]?.imp.level??1}))
+    const clubs=trophyStandings(seasons,state).map(c=>({...c,glory:gloryOf(state,c.wins),top:titlesByLevel(state,c.wins)[0]?.imp.level??1}))
       .sort((a,b)=>byGlory?(b.glory-a.glory||b.wins.length-a.wins.length):0);
     const labels=clubs.length?labelsOf(state):[];
     const score=c=>byGlory?c.glory:c.wins.length;
@@ -21450,13 +21639,13 @@ function statisticsPanel(state, competition = null, season = null) {
         const {id,wins}=c;
         if (!i || score(shown[i-1])!==score(c)) rank=i+1;
         const groups=new Map();
-        for(const win of wins){if(!groups.has(win.competitionId)) groups.set(win.competitionId,[]);groups.get(win.competitionId).push(win);}
-        const ordered=[...groups].sort((a,b)=>importanceOf(state,b[0]).level-importanceOf(state,a[0]).level);
+        for(const win of wins){const key=win.competitionId+(win.third?'|third':'');if(!groups.has(key)) groups.set(key,[]);groups.get(key).push(win);}
+        const ordered=[...groups].sort((a,b)=>titleImportance(state,b[1][0]).level-titleImportance(state,a[1][0]).level);
         return h('details',{class:(rank<=3?'podium-place ':'')+'tier-'+c.top},h('summary',null,h('b',null,rank+'.º'),crest(state,state.teams.get(id),'md'),
           h('strong',null,state.teams.get(id).name),
           byGlory?h('span',{class:'honor-glory'},trophyCup(c.top,{size:'sm'}),h('b',null,c.glory),' de gloria',h('small',null,' · '+wins.length+(wins.length===1?' título':' títulos'))):h('span',null,wins.length,wins.length===1?' título':' títulos')),
           byGlory?levelSummary(titlesByLevel(state,wins)):null,
-          ordered.map(([cid,editions])=>{const imp=importanceOf(state,cid);return h('section',{class:'tier-'+imp.level},h('h3',null,trophyCup(imp.level,{size:'sm'}),' '+state.competitions.get(cid).name+' · '+editions.length,h('small',{class:'imp-stars'},' '+stars(imp.level))),h('ul',null,editions.map(s=>h('li',null,seasonLink(state,s)))));}));
+          ordered.map(([key,editions])=>{const cid=editions[0].competitionId;const imp=titleImportance(state,editions[0]);return h('section',{class:'tier-'+imp.level},h('h3',null,trophyCup(imp.level,{size:'sm'}),' '+state.competitions.get(cid).name+(editions[0].third?' · Tercer puesto':'')+' · '+editions.length,h('small',{class:'imp-stars'},' '+stars(imp.level))),h('ul',null,editions.map(s=>h('li',null,seasonLink(state,s)))));}));
       }):[blank(clubs.length?'Ningún club con esa etiqueta ganó un título':'La vitrina espera su primer campeón','Los títulos aparecen al finalizar una edición.')]));
     };
     draw('');
@@ -21500,7 +21689,7 @@ const { COMP_KINDS, KNOCKOUT_FORMATS, TIE_RULES } = __req("core/constants.js");
 const { createSeason } = __req("core/seasons.js");
 const { removeCompetition } = __req("core/competitions.js");
 const { seasonsOf, openSeasonOf } = __req("core/compQueries.js");
-const { roundFormat } = __req("core/fixtures.js");
+const { roundFormat, legsLabel } = __req("core/fixtures.js");
 const { statisticsPanel } = __req("ui/views/statistics.js");
 
 const STATUS = { setup: 'En preparación', active: 'En curso', finished: 'Finalizada' };
@@ -21508,7 +21697,7 @@ const STATUS_CHIP = { setup: 'chip-transfer', active: 'chip-signing', finished: 
 
 function rulesSummary(kind, c) {
   if (kind === 'league') {
-    const out = [c.splitSeason ? 'Apertura y Clausura' : c.legs === 2 ? 'Ida y vuelta' : 'Solo ida', `${c.pointsWin}-${c.pointsDraw}-${c.pointsLoss} pts`];
+    const out = [c.splitSeason ? 'Apertura y Clausura' : legsLabel(c.legs), `${c.pointsWin}-${c.pointsDraw}-${c.pointsLoss} pts`];
     if (c.splitSeason) out.push(TITLE_MODES[c.titleMode || 'annual']);
     if (c.secondaryEnabled) out.push(c.secondaryCount + ' por clasificación secundaria');
     if (c.qualifyCount) out.push(`${c.qualifyCount} clasifican`);
@@ -21520,6 +21709,7 @@ function rulesSummary(kind, c) {
   out.push(`Empate: ${TIE_RULES[c.tieRule].split(' (')[0].toLowerCase()}`);
   if (c.finalTieRule !== c.tieRule) out.push(`Empate en la final: ${TIE_RULES[c.finalTieRule].split(' (')[0].toLowerCase()}`);
   if (c.cupTargetId) out.push(c.cupSlotRule === 'league' ? 'El campeón clasifica (si ya estaba, el cupo va a la liga)' : 'El campeón clasifica (si ya estaba, va el subcampeón)');
+  if (c.thirdPlace) out.push(`Tercer puesto · ${c.thirdPlaceLevel ? '★'.repeat(c.thirdPlaceLevel) : 'sin título'}${c.thirdPlaceTargetId ? ' · clasifica' : ''}`);
   return out;
 }
 
@@ -21618,7 +21808,7 @@ return { rulesSummary: rulesSummary, competitionView: competitionView };
 __defs["core/seasonDelete.js"] = function () {
 const { DomainError } = __req("core/errors.js");
 const { seasonsOf, seasonMatches, seasonTies } = __req("core/compQueries.js");
-const { seasonTitles } = __req("core/titles.js");
+const { seasonTitles, countedTitles } = __req("core/titles.js");
 const { divisionLevel, divisionLevels } = __req("core/divisions.js");
 const { syncPreparingSeasons } = __req("core/seasons.js");
 const { newsroom } = __req("core/press.js");
@@ -21700,7 +21890,7 @@ function deleteFinishedSeason(state, seasonId) {
   }
 
   // 2) Títulos: club, jugadores y DT.
-  const titles = seasonTitles(season).filter((t) => t.championId);
+  const titles = countedTitles(state, season).filter((t) => t.championId);
   for (const t of titles) {
     const club = state.teams.get(t.championId)?.club;
     if (club) { club.lastTitles = Math.max(0, (club.lastTitles ?? 0) - 1); touch('teams', state.teams.get(t.championId)); }
@@ -22204,7 +22394,7 @@ const { marketCanComplete } = __req("core/freeAgentMarket.js");
 const { activeCompetitions, openSeasonOf, seasonMatches, seasonTies, seasonStandings, currentMatchday, seasonHasResults, pointsOf } = __req("core/compQueries.js");
 const { availableLeagueTeams, addRemainingLeagueTeams, setSeasonParticipants, startSeason, resetSeason, discardSeason, validateStart, suggestParticipants } = __req("core/seasons.js");
 const { simulateMatch, simulateMatchday } = __req("core/simulation.js");
-const { qualifiersPerGroup } = __req("core/fixtures.js");
+const { qualifiersPerGroup, roundInfo } = __req("core/fixtures.js");
 const { runBroadcast } = __req("ui/broadcast.js");
 const { quickSimBar } = __req("ui/quickSim.js");
 const { labelsOf } = __req("ui/teamOrganization.js");
@@ -22235,6 +22425,8 @@ function seasonView(seasonId, tab) {
     : a.scope === 'cup'
     ? (a.via === 'champion' ? 'Campeón de ' + compName(a.sourceId)
       : a.via === 'runnerUp' ? 'Subcampeón de ' + compName(a.sourceId) + ' (el campeón ya estaba clasificado)'
+      : a.via === 'third' ? 'Tercero de ' + compName(a.sourceId)
+      : a.via === 'fourth' ? 'Cuarto de ' + compName(a.sourceId) + ' (el tercero ya estaba clasificado)'
       : a.leaguePosition + '.º de ' + compName(a.leagueId) + ' · cupo que liberó el campeón de ' + compName(a.sourceId)) + ' · ' + (state.seasons.get(a.sourceSeasonId)?.label || '')
     : a.position+'.º · '+QUALIFICATION_SCOPES[a.scope]+' · '+(state.competitions.get(a.sourceId)?.name || 'Liga')+' · '+(state.seasons.get(a.sourceSeasonId)?.label || '');
   const entrants = origins.filter(a=>season.participantIds.includes(a.teamId));
@@ -22638,6 +22830,7 @@ function dateTitle(season, md) {
   if (phase) return phase.name + ' · Fecha ' + (md - phase.first + 1);
   if (st.kind === 'league') return `Fecha ${md}`;
   if (md <= st.groupMatchdays) return `Fecha ${md} · Fase de grupos`;
+  if (st.third?.baseMatchday === md) return '🥉 Tercer puesto';
   const rd = st.rounds.find((r) => md >= r.baseMatchday && md < r.baseMatchday + r.legs + Number(!!r.playoff));
   return rd ? `${rd.name}${rd.legs === 2 ? ` · ${['Ida', 'Vuelta', 'Desempate neutral'][md - rd.baseMatchday]}` : ''}` : `Fecha ${md}`;
 }
@@ -22678,7 +22871,7 @@ function fixtureTab(state, season) {
   };
   const play = ({ button, wholeRound = false, match = null }) => {
     pinFixtureDate(state.meta.id, season.id, sel);
-    runBroadcast({ host, button, title: wholeRound ? st.rounds[list[0].round].name : dateTitle(season, sel), compact: true,
+    runBroadcast({ host, button, title: wholeRound ? roundInfo(st, list[0].round).name : dateTitle(season, sel), compact: true,
       execute: (s) => match ? [simulateMatch(s, match.id)] : simulateMatchday(s, season.id, { wholeRound }),
       summaryMatches: match ? null : (s) => seasonMatches(s, season.id).filter((m) => m.result && (wholeRound
         ? m.stage === 'knockout' && m.round === list[0].round
@@ -22711,7 +22904,7 @@ function fixtureTab(state, season) {
         ? emptyState('Fecha de desempate', (cur === null || cur > sel) ? 'La ronda se resolvió sin desempates.' : 'Solo se juega si alguna serie de la ronda termina empatada en el global.', null, 'pitch')
         : emptyState('Todavía no se conocen estos partidos', 'Se definen cuando terminen los cruces anteriores.', null, 'pitch'),
       context?.rows ? h('details', null, h('summary', null, context.tableTitle), context.summary, standingsTable(state, context.rows, {layout:'dynamic', form:context.form, previous:context.previous, routes:context.routes, qualify:context.showZones ? season.config.qualifyCount : 0, secondary:context.showZones && season.config.secondaryEnabled ? season.config.secondaryCount : 0, relegate:context.showZones ? season.config.relegateCount : 0})) : null,
-      round !== null ? h('section', { class: 'fixture-round-summary' }, h('h3', null, `Resultados completos · ${st.rounds[round].name}`),
+      round !== null ? h('section', { class: 'fixture-round-summary' }, h('h3', null, `Resultados completos · ${roundInfo(st, round).name}`),
         h('div', { class: 'matches' }, matches.filter((m) => m.stage === 'knockout' && m.round === round && m.matchday !== sel).map((m) => matchCard(state, season, m)))) : null,
     ));
   return h(

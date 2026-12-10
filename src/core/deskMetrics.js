@@ -1,4 +1,4 @@
-import { seasonTitles } from './titles.js';
+import { seasonTitles, countedTitles } from './titles.js';
 export function positionColor(position, season, kind) {
   if (!position) return 'neutral';
   if (position<=3) return ['gold','silver','bronze'][position-1];
@@ -13,9 +13,10 @@ export function resultRates(row) {
   return Object.fromEntries(['won','drawn','lost'].map(key=>[key+'Pct',row.played?100*row[key]/row.played:null]));
 }
 
-export function trophyStandings(seasons) {
+// Con state, solo los títulos que cuentan (sin copas de 0 estrellas y con los terceros puestos que dan título).
+export function trophyStandings(seasons, state = null) {
   const clubs=new Map();
-  for (const s of [...new Map(seasons.map(s=>[s.id,s])).values()].flatMap(seasonTitles)) {
+  for (const s of [...new Map(seasons.map(s=>[s.id,s])).values()].flatMap(x=>state ? countedTitles(state,x) : seasonTitles(x))) {
     if (!clubs.has(s.championId)) clubs.set(s.championId,[]);
     clubs.get(s.championId).push(s);
   }

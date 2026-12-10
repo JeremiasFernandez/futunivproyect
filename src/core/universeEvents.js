@@ -110,7 +110,7 @@ export function coverMatch(state,season,m) {
   if(derby||big||partidazo) publish(state,m.id,'Cancha',derby?(draw?'Clásico igualado: '+h.name+' '+score+' '+a.name:winner.name+' se quedó con el clásico'):partidazo?'¡Partidazo! '+h.name+' '+score+' '+a.name:winner.name+' gana por goleada',line+qualityLine(state,m),draw?h.id:winner.id,null,{...about,minor:!partidazo});
   const tie=state.ties.get(m.tieId);
   const rounds=season.structure?.rounds?.length??0;
-  if(tie?.winnerId && season.status!=='finished' && tie.round>=rounds-2){ // solo semifinales: quién llega a la final
+  if(tie?.winnerId && !tie.third && season.status!=='finished' && tie.round>=rounds-2){ // solo semifinales: quién llega a la final
     const through=state.teams.get(tie.winnerId),out=state.teams.get(tie.a===through.id?tie.b:tie.a);
     const final=tie.round===rounds-2;
     publish(state,'round/'+tie.id,'Copas',final?through.name+' es finalista de '+comp:through.name+' sigue en carrera',line+' La serie dejó a '+out.name+' fuera de la competición.',through.id,null,{...about,minor:!final});

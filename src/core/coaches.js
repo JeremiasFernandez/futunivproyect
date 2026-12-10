@@ -1,4 +1,4 @@
-import { seasonTitles } from './titles.js';
+import { seasonTitles, countedTitles } from './titles.js';
 import { historyIndex } from './statistics.js';
 import { isCoach, isPlayerRole } from './constants.js';
 import { DEFAULT_ELO, HOME_ADVANTAGE_ELO } from './constants.js';
@@ -186,7 +186,7 @@ function migrateReputation(state) {
   for (const season of state.seasons.values()) {
     if (season.status!=='finished') continue;
     for (const [teamId,award] of Object.entries(season.coachAwards ?? {}))
-      if (award.title || seasonTitles(season).some(t=>t.championId===teamId))
+      if (award.title || countedTitles(state,season).some(t=>t.championId===teamId && !t.third))
         glory.set(award.id,(glory.get(award.id)??0)+importanceOf(state,season.competitionId).glory);
   }
   for (const s of state.stints.values()) if (isCoach(s) && s.endReason==='dismissed') fired.set(s.personId,(fired.get(s.personId)??0)+1);
@@ -204,7 +204,7 @@ export function coachSnapshot(state, teamId) {
 function objective(state,season,teamId,elo) {
   const teams=season.participantIds.map(id=>state.teams.get(id));
   const team=state.teams.get(teamId);
-  const prestige=[...state.seasons.values()].some(s=>s.competitionId===season.competitionId && s.status==='finished' && s.id!==season.id && seasonTitles(s).some(title=>title.championId===teamId));
+  const prestige=[...state.seasons.values()].some(s=>s.competitionId===season.competitionId && s.status==='finished' && s.id!==season.id && countedTitles(state,s).some(title=>title.championId===teamId && !title.third));
   const level=team.elo + clamp((elo-team.elo)*0.15,-45,45)+(prestige?18:0);
   // Los clubes de nivel idéntico comparten una expectativa intermedia.
   return 1+Math.round(teams.filter(t=>t.id!==teamId).reduce((sum,t)=>sum+expectedScore(t.elo,level),0));
@@ -310,7 +310,7 @@ export function gloryRanks(state) {
   if (gloryCache.key===key && gloryCache.state===state) return gloryCache.ranks;
   const glory=new Map();
   for (const s of state.seasons.values()) if (s.status==='finished')
-    for (const t of seasonTitles(s)) if (t.championId) glory.set(t.championId,(glory.get(t.championId)??0)+gloryOf(state,[t]));
+    for (const t of countedTitles(state,s)) if (t.championId) glory.set(t.championId,(glory.get(t.championId)??0)+gloryOf(state,[t]));
   const teams=[...state.teams.values()].filter(t=>!t.national);
   const fans=new Map(teams.map(t=>[t.id,supporters(state,t)]));
   teams.sort((a,b)=>(glory.get(b.id)??0)-(glory.get(a.id)??0) || fans.get(b.id)-fans.get(a.id) || b.elo-a.elo);
@@ -332,7 +332,7 @@ function playsLeagues(state,teamId) {
 export function contractReview(state,stint) {
   const c=stint.contract, teamId=stint.teamId;
   const seasons=c.seasons.map(id=>state.seasons.get(id)).filter(s=>s?.status==='finished');
-  const titles=seasons.flatMap(seasonTitles).filter(t=>t.championId===teamId && (t.finishedSeq??0)>=stint.fromSeq);
+  const titles=seasons.flatMap(s=>countedTitles(state,s)).filter(t=>t.championId===teamId && (t.finishedSeq??0)>=stint.fromSeq);
   const glory=gloryOf(state,titles);
   const leagues=seasons.filter(s=>s.structure?.kind==='league' && c.goals[s.id] && s.finalOrder?.includes(teamId));
   const met=leagues.filter(s=>s.finalOrder.indexOf(teamId)+1<=c.goals[s.id]).length;
@@ -407,7 +407,7 @@ export function answerRenewal(state,stintId,renew) {
 
 // Lo que deja una temporada en la reputación: títulos por su gloria, objetivo de liga, descenso y tamaño del club.
 function seasonReputation(state,season,teamId,place,c) {
-  const titles=seasonTitles(season).filter(t=>t.championId===teamId);
+  const titles=countedTitles(state,season).filter(t=>t.championId===teamId);
   let delta=gloryOf(state,titles)*40;
   if (isCup(season)) { if (c.cupGoals?.[season.id]) delta+=clamp((cupReached(state,season,teamId).steps-c.cupGoals[season.id])*15,-45,60); }
   else if (place && c.goals[season.id]) delta+=clamp((c.goals[season.id]-place)*15,-75,75);
@@ -434,7 +434,7 @@ export function closeCoachSeason(state,season) {
     const coach=state.persons.get(snap.id), stint=state.stints.get(snap.stintId), c=stint?.contract;
     if (!coach || !c?.seasons.includes(season.id)) continue;
     const place=standings ? standings.indexOf(teamId)+1 : null;
-    const title=teamId===season.championId;
+    const title=teamId===season.championId && importanceOf(state,season.competitionId).level>0; // una copa de 0 estrellas no da título
     const bonus=(title?5:0)+(place?clamp((c.goals[season.id]-place)*0.65,-3,3):0);
     const eloAfter=changeRating(state,coach,bonus);
     season.coachAwards[teamId]={id:coach.id,stintId:stint.id,title,place,eloAfter};
@@ -450,7 +450,7 @@ export function closeCoachSeason(state,season) {
     state.put('stints',stint);
   }
   // Títulos en la biografía y la hinchada (también los de fases con trofeo propio).
-  for (const title of seasonTitles(season)) {
+  for (const title of countedTitles(state,season)) {
     const id=title.winningCoachId ?? season.coachAwards[title.championId]?.id;
     const coach=id && state.persons.get(id);
     if (coach && isCoach(coach)) coachTitle(state,coach,{...title,competitionId:title.competitionId ?? season.competitionId},season.finishedSeq ?? state.meta.seq);

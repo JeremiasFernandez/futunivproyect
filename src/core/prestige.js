@@ -1,6 +1,6 @@
 import { teamOf } from './selectors.js';
 import { teamFanLevel } from './fans.js';
-import { importanceOf } from './importance.js';
+import { titleImportance } from './importance.js';
 import { isPlayerRole, DEFAULT_ELO } from './constants.js';
 import { playerEloStamp } from './elo.js';
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -8,7 +8,7 @@ export const prestigeOf = state => state.meta.federationPrestige ?? 1;
 
 // Vitrina: primero lo más importante (lo elige el usuario en cada competición), después por nombre y edición.
 export function orderedHonors(state,titles){
-  return titles.map(season=>({season,importance:importanceOf(state,season.competitionId)}))
+  return titles.map(season=>({season,importance:titleImportance(state,season)}))
     .sort((a,b)=>b.importance.level-a.importance.level
       || state.competitions.get(a.season.competitionId).name.localeCompare(state.competitions.get(b.season.competitionId).name,'es')
       || b.season.number-a.season.number);

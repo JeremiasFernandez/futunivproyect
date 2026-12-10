@@ -26,7 +26,7 @@ import { marketCanComplete } from '../../core/freeAgentMarket.js';
 import { activeCompetitions, openSeasonOf, seasonMatches, seasonTies, seasonStandings, currentMatchday, seasonHasResults, pointsOf } from '../../core/compQueries.js';
 import { availableLeagueTeams, addRemainingLeagueTeams, setSeasonParticipants, startSeason, resetSeason, discardSeason, validateStart, suggestParticipants } from '../../core/seasons.js';
 import { simulateMatch, simulateMatchday } from '../../core/simulation.js';
-import { qualifiersPerGroup } from '../../core/fixtures.js';
+import { qualifiersPerGroup, roundInfo } from '../../core/fixtures.js';
 import { runBroadcast } from '../broadcast.js';
 import { quickSimBar } from '../quickSim.js';
 import { labelsOf } from '../teamOrganization.js';
@@ -57,6 +57,8 @@ export function seasonView(seasonId, tab) {
     : a.scope === 'cup'
     ? (a.via === 'champion' ? 'Campeón de ' + compName(a.sourceId)
       : a.via === 'runnerUp' ? 'Subcampeón de ' + compName(a.sourceId) + ' (el campeón ya estaba clasificado)'
+      : a.via === 'third' ? 'Tercero de ' + compName(a.sourceId)
+      : a.via === 'fourth' ? 'Cuarto de ' + compName(a.sourceId) + ' (el tercero ya estaba clasificado)'
       : a.leaguePosition + '.º de ' + compName(a.leagueId) + ' · cupo que liberó el campeón de ' + compName(a.sourceId)) + ' · ' + (state.seasons.get(a.sourceSeasonId)?.label || '')
     : a.position+'.º · '+QUALIFICATION_SCOPES[a.scope]+' · '+(state.competitions.get(a.sourceId)?.name || 'Liga')+' · '+(state.seasons.get(a.sourceSeasonId)?.label || '');
   const entrants = origins.filter(a=>season.participantIds.includes(a.teamId));
@@ -460,6 +462,7 @@ function dateTitle(season, md) {
   if (phase) return phase.name + ' · Fecha ' + (md - phase.first + 1);
   if (st.kind === 'league') return `Fecha ${md}`;
   if (md <= st.groupMatchdays) return `Fecha ${md} · Fase de grupos`;
+  if (st.third?.baseMatchday === md) return '🥉 Tercer puesto';
   const rd = st.rounds.find((r) => md >= r.baseMatchday && md < r.baseMatchday + r.legs + Number(!!r.playoff));
   return rd ? `${rd.name}${rd.legs === 2 ? ` · ${['Ida', 'Vuelta', 'Desempate neutral'][md - rd.baseMatchday]}` : ''}` : `Fecha ${md}`;
 }
@@ -500,7 +503,7 @@ function fixtureTab(state, season) {
   };
   const play = ({ button, wholeRound = false, match = null }) => {
     pinFixtureDate(state.meta.id, season.id, sel);
-    runBroadcast({ host, button, title: wholeRound ? st.rounds[list[0].round].name : dateTitle(season, sel), compact: true,
+    runBroadcast({ host, button, title: wholeRound ? roundInfo(st, list[0].round).name : dateTitle(season, sel), compact: true,
       execute: (s) => match ? [simulateMatch(s, match.id)] : simulateMatchday(s, season.id, { wholeRound }),
       summaryMatches: match ? null : (s) => seasonMatches(s, season.id).filter((m) => m.result && (wholeRound
         ? m.stage === 'knockout' && m.round === list[0].round
@@ -533,7 +536,7 @@ function fixtureTab(state, season) {
         ? emptyState('Fecha de desempate', (cur === null || cur > sel) ? 'La ronda se resolvió sin desempates.' : 'Solo se juega si alguna serie de la ronda termina empatada en el global.', null, 'pitch')
         : emptyState('Todavía no se conocen estos partidos', 'Se definen cuando terminen los cruces anteriores.', null, 'pitch'),
       context?.rows ? h('details', null, h('summary', null, context.tableTitle), context.summary, standingsTable(state, context.rows, {layout:'dynamic', form:context.form, previous:context.previous, routes:context.routes, qualify:context.showZones ? season.config.qualifyCount : 0, secondary:context.showZones && season.config.secondaryEnabled ? season.config.secondaryCount : 0, relegate:context.showZones ? season.config.relegateCount : 0})) : null,
-      round !== null ? h('section', { class: 'fixture-round-summary' }, h('h3', null, `Resultados completos · ${st.rounds[round].name}`),
+      round !== null ? h('section', { class: 'fixture-round-summary' }, h('h3', null, `Resultados completos · ${roundInfo(st, round).name}`),
         h('div', { class: 'matches' }, matches.filter((m) => m.stage === 'knockout' && m.round === round && m.matchday !== sel).map((m) => matchCard(state, season, m)))) : null,
     ));
   return h(

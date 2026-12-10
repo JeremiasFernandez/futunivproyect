@@ -2,11 +2,11 @@ import { isPlayerRole } from './constants.js';
 import { prestigeOf, playerMedia, relativeMedia, supporters } from './prestige.js';
 import { membersOf, teamOf } from './selectors.js';
 import { fansOf, fanLevelIndex, shiftFans } from './fans.js';
-import { seasonTitles } from './titles.js';
+import { seasonTitles, countedTitles } from './titles.js';
 import { lastPlayedId } from './lives.js';
 import { publish } from './press.js';
 import { hasDna, presidentStyle } from './clubTraits.js';
-import { importanceOf } from './importance.js';
+import { importanceOf, titleImportance } from './importance.js';
 import { headCoachOf, activeStintOf } from './selectors.js';
 import { reputationOf, coachSalary } from './coachReputation.js';
 
@@ -191,16 +191,16 @@ export function economyAfterMatch(state, match, season) {
     state.put('teams', team);
   }
   // Premios por títulos definidos en este partido: un pedacito del valor de todos los participantes.
-  for (const title of seasonTitles(season)) {
+  for (const title of countedTitles(state, season)) {
     if (!title.championId) continue;
     if (title.awardMatchId ? title.awardMatchId !== match.id : lastPlayedId(state, season) !== match.id) continue;
     const champion = state.teams.get(title.championId);
     if (!champion || champion.soloPlayerId) continue;
     const pot = (season.participantIds ?? []).reduce((sum, id) => sum + (values.get(id) ?? squadValue(state, id, prestige)), 0);
-    const prize = sig2(pot * 0.01 * importanceOf(state, title.competitionId).prize);
+    const prize = sig2(pot * 0.01 * titleImportance(state, title).prize);
     const eco = ensureEconomy(state, champion);
     book(eco, 'prizes', prize);
-    note(eco, title.finishedSeq ?? seq, `Premio por ganar ${state.competitions.get(title.competitionId)?.name ?? 'la copa'}`, prize);
+    note(eco, title.finishedSeq ?? seq, `Premio por ${title.third ? 'el tercer puesto de' : 'ganar'} ${state.competitions.get(title.competitionId)?.name ?? 'la copa'}`, prize);
     state.put('teams', champion);
   }
   // Cierre de liga: se guarda el balance de la temporada y se arranca uno nuevo.

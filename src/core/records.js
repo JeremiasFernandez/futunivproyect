@@ -1,4 +1,4 @@
-import { seasonTitles } from './titles.js';
+import { seasonTitles, countedTitles } from './titles.js';
 import { isPlayerRole } from './constants.js';
 import { groupHistory, playerTotals, statsByEntity, teamTotals, generalView } from './statistics.js';
 
@@ -41,7 +41,7 @@ function titleCandidates(state, seasons) {
     if (!stintsByTeam.has(stint.teamId)) stintsByTeam.set(stint.teamId, []);
     stintsByTeam.get(stint.teamId).push(stint);
   }
-  for (const season of seasons.flatMap(seasonTitles).sort((a, b) => a.finishedSeq - b.finishedSeq)) {
+  for (const season of seasons.flatMap((s) => countedTitles(state, s)).sort((a, b) => a.finishedSeq - b.finishedSeq)) {
     const id = season.championId;
     team.set(id, { id, value: (team.get(id)?.value ?? 0) + 1, season });
     const holders = new Set((stintsByTeam.get(id) ?? []).filter((s) => isPlayerRole(s.role)

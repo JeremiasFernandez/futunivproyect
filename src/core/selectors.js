@@ -1,4 +1,4 @@
-import { seasonTitles } from './titles.js';
+import { seasonTitles, countedTitles } from './titles.js';
 import { isCoach } from './constants.js';
 import { ROLES, ROLE_ORDER, GOALKEEPER, HEAD_COACH, isPlayerRole } from './constants.js';
 import { computeTiers, computeRanks } from './tiers.js';
@@ -121,7 +121,7 @@ export function personHasHistory(state, personId) {
   for (const t of state.transfers.values()) if (t.personId === personId) return true;
   const stints = state.index().stintsByPerson.get(personId) ?? [];
   if (stints.some(s => isCoach(s))) return true;
-  for (const season of [...state.seasons.values()].flatMap(seasonTitles)) {
+  for (const season of [...state.seasons.values()].flatMap((s) => countedTitles(state, s))) {
     if (stints.some((s) => s.teamId === season.championId && isPlayerRole(s.role)
       && s.fromSeq <= season.finishedSeq && (s.toSeq == null || s.toSeq > season.finishedSeq))) return true;
   }

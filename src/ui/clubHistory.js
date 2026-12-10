@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 import { seasonLink } from './statsParts.js';
 import { gradeColor } from './playerTimeline.js';
 import { seriesChart } from './pointsChart.js';
-import { seasonTitles } from '../core/titles.js';
+import { seasonTitles, countedTitles } from '../core/titles.js';
 import { orderedHonors } from '../core/prestige.js';
 import { stars, gloryOf, titlesByLevel } from '../core/importance.js';
 import { trophyCup, levelSummary } from './trophyParts.js';
@@ -226,7 +226,7 @@ function seasonRows(state, id, career, d) {
   const rows = [...groups].sort((a, b) => b[0] - a[0]).map(([year, list]) => {
     const tot = list.reduce((a, r) => ({ played: a.played + r.totals.played, won: a.won + r.totals.won, drawn: a.drawn + r.totals.drawn, lost: a.lost + r.totals.lost, gf: a.gf + r.totals.gf, ga: a.ga + r.totals.ga }),
       { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0 });
-    const titles = list.flatMap((r) => seasonTitles(r.season).filter((t) => t.championId === id));
+    const titles = list.flatMap((r) => countedTitles(state, r.season).filter((t) => t.championId === id));
     const moves = career.movements.filter((m) => list.some((r) => r.season.id === m.origin.id));
     return h('li', { class: `ch-season${titles.length ? ' has-title' : ''}` },
       h('div', { class: 'ch-season-num' }, h('small', null, 'Año'), h('strong', null, year)),

@@ -1,12 +1,12 @@
 import { HOME_ADVANTAGE_ELO, isPlayerRole } from './constants.js';
 import { expectedScore } from './elo.js';
 import { rivalryType } from './rivalries.js';
-import { seasonTitles } from './titles.js';
+import { seasonTitles, countedTitles } from './titles.js';
 import { matchQuality } from './matchQuality.js';
 import { divisionLevels } from './divisions.js';
 import { lastPlayedId, bondIndex } from './lives.js';
 import { publish } from './press.js';
-import { importanceOf } from './importance.js';
+import { importanceOf, titleImportance } from './importance.js';
 
 // ---------- Hinchada viva ----------
 // Cada club tiene el humor de su hinchada: un número de -100 a 100 que se mueve con los resultados
@@ -131,12 +131,12 @@ export function fansAfterMatch(state, match, season) {
     shiftFans(state, team, delta + extra + calm, seq, text);
   }
   // Títulos definidos en este partido
-  for (const title of seasonTitles(season)) {
+  for (const title of countedTitles(state, season)) {
     if (!title.championId) continue;
     if (title.awardMatchId ? title.awardMatchId !== match.id : lastPlayedId(state, season) !== match.id) continue;
     const champion = state.teams.get(title.championId);
     if (!champion) continue;
-    const imp = importanceOf(state, title.competitionId);
+    const imp = titleImportance(state, title);
     const fans = champion.fans ?? (champion.fans = { mood: REST, notes: [], streak: 0 });
     // Títulos seguidos: el segundo (o más) antes de que pase una temporada. Las copas Menores no cuentan.
     if (imp.level >= 2 && fans.titleMatch !== match.id) { // dos títulos en el mismo partido cuentan como uno
@@ -151,7 +151,7 @@ export function fansAfterMatch(state, match, season) {
   }
   // Eliminación en una serie
   const tie = match.tieId && state.ties.get(match.tieId);
-  if (tie?.winnerId && !tie.fansDone) {
+  if (tie?.winnerId && !tie.fansDone && !tie.third) { // perder el tercer puesto no es quedar afuera: ya estaban eliminados
     const loserId = tie.a === tie.winnerId ? tie.b : tie.a;
     const loser = state.teams.get(loserId);
     const final = season.structure?.rounds && tie.round === season.structure.rounds.length - 1;

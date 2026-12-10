@@ -2252,7 +2252,8 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 
 /* ---------- Formulario de liga / copa: tarjetas, zonas y avanzadas ---------- */
 .choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
-.choice-grid.is-compact { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.choice-grid.is-compact { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+@media (max-width: 480px) { .choice-grid.is-compact { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .choice-card { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: rgba(5, 10, 28, 0.55); cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
 .choice-card:hover { border-color: rgba(255, 255, 255, 0.32); transform: translateY(-1px); }
 .choice-card input { position: absolute; opacity: 0; pointer-events: none; }
@@ -3140,3 +3141,8 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 .bc-embers { display: none; }
 .bc-stage[data-climate="caliente"] .bc-embers, .bc-stage[data-climate="fuego"] .bc-embers { display: block; }
 .broadcast { scroll-margin-top: 76px; }
+/* Tercer puesto: debajo del cuadro, aparte de las rondas hacia el título */
+.bracket-third { margin-top: 16px; max-width: 380px; }
+.bracket-third .bracket-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.bracket-third-chip { margin-left: auto; padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, 0.15); }
+.bracket-third-chip small, .bracket-third-chip strong { display: block; }

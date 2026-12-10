@@ -8,7 +8,7 @@ import { link, crest } from '../components.js';
 import { icon } from '../icons.js';
 import { blank } from '../sportsDesk.js';
 import { trophyStandings } from '../../core/deskMetrics.js';
-import { importanceOf, gloryOf, titlesByLevel, stars } from '../../core/importance.js';
+import { importanceOf, gloryOf, titlesByLevel, stars, titleImportance } from '../../core/importance.js';
 import { trophyCup, levelSummary } from '../trophyParts.js';
 import { statNumber, statsEntityLink, seasonLink } from '../statsParts.js';
 import { seasonsOf } from '../../core/compQueries.js';
@@ -77,7 +77,7 @@ export function statisticsPanel(state, competition = null, season = null) {
     if (season) return null;
     // En el palmarés de todo el universo se ordena por gloria: una Libertadores vale más que varias copas chicas.
     const byGlory=!competition;
-    const clubs=trophyStandings(seasons).map(c=>({...c,glory:gloryOf(state,c.wins),top:titlesByLevel(state,c.wins)[0]?.imp.level??1}))
+    const clubs=trophyStandings(seasons,state).map(c=>({...c,glory:gloryOf(state,c.wins),top:titlesByLevel(state,c.wins)[0]?.imp.level??1}))
       .sort((a,b)=>byGlory?(b.glory-a.glory||b.wins.length-a.wins.length):0);
     const labels=clubs.length?labelsOf(state):[];
     const score=c=>byGlory?c.glory:c.wins.length;
@@ -89,13 +89,13 @@ export function statisticsPanel(state, competition = null, season = null) {
         const {id,wins}=c;
         if (!i || score(shown[i-1])!==score(c)) rank=i+1;
         const groups=new Map();
-        for(const win of wins){if(!groups.has(win.competitionId)) groups.set(win.competitionId,[]);groups.get(win.competitionId).push(win);}
-        const ordered=[...groups].sort((a,b)=>importanceOf(state,b[0]).level-importanceOf(state,a[0]).level);
+        for(const win of wins){const key=win.competitionId+(win.third?'|third':'');if(!groups.has(key)) groups.set(key,[]);groups.get(key).push(win);}
+        const ordered=[...groups].sort((a,b)=>titleImportance(state,b[1][0]).level-titleImportance(state,a[1][0]).level);
         return h('details',{class:(rank<=3?'podium-place ':'')+'tier-'+c.top},h('summary',null,h('b',null,rank+'.º'),crest(state,state.teams.get(id),'md'),
           h('strong',null,state.teams.get(id).name),
           byGlory?h('span',{class:'honor-glory'},trophyCup(c.top,{size:'sm'}),h('b',null,c.glory),' de gloria',h('small',null,' · '+wins.length+(wins.length===1?' título':' títulos'))):h('span',null,wins.length,wins.length===1?' título':' títulos')),
           byGlory?levelSummary(titlesByLevel(state,wins)):null,
-          ordered.map(([cid,editions])=>{const imp=importanceOf(state,cid);return h('section',{class:'tier-'+imp.level},h('h3',null,trophyCup(imp.level,{size:'sm'}),' '+state.competitions.get(cid).name+' · '+editions.length,h('small',{class:'imp-stars'},' '+stars(imp.level))),h('ul',null,editions.map(s=>h('li',null,seasonLink(state,s)))));}));
+          ordered.map(([key,editions])=>{const cid=editions[0].competitionId;const imp=titleImportance(state,editions[0]);return h('section',{class:'tier-'+imp.level},h('h3',null,trophyCup(imp.level,{size:'sm'}),' '+state.competitions.get(cid).name+(editions[0].third?' · Tercer puesto':'')+' · '+editions.length,h('small',{class:'imp-stars'},' '+stars(imp.level))),h('ul',null,editions.map(s=>h('li',null,seasonLink(state,s)))));}));
       }):[blank(clubs.length?'Ningún club con esa etiqueta ganó un título':'La vitrina espera su primer campeón','Los títulos aparecen al finalizar una edición.')]));
     };
     draw('');

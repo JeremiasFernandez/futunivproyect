@@ -1,5 +1,5 @@
 import { QUALIFICATION_SCOPES } from '../core/qualification.js';
-import { IMPORTANCE, importanceOf, setImportance, stars } from '../core/importance.js';
+import { IMPORTANCE, NO_TITLE, importanceOf, setImportance, stars, levelInfo } from '../core/importance.js';
 import { TITLE_MODES } from '../core/titles.js';
 import { h, field, formModal, toast } from './dom.js';
 import { app } from './app-context.js';
@@ -8,7 +8,7 @@ import { compEmblem } from './compParts.js';
 import { icon } from './icons.js';
 import { imageOf } from '../core/selectors.js';
 import { GROUP_OPTIONS, GROUP_ADVANCE_OPTIONS, KNOCKOUT_FORMATS, TIE_RULES, DEFAULT_LEAGUE_CONFIG, DEFAULT_KNOCKOUT_CONFIG } from '../core/constants.js';
-import { roundFormat } from '../core/fixtures.js';
+import { roundFormat, MAX_LEAGUE_LEGS, legsLabel } from '../core/fixtures.js';
 import { createCompetition, updateCompetition, CUP_SLOT_RULES } from '../core/competitions.js';
 import { activeCompetitions } from '../core/compQueries.js';
 import { updateSeasonConfig, renameSeason, knockoutDraw } from '../core/seasons.js';
@@ -111,11 +111,21 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
       { value: 'regular', icon: 'table', title: 'Liga tradicional', text: 'Todos contra todos en una sola tabla.' },
       { value: 'split', icon: 'split', title: 'Apertura y Clausura', text: 'Dos torneos cortos por año y una tabla acumulada.' },
     ], c.splitSeason ? 'split' : 'regular');
-    const legs = choice('Partidos entre cada par de equipos', [
-      { value: 1, icon: 'oneway', title: 'Solo ida', text: 'Cada par se enfrenta una vez.' },
-      { value: 2, icon: 'twoway', title: 'Ida y vuelta', text: 'Una vez de local y otra de visitante.' },
-    ], c.legs);
-    const legsField = group('Partidos entre cada par', legs);
+    // De 1 a 5 vueltas con un toque; más que eso, "Personalizable" y se escribe la cantidad.
+    const legCount = Number(c.legs) || 2;
+    const legs = choice('Vueltas entre cada par de equipos', [
+      { value: 1, title: '1', text: 'Solo ida' },
+      { value: 2, title: '2', text: 'Ida y vuelta' },
+      { value: 3, title: '3', text: 'vueltas' },
+      { value: 4, title: '4', text: 'vueltas' },
+      { value: 5, title: '5', text: 'vueltas' },
+      { value: 'custom', title: '✎', text: 'Personalizable' },
+    ], legCount > 5 ? 'custom' : legCount, { compact: true });
+    const customLegs = numInput(legCount > 5 ? legCount : 6, { min: 6, max: MAX_LEAGUE_LEGS, 'aria-label': 'Cantidad de vueltas' });
+    const customRow = h('div', { class: 'zone-line' }, h('span', null, 'Cantidad de vueltas'), customLegs, h('small', { class: 'muted' }, `de 6 a ${MAX_LEAGUE_LEGS}`));
+    const legsValue = () => (legs.value === 'custom' ? Math.min(MAX_LEAGUE_LEGS, Math.max(1, Math.round(Number(customLegs.value) || 6))) : Number(legs.value));
+    const legsHint = h('span', { class: 'field-hint' });
+    const legsField = h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Vueltas entre cada par'), legs, customRow, legsHint);
     const qCount = numInput(c.qualifyCount, { min: 0, max: 64, 'aria-label': 'Cuántos clasifican' });
     const qTarget = select([['', 'Ninguna (solo pinta la zona)'], ...others.map((o) => [o.id, o.name])], c.qualifyTargetId || '', 'Destino de los clasificados');
     const rCount = numInput(c.relegateCount, { min: 0, max: 64, 'aria-label': 'Cuántos descienden' });
@@ -176,6 +186,10 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
     const sync = () => {
       const split = format.value === 'split';
       legsField.hidden = split;
+      customRow.hidden = legs.value !== 'custom';
+      const n = legsValue();
+      legsHint.textContent = n === 1 ? 'Cada par se enfrenta una vez.' : n === 2 ? 'Una vez de local y otra de visitante.'
+        : `Cada par se enfrenta ${n} veces, alternando la localía${n % 2 ? ' (con vueltas impares, la localía de más se reparte entre todos)' : ''}.`;
       splitBox.hidden = !split;
       secondaryRow.hidden = !enabled.checked;
       const first = Math.max(0, Number(qCount.value) || 0);
@@ -184,7 +198,7 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
       secondaryRange.hidden = !enabled.checked;
     };
     const summaryText = () => {
-      const parts = [format.value === 'split' ? 'Apertura y Clausura, una rueda cada uno.' : `Todos contra todos, ${legs.value === '2' ? 'ida y vuelta' : 'solo ida'}.`];
+      const parts = [format.value === 'split' ? 'Apertura y Clausura, una rueda cada uno.' : `Todos contra todos, ${legsValue() <= 2 ? legsLabel(legsValue()).toLowerCase() : `a ${legsValue()} vueltas`}.`];
       const q = Number(qCount.value) || 0;
       const r = Number(rCount.value) || 0;
       if (q) parts.push(`${q === 1 ? 'El primero clasifica' : `Los ${q} primeros clasifican`}${nameOf(qTarget) ? ` a ${nameOf(qTarget)}` : ''}.`);
@@ -199,7 +213,7 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
       group('¿Qué pasa al final?', zones, 'Con una liga de destino, la temporada siguiente se arma sola: los que bajan van a esa liga y la misma cantidad sube.'));
     return {
       nodes: [assemble(basic, adv, summaryText, sync)],
-      read: () => ({ qualifyingLabelIds:labelIds(), pointsWin: win.value, pointsDraw: draw.value, pointsLoss: loss.value, splitSeason: format.value === 'split', phaseRoutes:format.value === 'split' ? [...editors].map(read=>read()) : [], titleMode: titles.value, carryPoints: carry.value === 'carry', legs: legs.value, qualifyCount: qCount.value, qualifyTargetId: qTarget.value || null, secondaryEnabled: enabled.checked, secondaryCount: secondary.value, secondaryTargetId: target.value || null, relegateCount: rCount.value, relegateTargetId: rTarget.value || null }),
+      read: () => ({ qualifyingLabelIds:labelIds(), pointsWin: win.value, pointsDraw: draw.value, pointsLoss: loss.value, splitSeason: format.value === 'split', phaseRoutes:format.value === 'split' ? [...editors].map(read=>read()) : [], titleMode: titles.value, carryPoints: carry.value === 'carry', legs: legsValue(), qualifyCount: qCount.value, qualifyTargetId: qTarget.value || null, secondaryEnabled: enabled.checked, secondaryCount: secondary.value, secondaryTargetId: target.value || null, relegateCount: rCount.value, relegateTargetId: rTarget.value || null }),
     };
   }
 
@@ -225,6 +239,27 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
     { value: 'two_legs', icon: 'twoway', title: 'Ida y vuelta', text: 'Dos partidos: pasa el que gana en el global.' },
   ], familyOf(startFormat));
   const cupTarget = select([['', 'No clasifica a nada'], ...others.map((o) => [o.id, o.name])], c.cupTargetId || '', 'El campeón clasifica a');
+  // ---- Tercer puesto (opcional, apagado de entrada) ----
+  // Sus estrellas como título: como mucho, una menos que la copa (y 0 = sin título, solo el honor del podio).
+  const selfComp = selfId ? state.competitions.get(selfId) : null;
+  let cupLevel = selfComp ? importanceOf(state, selfComp).level : 2;
+  const thirdOn = h('input', { type: 'checkbox', checked: !!c.thirdPlace, class: 'switch' });
+  const thirdLevel = select([], null, 'Importancia del tercer puesto');
+  const thirdTarget = select([['', 'No clasifica a nada'], ...others.map((o) => [o.id, o.name])], c.thirdPlaceTargetId || '', 'El tercero clasifica a');
+  const fillThirdLevel = () => {
+    const keep = Number(thirdLevel.value || (c.thirdPlace ? c.thirdPlaceLevel : cupLevel - 1));
+    const top = Math.max(0, cupLevel - 1);
+    thirdLevel.replaceChildren(...Array.from({ length: top + 1 }, (_, i) => top - i)
+      .map((n) => option(n, n ? `${stars(n)} · ${levelInfo(n).label}` : 'Sin título (solo el honor del podio)', n === Math.min(keep, top))));
+  };
+  fillThirdLevel();
+  const thirdBox = h('div', { class: 'stack form-box' },
+    h('div', { class: 'field-row' },
+      field('Cuánto vale como título', thirdLevel, 'Siempre al menos una estrella menos que la copa.'),
+      field('El tercero clasifica a', thirdTarget, 'Si el tercero ya estaba clasificado, entra el cuarto.')));
+  const thirdSection = h('div', { class: 'stack' },
+    h('label', { class: 'switch-row' }, thirdOn, h('span', null, 'Partido por el tercer puesto', h('small', { class: 'muted' }, ' · lo juegan los que perdieron las semifinales, en cancha neutral, la fecha antes de la final'))),
+    thirdBox);
 
   // ---- Avanzadas ----
   const groupLegs = select([[1, 'Solo ida'], [2, 'Ida y vuelta']], c.groupLegs, 'Partidos en grupos');
@@ -313,6 +348,7 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
     syncGroups();
     if (!FAMILIES[family.value].includes(variant.value)) fillVariant();
     cupSlotBox.hidden = !cupTarget.value;
+    thirdBox.hidden = !thirdOn.checked;
   };
   const summaryText = () => {
     const g = groupCount();
@@ -323,13 +359,17 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
     const tie = { none: 'avanza el mejor sembrado', extra_pens: 'hay prórroga y penales', pens: 'se va directo a penales' }[tieRule.value];
     parts.push(`Si empatan, ${tie}.`);
     parts.push(nameOf(cupTarget) ? `El campeón juega ${nameOf(cupTarget)}.` : 'El campeón no clasifica a otra competición.');
+    if (thirdOn.checked) parts.push(`Hay partido por el tercer puesto${Number(thirdLevel.value) ? ` (vale ${stars(Number(thirdLevel.value))})` : ' (sin título)'}${nameOf(thirdTarget) ? ` y el tercero juega ${nameOf(thirdTarget)}` : ''}.`);
     return parts.join(' ');
   };
   const basic = h('div', { class: 'stack' },
     group('¿Cómo se juega?', structure), groupBox,
     group('Partidos de cada cruce', family),
-    field('El campeón clasifica a', cupTarget, 'Por ejemplo: el campeón de la copa nacional juega la copa continental.'));
+    field('El campeón clasifica a', cupTarget, 'Por ejemplo: el campeón de la copa nacional juega la copa continental.'),
+    thirdSection);
   return {
+    // La importancia se elige afuera (en el formulario de la competición): al cambiarla se ajustan las estrellas del tercer puesto.
+    setCupLevel: (level) => { cupLevel = level; fillThirdLevel(); },
     nodes: [assemble(basic, adv, summaryText, sync)],
     read: () => ({
       qualifyingLabelIds:labelIds(), groups: groupCount(), groupLegs: groupLegs.value, groupAdvance: advance.value || c.groupAdvance,
@@ -337,6 +377,7 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
       groupPointsWin: gWin.value, groupPointsDraw: gDraw.value, groupPointsLoss: gLoss.value, format: variant.value,
       finalFormat: finalFormat.value === 'same' ? variant.value : finalFormat.value, tieRule: tieRule.value, finalTieRule: finalRule.value,
       cupTargetId: cupTarget.value || null, cupSlotRule: cupSlot.value, lastYearOnly: lastYear.checked,
+      thirdPlace: thirdOn.checked, thirdPlaceLevel: Number(thirdLevel.value) || 0, thirdPlaceTargetId: thirdOn.checked ? thirdTarget.value || null : null,
     }),
   };
 }
@@ -407,9 +448,15 @@ export async function openCompetitionForm({ competition = null, kind = null } = 
     } }, label))) : null;
   if (recopaBox) { cupBox.hidden = mode !== 'copa'; recopaBox.hidden = mode !== 'recopa'; }
   const current = competition ? importanceOf(state, competition).level : (k === 'league' ? 3 : 2);
-  const importance = choice('Importancia', IMPORTANCE.map((l) => ({ value: l.level, title: stars(l.level), text: l.label })), current, { compact: true });
+  // Las copas también pueden ser de 0 estrellas: se juegan, pero no dan un título de verdad.
+  const levels = k === 'league' ? IMPORTANCE : [NO_TITLE, ...IMPORTANCE];
+  const importance = choice('Importancia', levels.map((l) => ({ value: l.level, title: l.level ? stars(l.level) : '☆ 0', text: l.label })), current, { compact: true });
   const importanceHint = h('span', { class: 'field-hint' });
-  const syncImportance = () => { const l = IMPORTANCE.find((x) => x.level === Number(importance.value)); importanceHint.textContent = `${l.text} Define cuánto se festeja un título, el premio y el peso de cada partido.`; };
+  const syncImportance = () => {
+    const l = levelInfo(Number(importance.value));
+    importanceHint.textContent = l.level ? `${l.text} Define cuánto se festeja un título, el premio y el peso de cada partido.` : `${l.text} El campeón queda en la historia de la copa, pero no suma a su vitrina.`;
+    cf.setCupLevel?.(l.level);
+  };
   importance.addEventListener('change', syncImportance); syncImportance();
   return formModal({
     wide: true,

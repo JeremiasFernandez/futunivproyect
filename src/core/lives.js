@@ -2,13 +2,13 @@ import { GOALKEEPER, isPlayerRole } from './constants.js';
 import { createRng } from './prng.js';
 import { rivalryType, rivalryIndex } from './rivalries.js';
 import { historyIndex } from './statistics.js';
-import { seasonTitles } from './titles.js';
+import { seasonTitles, countedTitles } from './titles.js';
 import { seasonMatches } from './compQueries.js';
 import { membersOf, activeStintOf, incompleteAfterLeaving, teamOf } from './selectors.js';
 import { closeStint } from './stints.js';
 import { publish } from './press.js';
 import { titlesOf } from './history.js';
-import { importanceOf } from './importance.js';
+import { importanceOf, titleImportance } from './importance.js';
 import { adjustElo } from './elo.js';
 
 // ---------- Jugadores vivos ----------
@@ -169,7 +169,7 @@ export function lastPlayedId(state, season) {
 
 // Títulos que se definieron con este partido.
 function titlesDecidedBy(state, season, match) {
-  return seasonTitles(season).filter((title) => title.championId
+  return countedTitles(state, season).filter((title) => title.championId
     && (title.awardMatchId ? title.awardMatchId === match.id : lastPlayedId(state, season) === match.id));
 }
 
@@ -181,8 +181,10 @@ function awardTitle(state, person, life, title, live) {
   const club = state.teams.get(title.championId)?.name ?? 'su club';
   const competition = state.competitions.get(title.competitionId)?.name;
   life.titles++;
-  milestone(life, { seq: title.finishedSeq ?? 0, kind: 'title', titleKey: key, seasonId: title.id, teamId: title.championId, text: `¡Campeón de ${competition ? competition + ' · ' : ''}${title.label} con ${club}!` });
-  const imp = importanceOf(state, title.competitionId);
+  milestone(life, { seq: title.finishedSeq ?? 0, kind: 'title', titleKey: key, seasonId: title.id, teamId: title.championId, text: title.third
+    ? `🥉 Tercer puesto de ${competition ? competition + ' · ' : ''}${title.label.replace(' · Tercer puesto', '')} con ${club}`
+    : `¡Campeón de ${competition ? competition + ' · ' : ''}${title.label} con ${club}!` });
+  const imp = titleImportance(state, title);
   shiftMood(life, 25 * imp.mood, title.finishedSeq ?? 0, `Salió campeón con ${club}`);
   moveBond(state, person, life, title.championId, (life.traits.includes('leal') ? 28 : 20) * imp.bond, title.finishedSeq ?? 0, live);
 }

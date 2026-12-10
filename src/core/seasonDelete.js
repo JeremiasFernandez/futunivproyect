@@ -1,6 +1,6 @@
 import { DomainError } from './errors.js';
 import { seasonsOf, seasonMatches, seasonTies } from './compQueries.js';
-import { seasonTitles } from './titles.js';
+import { seasonTitles, countedTitles } from './titles.js';
 import { divisionLevel, divisionLevels } from './divisions.js';
 import { syncPreparingSeasons } from './seasons.js';
 import { newsroom } from './press.js';
@@ -82,7 +82,7 @@ export function deleteFinishedSeason(state, seasonId) {
   }
 
   // 2) Títulos: club, jugadores y DT.
-  const titles = seasonTitles(season).filter((t) => t.championId);
+  const titles = countedTitles(state, season).filter((t) => t.championId);
   for (const t of titles) {
     const club = state.teams.get(t.championId)?.club;
     if (club) { club.lastTitles = Math.max(0, (club.lastTitles ?? 0) - 1); touch('teams', state.teams.get(t.championId)); }

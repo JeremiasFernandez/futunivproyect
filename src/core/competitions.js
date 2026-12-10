@@ -1,3 +1,4 @@
+import { MAX_LEAGUE_LEGS } from './fixtures.js';
 import { applyLabelPlaces } from './labelPlaces.js';
 import { QUALIFICATION_SCOPES, qualificationRoutes } from './qualification.js';
 import { TITLE_MODES } from './titles.js';
@@ -52,7 +53,7 @@ export function normalizeConfig(kind, input = {}) {
       pointsDraw: int(c.pointsDraw, -100, 100, 'Los puntos por empate'),
       pointsLoss: int(c.pointsLoss, -100, 100, 'Los puntos por derrota'),
       ...(c.splitSeason === true ? { splitSeason: true, carryPoints: c.carryPoints === true, titleMode: oneOf(c.titleMode ?? 'both', Object.keys(TITLE_MODES), 'sistema de títulos') } : {}),
-      legs: c.splitSeason === true ? 1 : oneOf(c.legs, [1, 2], 'partidos por enfrentamiento'),
+      legs: c.splitSeason === true ? 1 : int(c.legs, 1, MAX_LEAGUE_LEGS, 'La cantidad de vueltas'),
       qualifyCount: int(c.qualifyCount, 0, 64, 'La cantidad de clasificados'),
       qualifyTargetId: c.qualifyTargetId || null,
       secondaryEnabled: c.secondaryEnabled === true,
@@ -95,6 +96,12 @@ export function normalizeConfig(kind, input = {}) {
       ...(c.cupTargetId ? { cupTargetId: c.cupTargetId, cupSlotRule: oneOf(c.cupSlotRule ?? 'runnerUp', Object.keys(CUP_SLOT_RULES), 'cupo libre') } : {}),
       // Copa que se juega cada varios años: solo cuentan los clasificados de la última temporada de cada liga.
       ...(c.lastYearOnly === true ? { lastYearOnly: true } : {}),
+      // Partido por el tercer puesto (opcional): sus estrellas como título (siempre menos que la copa) y, si se quiere, un cupo.
+      ...(c.thirdPlace === true ? {
+        thirdPlace: true,
+        thirdPlaceLevel: int(c.thirdPlaceLevel ?? 0, 0, 4, 'La importancia del tercer puesto'),
+        ...(c.thirdPlaceTargetId ? { thirdPlaceTargetId: c.thirdPlaceTargetId } : {}),
+      } : {}),
     };
   }
   throw new DomainError('Tipo de competición inválido.', 'BAD_KIND');
@@ -123,7 +130,7 @@ function pruneDeadLinks(state, config, provided = {}) {
     const target=state.competitions.get(r.targetId);
     return target && !target.archived;
   });
-  for (const key of ['qualifyTargetId', 'secondaryTargetId', 'relegateTargetId', 'cupTargetId']) {
+  for (const key of ['qualifyTargetId', 'secondaryTargetId', 'relegateTargetId', 'cupTargetId', 'thirdPlaceTargetId']) {
     if (provided[key] !== undefined) continue;
     const t = config[key] && state.competitions.get(config[key]);
     if (config[key] && (!t || t.archived)) config[key] = null;
@@ -132,9 +139,11 @@ function pruneDeadLinks(state, config, provided = {}) {
 }
 
 function checkCupLink(state, selfId, config) {
-  if (!config.cupTargetId) return;
-  const target = state.competitions.get(config.cupTargetId);
-  if (!target || target.archived || target.id === selfId) throw new DomainError('Elegí otra competición activa para el campeón de la copa.', 'BAD_TARGET');
+  for (const [key, who] of [['cupTargetId', 'el campeón de la copa'], ['thirdPlaceTargetId', 'el tercero de la copa']]) {
+    if (!config[key]) continue;
+    const target = state.competitions.get(config[key]);
+    if (!target || target.archived || target.id === selfId) throw new DomainError(`Elegí otra competición activa para ${who}.`, 'BAD_TARGET');
+  }
 }
 
 export function getCompetition(state, id) {
@@ -164,6 +173,8 @@ export function updateCompetition(state, id, patch) {
   if (comp.kind === 'league') checkLinks(state, id, config);
   else checkCupLink(state, id, config);
   if (!config.cupTargetId) { delete config.cupTargetId; delete config.cupSlotRule; }
+  if (!config.thirdPlace) { delete config.thirdPlaceLevel; delete config.thirdPlaceTargetId; }
+  else if (!config.thirdPlaceTargetId) delete config.thirdPlaceTargetId;
   validateImage(patch.image);
   comp.name = name;
   const draft = openSeasonOf(state,id);

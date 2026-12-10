@@ -1,5 +1,5 @@
-import { seasonTitles } from './titles.js';
-import { importanceOf } from './importance.js';
+import { seasonTitles, countedTitles } from './titles.js';
+import { importanceOf, titleImportance } from './importance.js';
 import { seasonStandings } from './compQueries.js';
 import { cupReached } from './coachGoals.js';
 
@@ -68,7 +68,7 @@ export function greatnessScores(state) {
   for (const season of state.seasons.values()) {
     if (season.status === 'setup') continue;
     const weight = importanceOf(state, season.competitionId).glory;
-    for (const t of seasonTitles(season)) if (t.championId) { const r = row(t.championId); r.glory += weight; r.titles++; }
+    for (const t of countedTitles(state, season)) if (t.championId) { const r = row(t.championId); r.glory += titleImportance(state, t).glory; r.titles++; }
     if (season.status !== 'finished') continue;
     for (const [id, perf] of seasonPerformance(state, season)) { const r = row(id); r.campaign += campaignPoints(weight, perf); r.seasons++; }
   }
