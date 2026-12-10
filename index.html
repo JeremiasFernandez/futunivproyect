@@ -3341,7 +3341,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.18.0';
+const APP_VERSION = '0.18.1';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -9582,14 +9582,22 @@ function candidate(state, team, rng, side, ideal, used) {
 
 const others = (ideal) => IDEAL_IDS.filter((id) => id !== ideal);
 
+// Parte del oficialismo en la pelea con la oposición (0 a 1), según la nota del mandato:
+// 50 (mandato equilibrado) → 50 %: elección peleada. Bueno → gana el oficialismo; malo → la oposición.
+// El ideal suma o resta un poco (el resultadista es más popular, el económico menos).
+function incumbentShare(grade, approval = 0) {
+  return clamp(0.5 + ((grade - 50) / 30) * 0.45 + approval / 200, 0.05, 0.95);
+}
+
 // Probabilidad de ganar de cada candidato [oficialismo, oposición, tercera].
-function winOdds(cands, approval, crisis) {
+// share: parte del oficialismo frente a la oposición. La tercera fuerza tiene su chance fija y chica.
+function winOdds(cands, share, crisis) {
   const third = crisis ? THIRD_WIN_CRISIS : THIRD_WIN;
-  const off = (1 - third) * clamp(0.5 + approval / 120, 0.05, 0.95);
-  const base = [off, 1 - third - off, third];
+  const base = [(1 - third) * share, (1 - third) * (1 - share), third];
   const fixed = cands.map((c, i) => {
     const hincha = c.traits.includes('hincha');
     const corrupt = c.incumbent && c.traits.includes('corrupto'); // al de afuera todavía no lo conocen
+    if (i === 2) return hincha ? Math.min(0.2, third * 2) : null; // la tercera sigue siendo tercera
     if (hincha && corrupt) return HINCHA_CORRUPT;
     if (hincha) return Math.max(base[i], HINCHA_WIN);
     if (corrupt) return Math.min(base[i], CORRUPT_REELECT);
@@ -9603,13 +9611,28 @@ function winOdds(cands, approval, crisis) {
   return base.map((b, i) => fixed[i] ?? b * scale);
 }
 
-// Votos para mostrar: parecidos a las chances, con el ganador siempre primero.
+// Votos para mostrar [oficialismo, oposición, tercera]. Los grandes se reparten casi todo y la tercera fuerza
+// siempre queda tercera, salvo que dé el batacazo (entonces queda primera). Cuanto más parejas las chances, más peleada.
 function votes(rng, odds, winner) {
-  const raw = odds.map((p) => Math.max(0.02, p) * (0.7 + 0.6 * rng.next()));
-  const top = raw.indexOf(Math.max(...raw));
-  [raw[top], raw[winner]] = [raw[winner], raw[top]];
-  const sum = raw.reduce((s, v) => s + v, 0);
-  return raw.map((v) => v / sum);
+  const r = () => rng.next();
+  if (winner === 2) {
+    const third = 0.38 + 0.07 * r();
+    const a = (1 - third) * (0.45 + 0.1 * r());
+    return [a, 1 - third - a, third];
+  }
+  const big = odds[0] + odds[1] || 1;
+  const fav = Math.max(odds[0], odds[1]) / big; // 0,5 = pareja; 1 = sin dudas
+  // Parte del ganador entre los dos grandes: si ganó el favorito, por lo que se esperaba; si dio vuelta los pronósticos, por poco.
+  const w = odds[winner] >= odds[1 - winner] ? Math.min(0.9, 0.505 + (fav - 0.5) * 0.7 + 0.04 * r()) : 0.505 + 0.04 * r();
+  const loser = 1 - w;
+  let third = 0.04 + 0.1 * r();
+  const rest = 1 - third;
+  third = Math.min(third, rest * loser * 0.8); // nunca por encima del segundo
+  const total = third + rest;
+  const out = [0, 0, third / total];
+  out[winner] = (rest * w) / total;
+  out[1 - winner] = (rest * loser) / total;
+  return out;
 }
 
 // ---------- Mandato ----------
@@ -9757,7 +9780,8 @@ function runElection(state, team, club, { titles, econIdx, crisis, seq, quiet, l
   const style = presidentStyle(team);
   const old = pres.personId ? state.persons.get(pres.personId) : null;
   const oldName = old?.name ?? pres.name ?? 'El presidente';
-  const approval = fansOf(team).mood + style.approval + (titles - (pres.titles ?? 0)) * 15 + ((econIdx ?? 2) - 2) * 12;
+  const grade = mandateGrade(state, team, pres)?.grade ?? 50;
+  const share = incumbentShare(grade, style.approval);
   const used = new Set([oldName]);
   const oppIdeals = others(pres.ideal);
   const cands = [
@@ -9765,7 +9789,7 @@ function runElection(state, team, club, { titles, econIdx, crisis, seq, quiet, l
     candidate(state, team, rng, 'oposicion', oppIdeals[rng.int(oppIdeals.length)], used),
     candidate(state, team, rng, 'tercera', IDEAL_IDS[rng.int(IDEAL_IDS.length)], used),
   ];
-  const odds = winOdds(cands, approval, crisis);
+  const odds = winOdds(cands, share, crisis);
   let roll = rng.next(), winner = odds.length - 1;
   for (let i = 0; i < odds.length; i++) if ((roll -= odds[i]) < 0) { winner = i; break; }
   const v = votes(rng, odds, winner);
@@ -9806,7 +9830,7 @@ function replacePresident(state, team, club, seq, reason) {
   return { oldName, winner };
 }
 
-return { ELECTION_EVERY: ELECTION_EVERY, THIRD_WIN: THIRD_WIN, THIRD_WIN_CRISIS: THIRD_WIN_CRISIS, HINCHA_WIN: HINCHA_WIN, CORRUPT_REELECT: CORRUPT_REELECT, HINCHA_CORRUPT: HINCHA_CORRUPT, SCREW_BONUS: SCREW_BONUS, EDGE_ODDS: EDGE_ODDS, THIRD_HINCHA: THIRD_HINCHA, TRAIT_ODDS: TRAIT_ODDS, MAX_BIRTH_TRAITS: MAX_BIRTH_TRAITS, PRESIDENT_HISTORY: PRESIDENT_HISTORY, THEFT: THEFT, winOdds: winOdds, mandateGrade: mandateGrade, gradeBand: gradeBand, ensurePresidentPeople: ensurePresidentPeople, presidentMember: presidentMember, ensurePresident: ensurePresident, corruptTheft: corruptTheft, runElection: runElection, replacePresident: replacePresident };
+return { ELECTION_EVERY: ELECTION_EVERY, THIRD_WIN: THIRD_WIN, THIRD_WIN_CRISIS: THIRD_WIN_CRISIS, HINCHA_WIN: HINCHA_WIN, CORRUPT_REELECT: CORRUPT_REELECT, HINCHA_CORRUPT: HINCHA_CORRUPT, SCREW_BONUS: SCREW_BONUS, EDGE_ODDS: EDGE_ODDS, THIRD_HINCHA: THIRD_HINCHA, TRAIT_ODDS: TRAIT_ODDS, MAX_BIRTH_TRAITS: MAX_BIRTH_TRAITS, PRESIDENT_HISTORY: PRESIDENT_HISTORY, THEFT: THEFT, incumbentShare: incumbentShare, winOdds: winOdds, votes: votes, mandateGrade: mandateGrade, gradeBand: gradeBand, ensurePresidentPeople: ensurePresidentPeople, presidentMember: presidentMember, ensurePresident: ensurePresident, corruptTheft: corruptTheft, runElection: runElection, replacePresident: replacePresident };
 };
 __defs["core/clubLife.js"] = function () {
 const { createRng } = __req("core/prng.js");
@@ -20251,6 +20275,144 @@ function importancePicker(state, comp) {
 
 return { rulesSummary: rulesSummary, competitionView: competitionView };
 };
+__defs["core/seasonDelete.js"] = function () {
+const { DomainError } = __req("core/errors.js");
+const { seasonsOf, seasonMatches, seasonTies } = __req("core/compQueries.js");
+const { seasonTitles } = __req("core/titles.js");
+const { divisionLevel, divisionLevels } = __req("core/divisions.js");
+const { syncPreparingSeasons } = __req("core/seasons.js");
+const { newsroom } = __req("core/press.js");
+const { rivalryType } = __req("core/rivalries.js");
+
+// ---------- Borrar una temporada finalizada ----------
+// Borra la temporada, sus partidos y cruces, y su rastro: el título, el ELO que movieron sus partidos,
+// los partidos, goles y títulos de jugadores y DT, sus hitos y sus noticias. Lo demás que pasó mientras
+// se jugaba (pases, edades, plata, hinchadas, retiros, elecciones) se conserva.
+// Solo la última finalizada de cada competición, y solo si nada que dependa de ella arrancó después.
+
+// Competiciones que arrancan con datos de esta temporada (clasificados, descensos, recopas, divisiones).
+function linkedCompetitions(state, season) {
+  const comp = state.competitions.get(season.competitionId);
+  const ids = new Set();
+  for (const a of season.qualificationAwards ?? []) ids.add(a.targetId);
+  for (const key of ['relegateTargetId', 'qualifyTargetId', 'secondaryTargetId']) if (season.config?.[key]) ids.add(season.config[key]);
+  for (const other of state.competitions.values()) if (other.recopa?.sourceIds?.includes(comp.id)) ids.add(other.id);
+  if (divisionLevel(state, comp.id)) for (const level of divisionLevels(state)) ids.add(level.id);
+  ids.delete(comp.id);
+  return ids;
+}
+
+// Por qué no se puede borrar (o null si se puede).
+function finishedSeasonBlocker(state, seasonId) {
+  const season = state.seasons.get(seasonId);
+  if (!season) return 'La temporada no existe.';
+  if (season.status !== 'finished') return 'La temporada no está finalizada.';
+  const later = seasonsOf(state, season.competitionId).filter((s) => s.id !== season.id && s.status !== 'setup' && (s.startedSeq ?? 0) > (season.finishedSeq ?? 0));
+  if (later.length) return `Solo se puede borrar la última temporada finalizada: después se jugó ${later[0].label}.`;
+  for (const compId of linkedCompetitions(state, season)) {
+    const next = seasonsOf(state, compId).find((s) => s.status !== 'setup' && (s.startedSeq ?? 0) > (season.finishedSeq ?? 0));
+    if (next) return `${state.competitions.get(compId)?.name ?? 'Otra competición'} · ${next.label} ya arrancó con los clasificados o los descensos de esta temporada.`;
+  }
+  return null;
+}
+
+const undoElo = (rec, delta) => { if (rec && typeof rec.elo === 'number' && Number.isFinite(delta)) rec.elo = Math.max(0, Math.round((rec.elo - delta) * 100) / 100); };
+
+function deleteFinishedSeason(state, seasonId) {
+  const blocker = finishedSeasonBlocker(state, seasonId);
+  if (blocker) throw new DomainError(blocker, 'SEASON_LOCKED');
+  const season = state.seasons.get(seasonId);
+  const matches = seasonMatches(state, seasonId);
+  const matchIds = new Set(matches.map((m) => m.id));
+  const touched = new Set();
+  const touch = (store, rec) => { if (rec) touched.add(store + '|' + rec.id); };
+
+  // 1) Partidos: ELO, vidas de jugadores y DT.
+  for (const m of matches) {
+    const sides = m.report?.sides;
+    if (!m.result || !sides) continue;
+    const derby = !!rivalryType(state, m.homeId, m.awayId);
+    sides.forEach((side, i) => {
+      const team = state.teams.get(side.teamId);
+      if (Number.isFinite(side.eloAfter) && Number.isFinite(side.eloBefore)) { undoElo(team, side.eloAfter - side.eloBefore); touch('teams', team); }
+      for (const p of side.players ?? []) {
+        const person = state.persons.get(p.id);
+        if (!person) continue;
+        if (Number.isFinite(p.eloAfter) && Number.isFinite(p.eloBefore)) undoElo(person, p.eloAfter - p.eloBefore);
+        const life = person.life;
+        if (life?.v === 1) {
+          life.apps = Math.max(0, (life.apps ?? 0) - 1);
+          life.goals = Math.max(0, (life.goals ?? 0) - (p.goals ?? 0));
+          life.assists = Math.max(0, (life.assists ?? 0) - (p.assists ?? 0));
+          if (derby) life.derbyGoals = Math.max(0, (life.derbyGoals ?? 0) - (p.goals ?? 0));
+        }
+        touch('persons', person);
+      }
+      const coachRef = m.coaches?.[i] ?? side.coach;
+      const coach = coachRef?.id && state.persons.get(coachRef.id);
+      const cl = coach?.coachLife;
+      if (cl) {
+        cl.played = Math.max(0, (cl.played ?? 0) - 1);
+        if ((m.result.home - m.result.away) * (i === 0 ? 1 : -1) > 0) cl.won = Math.max(0, (cl.won ?? 0) - 1);
+        touch('persons', coach);
+      }
+    });
+  }
+
+  // 2) Títulos: club, jugadores y DT.
+  const titles = seasonTitles(season).filter((t) => t.championId);
+  for (const t of titles) {
+    const club = state.teams.get(t.championId)?.club;
+    if (club) { club.lastTitles = Math.max(0, (club.lastTitles ?? 0) - 1); touch('teams', state.teams.get(t.championId)); }
+  }
+  const champions = new Set(titles.map((t) => t.championId));
+  for (const person of state.persons.values()) {
+    let changed = false;
+    const life = person.life;
+    if (life?.milestones) {
+      const before = life.milestones.length;
+      const lostTitles = life.milestones.filter((x) => x.kind === 'title' && (x.seasonId === season.id || String(x.titleKey ?? '').startsWith(season.id + '|'))).length;
+      life.milestones = life.milestones.filter((x) => !matchIds.has(x.matchId) && x.seasonId !== season.id && !String(x.titleKey ?? '').startsWith(season.id + '|'));
+      if (lostTitles) life.titles = Math.max(0, (life.titles ?? 0) - lostTitles);
+      if (life.aged?.includes(season.id)) life.aged = life.aged.filter((id) => id !== season.id);
+      changed ||= life.milestones.length !== before;
+    }
+    const cl = person.coachLife;
+    if (cl?.milestones) {
+      const before = cl.milestones.length;
+      const lostTitles = cl.milestones.filter((x) => x.kind === 'title' && x.seq === season.finishedSeq && champions.has(x.teamId)).length;
+      cl.milestones = cl.milestones.filter((x) => !matchIds.has(x.matchId) && !(x.kind === 'title' && x.seq === season.finishedSeq && champions.has(x.teamId)));
+      if (lostTitles) cl.titles = Math.max(0, (cl.titles ?? 0) - lostTitles);
+      changed ||= cl.milestones.length !== before;
+    }
+    if (changed) touch('persons', person);
+  }
+
+  // 3) Noticias de la temporada y de sus partidos.
+  const desk = newsroom(state);
+  const ofSeason = (item) => matchIds.has(item.matchId) || item.seasonId === season.id || String(item.key ?? '').includes(season.id)
+    || [...matchIds].some((id) => String(item.key ?? '').includes(id));
+  const kept = desk.articles.filter((a) => !ofSeason(a));
+  const removedNews = desk.articles.length - kept.length;
+  desk.articles = kept;
+  if (Array.isArray(desk.events)) desk.events = desk.events.filter((e) => !ofSeason(e));
+  state.touchMeta();
+
+  // 4) La temporada, sus partidos y cruces.
+  for (const m of matches) state.remove('matches', m.id);
+  for (const t of seasonTies(state, seasonId)) state.remove('ties', t.id);
+  state.remove('seasons', seasonId);
+  for (const key of touched) {
+    const [store, id] = key.split('|');
+    const rec = state[store].get(id);
+    if (rec) state.put(store, rec);
+  }
+  syncPreparingSeasons(state);
+  return { matches: matches.length, titles: titles.length, news: removedNews };
+}
+
+return { finishedSeasonBlocker: finishedSeasonBlocker, deleteFinishedSeason: deleteFinishedSeason };
+};
 __defs["ui/placas.js"] = function () {
 // Placas para compartir: dibuja una imagen cuadrada (1080×1080) con los resultados de
 // una fecha o con la tabla de posiciones. Todo se dibuja en el navegador, sin servidor.
@@ -21048,6 +21210,7 @@ function quickSimBar(state, season) {
 return { quickSimBar: quickSimBar };
 };
 __defs["ui/views/season.js"] = function () {
+const { finishedSeasonBlocker, deleteFinishedSeason } = __req("core/seasonDelete.js");
 const { seasonCoaches } = __req("core/coachRivals.js");
 const { shownTeamElo } = __req("core/elo.js");
 const { greatnessScoreOf } = __req("core/greatness.js");
@@ -21153,6 +21316,7 @@ function seasonView(seasonId, tab) {
       season.status === 'active' ? h('div', {class:'season-foot'}, h('button', {
         class:'btn btn-small btn-danger-outline', type:'button', onclick: () => discardIt(season, comp)
       }, icon('trash', 16), 'Borrar temporada en curso')) : null,
+      season.status === 'finished' ? finishedFoot(state, season, comp) : null,
     ],
   });
 }
@@ -21319,6 +21483,26 @@ async function doStart(season, comp, pending) {
   app.refresh();
   if (started.structure.groups && started.structure.groups.length) openDraw(st, started);
   else celebrate({ kicker: 'Temporada en marcha', title: started.label, subtitle: `${started.participantIds.length} equipos · ${comp.name}`, visual: compEmblem(st, comp, 'xl'), sound: 'newgame' });
+}
+
+function finishedFoot(state, season, comp) {
+  const blocker = finishedSeasonBlocker(state, season.id);
+  return h('div', { class: 'season-foot' },
+    h('button', { class: 'btn btn-small btn-danger-outline', type: 'button', disabled: !!blocker, title: blocker ?? '', onclick: () => deleteFinishedIt(season, comp) }, icon('trash', 16), 'Borrar temporada finalizada'),
+    blocker ? h('p', { class: 'muted small' }, blocker) : null);
+}
+
+async function deleteFinishedIt(season, comp) {
+  const ok = await confirmDialog({
+    title: 'Borrar ' + season.label + ' · ' + comp.name,
+    message: ['Se borran la temporada, sus partidos y cuadros, el título y los premios, las estadísticas, historiales y clásicos de esos partidos, y sus noticias.',
+      'También se descuenta el ELO que ganaron o perdieron equipos y jugadores en esos partidos, y los partidos, goles y títulos de cada jugador y DT.',
+      'Se conservan pases, edades, plata, hinchadas, retiros y elecciones. No se puede deshacer.'],
+    confirmLabel: 'Borrar temporada', danger: true,
+    typeToConfirm: String(100 + Math.floor(Math.random() * 900))
+  });
+  if (!ok) return;
+  if (await guard(() => app.session.run((s) => deleteFinishedSeason(s, season.id)), 'Temporada borrada.')) app.go(`#/u/${app.session.id}/comp/${comp.id}`);
 }
 
 async function discardIt(season, comp) {

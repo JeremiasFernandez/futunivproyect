@@ -61,14 +61,22 @@ function candidate(state, team, rng, side, ideal, used) {
 
 const others = (ideal) => IDEAL_IDS.filter((id) => id !== ideal);
 
+// Parte del oficialismo en la pelea con la oposición (0 a 1), según la nota del mandato:
+// 50 (mandato equilibrado) → 50 %: elección peleada. Bueno → gana el oficialismo; malo → la oposición.
+// El ideal suma o resta un poco (el resultadista es más popular, el económico menos).
+export function incumbentShare(grade, approval = 0) {
+  return clamp(0.5 + ((grade - 50) / 30) * 0.45 + approval / 200, 0.05, 0.95);
+}
+
 // Probabilidad de ganar de cada candidato [oficialismo, oposición, tercera].
-export function winOdds(cands, approval, crisis) {
+// share: parte del oficialismo frente a la oposición. La tercera fuerza tiene su chance fija y chica.
+export function winOdds(cands, share, crisis) {
   const third = crisis ? THIRD_WIN_CRISIS : THIRD_WIN;
-  const off = (1 - third) * clamp(0.5 + approval / 120, 0.05, 0.95);
-  const base = [off, 1 - third - off, third];
+  const base = [(1 - third) * share, (1 - third) * (1 - share), third];
   const fixed = cands.map((c, i) => {
     const hincha = c.traits.includes('hincha');
     const corrupt = c.incumbent && c.traits.includes('corrupto'); // al de afuera todavía no lo conocen
+    if (i === 2) return hincha ? Math.min(0.2, third * 2) : null; // la tercera sigue siendo tercera
     if (hincha && corrupt) return HINCHA_CORRUPT;
     if (hincha) return Math.max(base[i], HINCHA_WIN);
     if (corrupt) return Math.min(base[i], CORRUPT_REELECT);
@@ -82,13 +90,28 @@ export function winOdds(cands, approval, crisis) {
   return base.map((b, i) => fixed[i] ?? b * scale);
 }
 
-// Votos para mostrar: parecidos a las chances, con el ganador siempre primero.
-function votes(rng, odds, winner) {
-  const raw = odds.map((p) => Math.max(0.02, p) * (0.7 + 0.6 * rng.next()));
-  const top = raw.indexOf(Math.max(...raw));
-  [raw[top], raw[winner]] = [raw[winner], raw[top]];
-  const sum = raw.reduce((s, v) => s + v, 0);
-  return raw.map((v) => v / sum);
+// Votos para mostrar [oficialismo, oposición, tercera]. Los grandes se reparten casi todo y la tercera fuerza
+// siempre queda tercera, salvo que dé el batacazo (entonces queda primera). Cuanto más parejas las chances, más peleada.
+export function votes(rng, odds, winner) {
+  const r = () => rng.next();
+  if (winner === 2) {
+    const third = 0.38 + 0.07 * r();
+    const a = (1 - third) * (0.45 + 0.1 * r());
+    return [a, 1 - third - a, third];
+  }
+  const big = odds[0] + odds[1] || 1;
+  const fav = Math.max(odds[0], odds[1]) / big; // 0,5 = pareja; 1 = sin dudas
+  // Parte del ganador entre los dos grandes: si ganó el favorito, por lo que se esperaba; si dio vuelta los pronósticos, por poco.
+  const w = odds[winner] >= odds[1 - winner] ? Math.min(0.9, 0.505 + (fav - 0.5) * 0.7 + 0.04 * r()) : 0.505 + 0.04 * r();
+  const loser = 1 - w;
+  let third = 0.04 + 0.1 * r();
+  const rest = 1 - third;
+  third = Math.min(third, rest * loser * 0.8); // nunca por encima del segundo
+  const total = third + rest;
+  const out = [0, 0, third / total];
+  out[winner] = (rest * w) / total;
+  out[1 - winner] = (rest * loser) / total;
+  return out;
 }
 
 // ---------- Mandato ----------
@@ -236,7 +259,8 @@ export function runElection(state, team, club, { titles, econIdx, crisis, seq, q
   const style = presidentStyle(team);
   const old = pres.personId ? state.persons.get(pres.personId) : null;
   const oldName = old?.name ?? pres.name ?? 'El presidente';
-  const approval = fansOf(team).mood + style.approval + (titles - (pres.titles ?? 0)) * 15 + ((econIdx ?? 2) - 2) * 12;
+  const grade = mandateGrade(state, team, pres)?.grade ?? 50;
+  const share = incumbentShare(grade, style.approval);
   const used = new Set([oldName]);
   const oppIdeals = others(pres.ideal);
   const cands = [
@@ -244,7 +268,7 @@ export function runElection(state, team, club, { titles, econIdx, crisis, seq, q
     candidate(state, team, rng, 'oposicion', oppIdeals[rng.int(oppIdeals.length)], used),
     candidate(state, team, rng, 'tercera', IDEAL_IDS[rng.int(IDEAL_IDS.length)], used),
   ];
-  const odds = winOdds(cands, approval, crisis);
+  const odds = winOdds(cands, share, crisis);
   let roll = rng.next(), winner = odds.length - 1;
   for (let i = 0; i < odds.length; i++) if ((roll -= odds[i]) < 0) { winner = i; break; }
   const v = votes(rng, odds, winner);

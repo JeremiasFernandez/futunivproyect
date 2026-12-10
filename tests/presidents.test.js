@@ -8,8 +8,9 @@ import { clubSummary } from '../src/core/clubLife.js';
 import { IDEALS, PRESIDENT_TRAITS, presidentStyle, currentPresident, LEGACY_STYLES } from '../src/core/clubTraits.js';
 import { traitCatalog, isUnlocked, scratchablePresidentTraits, scratchPresidentTrait, presidentGiftProblem, giftPresidentTrait, removePresidentTrait } from '../src/core/traitDeck.js';
 import { activeStintOf, freeAgents } from '../src/core/selectors.js';
-import { runElection, ensurePresidentPeople, corruptTheft, mandateGrade, winOdds, HINCHA_WIN, CORRUPT_REELECT } from '../src/core/presidents.js';
+import { incumbentShare, votes, runElection, ensurePresidentPeople, corruptTheft, mandateGrade, winOdds, HINCHA_WIN, CORRUPT_REELECT } from '../src/core/presidents.js';
 import { economyOf } from '../src/core/economy.js';
+import { createRng } from '../src/core/prng.js';
 
 async function world(n = 4, config = {}) {
   const { session, library, entry } = await newSession();
@@ -77,9 +78,9 @@ test('El hincha del club casi siempre gana; el corrupto casi nunca es reelecto',
   for (let i = 0; i < 300; i++) if (trial(s, team, 1000 + i, 'equilibrado', ['corrupto']).reelected) corrupt++;
   assert.ok(hincha >= 300 * 0.7, `hincha reelecto ${hincha}/300`);
   assert.ok(corrupt <= 300 * 0.1, `corrupto reelecto ${corrupt}/300`);
-  const odds = winOdds([{ traits: [], incumbent: true }, { traits: ['hincha'] }, { traits: [] }], 0, false);
+  const odds = winOdds([{ traits: [], incumbent: true }, { traits: ['hincha'] }, { traits: [] }], 0.5, false);
   assert.ok(Math.abs(odds[1] - HINCHA_WIN) < 1e-9 && Math.abs(odds.reduce((a, b) => a + b) - 1) < 1e-9);
-  assert.ok(winOdds([{ traits: ['corrupto'], incumbent: true }, { traits: [] }, { traits: [] }], 200, false)[0] <= CORRUPT_REELECT + 1e-9);
+  assert.ok(winOdds([{ traits: ['corrupto'], incumbent: true }, { traits: [] }, { traits: [] }], 0.95, false)[0] <= CORRUPT_REELECT + 1e-9);
 });
 
 test('El corrupto se lleva plata de la caja cada temporada', async () => {
@@ -241,4 +242,48 @@ test('Universos de antes: los presidentes que eran solo un nombre pasan a tener 
   const old = s.persons.get(team.club.presidents[0].personId);
   assert.ok(old.name === 'Más Viejo' && old.retired && old.role === 'presidente');
   assert.equal(ensurePresidentPeople(s), 0, 'no repite');
+});
+
+test('Votos: oficialismo y oposición se reparten casi todo y la tercera fuerza siempre queda tercera', async () => {
+  const { s, teams, play } = await world();
+  play();
+  const team = s.teams.get(teams[0].id);
+  const ideals = Object.keys(IDEALS);
+  for (let i = 0; i < 400; i++) {
+    const r = trial(s, team, 3000 + i, ideals[i % 3], []);
+    const [off, opp, third] = r.candidates.map((c) => c.votes);
+    const won = team.club.lastElection.winner;
+    if (won === 'tercera') assert.ok(third > off && third > opp, 'batacazo: la tercera queda primera');
+    else assert.ok(third < off && third < opp, `la tercera queda última (${[off, opp, third].map((v) => v.toFixed(2))})`);
+  }
+  // Con chances parejas, la elección es peleada; con un favorito claro, gana lejos.
+  const close = votes(createRng('a'), [0.47, 0.47, 0.06], 0);
+  assert.ok(Math.abs(close[0] - close[1]) < 0.1);
+  const clear = votes(createRng('b'), [0.85, 0.09, 0.06], 0);
+  assert.ok(clear[0] - clear[1] > 0.4);
+});
+
+test('Mandato bueno: gana el oficialismo; malo: la oposición; parejo: elección peleada', async () => {
+  assert.equal(incumbentShare(50), 0.5);
+  assert.ok(incumbentShare(85) > 0.85 && incumbentShare(15) < 0.15);
+  const { s, teams, play } = await world();
+  play();
+  const team = s.teams.get(teams[0].id);
+  const count = (grade) => {
+    let off = 0;
+    for (let i = 0; i < 300; i++) {
+      team.fans.mood = 0;
+      team.club.leagues = 5000 + i * 4;
+      team.club.president = { personId: null, name: 'Don Pepe', ideal: 'equilibrado', traits: [], since: team.club.leagues - 4, from: team.club.leagues - 4, titles: 0, terms: 1,
+        start: { titles: team.club.lastTitles ?? 0, fanIdx: 3, ecoIdx: null, ups: 0, downs: 0 } };
+      s.meta.config.economy = false; // la nota queda solo deportiva: la manejamos con la hinchada
+      team.fans.mood = grade;
+      if (runElection(s, team, team.club, { titles: team.club.lastTitles ?? 0, crisis: false, seq: i, quiet: { minor: true }, log: () => {} }).reelected) off++;
+    }
+    return off / 300;
+  };
+  const good = count(100), bad = count(-100), even = count(0);
+  assert.ok(good > 0.68, `bueno: ${good}`);
+  assert.ok(bad < 0.32, `malo: ${bad}`);
+  assert.ok(even > 0.3 && even < 0.65, `parejo: ${even}`);
 });

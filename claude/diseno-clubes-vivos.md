@@ -56,17 +56,20 @@ Cada 4 temporadas de liga, igual que antes, hay elecciones con 3 candidatos:
 2. **Oposición:** siempre con un ideal distinto al del oficialismo.
 3. **Tercera fuerza:** cualquiera de los 3 ideales.
 
-**Chances:**
+**Chances** (cambio del 09/12/2026: ahora mandan la nota del mandato y los votos ordenados):
 
-- **Tercera fuerza:** 6 %, o 15 % si el club está en crisis.
-- **Oficialismo:** `(1 − tercera) × clamp(0,5 + aprobación/120, 0,05, 0,95)`. La aprobación es la misma de antes: humor de la hinchada + approval + 15 por título en el mandato + 12 por nivel de caja sobre Ajustado.
-- **Oposición:** el resto.
-- **Rasgos:** el hincha, el corrupto y el atornillado fijan su chance como se indica arriba, y el resto se reparte en proporción.
+- **Tercera fuerza:** 6 %, o 15 % si el club está en crisis. Si es hincha del club, como mucho 12 %: sigue siendo la menos probable.
+- **Oficialismo contra oposición:** se reparten el resto según la nota del mandato: `parte del oficialismo = clamp(0,5 + (nota − 50) / 30 × 0,45 + approval del ideal / 200, 0,05, 0,95)`.
+  - Mandato parejo (nota 50): 50 % y 50 %, elección peleada.
+  - Mandato bueno (nota 74): cerca del 86 %, gana el oficialismo.
+  - Mandato malo (nota 26): cerca del 14 %, gana la oposición.
+- **Rasgos:** el hincha (85 %), el corrupto (5 %) y el atornillado (+15) fijan su chance, y el resto se reparte en proporción.
 
 **Votos:**
 
-- Los porcentajes que se muestran son las chances con ruido.
-- El ganador siempre es el más votado.
+- Oficialismo y oposición se llevan casi todo. La tercera fuerza saca entre 4 y 14 % y siempre queda tercera, nunca por encima del segundo.
+- Si gana el favorito, la diferencia sigue a las chances: pareja si estaba pareja, amplia si era clarísimo. Si gana el que no era favorito, gana por poco.
+- Si la tercera fuerza da el batacazo, queda primera (38 a 45 %) y los otros dos se reparten el resto.
 
 **Consecuencias:** las mismas de antes.
 

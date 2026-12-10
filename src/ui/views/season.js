@@ -1,3 +1,4 @@
+import { finishedSeasonBlocker, deleteFinishedSeason } from '../../core/seasonDelete.js';
 import { seasonCoaches } from '../../core/coachRivals.js';
 import { shownTeamElo } from '../../core/elo.js';
 import { greatnessScoreOf } from '../../core/greatness.js';
@@ -103,6 +104,7 @@ export function seasonView(seasonId, tab) {
       season.status === 'active' ? h('div', {class:'season-foot'}, h('button', {
         class:'btn btn-small btn-danger-outline', type:'button', onclick: () => discardIt(season, comp)
       }, icon('trash', 16), 'Borrar temporada en curso')) : null,
+      season.status === 'finished' ? finishedFoot(state, season, comp) : null,
     ],
   });
 }
@@ -269,6 +271,26 @@ async function doStart(season, comp, pending) {
   app.refresh();
   if (started.structure.groups && started.structure.groups.length) openDraw(st, started);
   else celebrate({ kicker: 'Temporada en marcha', title: started.label, subtitle: `${started.participantIds.length} equipos · ${comp.name}`, visual: compEmblem(st, comp, 'xl'), sound: 'newgame' });
+}
+
+function finishedFoot(state, season, comp) {
+  const blocker = finishedSeasonBlocker(state, season.id);
+  return h('div', { class: 'season-foot' },
+    h('button', { class: 'btn btn-small btn-danger-outline', type: 'button', disabled: !!blocker, title: blocker ?? '', onclick: () => deleteFinishedIt(season, comp) }, icon('trash', 16), 'Borrar temporada finalizada'),
+    blocker ? h('p', { class: 'muted small' }, blocker) : null);
+}
+
+async function deleteFinishedIt(season, comp) {
+  const ok = await confirmDialog({
+    title: 'Borrar ' + season.label + ' · ' + comp.name,
+    message: ['Se borran la temporada, sus partidos y cuadros, el título y los premios, las estadísticas, historiales y clásicos de esos partidos, y sus noticias.',
+      'También se descuenta el ELO que ganaron o perdieron equipos y jugadores en esos partidos, y los partidos, goles y títulos de cada jugador y DT.',
+      'Se conservan pases, edades, plata, hinchadas, retiros y elecciones. No se puede deshacer.'],
+    confirmLabel: 'Borrar temporada', danger: true,
+    typeToConfirm: String(100 + Math.floor(Math.random() * 900))
+  });
+  if (!ok) return;
+  if (await guard(() => app.session.run((s) => deleteFinishedSeason(s, season.id)), 'Temporada borrada.')) app.go(`#/u/${app.session.id}/comp/${comp.id}`);
 }
 
 async function discardIt(season, comp) {
