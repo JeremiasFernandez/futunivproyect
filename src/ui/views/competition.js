@@ -30,7 +30,7 @@ export function rulesSummary(kind, c) {
     if (c.relegateCount) out.push(`${c.relegateCount} descienden`);
     return out;
   }
-  const out = [c.groups ? `${c.groups} grupos` : 'Sin grupos', `Cruces · ${KNOCKOUT_FORMATS[roundFormat(c)]}`, `Final · ${KNOCKOUT_FORMATS[roundFormat(c, true)]}`];
+  const out = [c.groups ? `${c.groups} grupos` : 'Sin grupos', `Cruces · ${KNOCKOUT_FORMATS[roundFormat(c)]}`, `Final · ${roundFormat(c, true).startsWith('single') ? KNOCKOUT_FORMATS.single_neutral : KNOCKOUT_FORMATS[roundFormat(c, true)]}`];
   if (c.groups) out.push(c.groupAdvanceByGroup ? 'Cupos distintos por grupo' : `${c.groupAdvance} clasifican por grupo`);
   out.push(`Empate: ${TIE_RULES[c.tieRule].split(' (')[0].toLowerCase()}`);
   if (c.finalTieRule !== c.tieRule) out.push(`Empate en la final: ${TIE_RULES[c.finalTieRule].split(' (')[0].toLowerCase()}`);

@@ -2033,6 +2033,7 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 
 /* Amistosos */
 .fr-panel { margin-top: 18px; }
+.fr-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .fr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .fr-item details { border: 1px solid var(--line); border-radius: 12px; background: rgba(5, 10, 28, 0.45); }
 .fr-item.is-fresh details { border-color: rgba(255, 201, 40, 0.6); }
@@ -3734,7 +3735,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.19.0';
+const APP_VERSION = '0.19.1';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -3786,7 +3787,7 @@ const COMP_KINDS = { league: 'Liga', knockout: 'Eliminatoria' };
 const GROUP_OPTIONS = [0, 2, 3, 4, 8, 16];
 const GROUP_ADVANCE_OPTIONS = [1, 2, 4, 8, 16];
 const KNOCKOUT_FORMATS = {
-  single: 'Partido único',
+  single: 'Partido único, de local el mejor sembrado',
   two_legs: 'Ida y vuelta',
   two_legs_playoff: 'Ida y vuelta con desempate neutral',
   two_legs_neutral_second: 'Ida y vuelta, con la vuelta en cancha neutral',
@@ -4675,6 +4676,7 @@ function timeline(match, report) {
   return { leadChanges, lateDecisive, lateGoals, comeback, comebackWin, goals: goals.length };
 }
 
+// ¿Es un partido de la última ronda de una eliminatoria? (lo usa también la transmisión)
 function isFinal(season, match) {
   const rounds = season?.structure?.rounds;
   return match.stage === 'knockout' && !!rounds?.length && match.round === rounds.length - 1;
@@ -4748,7 +4750,7 @@ function rankMatches(state, entries, { limit = 20, worst = false } = {}) {
     .slice(0, limit);
 }
 
-return { QUALITY_LEVELS: QUALITY_LEVELS, qualityLevel: qualityLevel, matchQuality: matchQuality, qualityText: qualityText, rankMatches: rankMatches };
+return { QUALITY_LEVELS: QUALITY_LEVELS, qualityLevel: qualityLevel, isFinal: isFinal, matchQuality: matchQuality, qualityText: qualityText, rankMatches: rankMatches };
 };
 __defs["core/divisions.js"] = function () {
 const { DomainError } = __req("core/errors.js");
@@ -11214,9 +11216,11 @@ function activateTie(state, season, tie) {
   const worse = better === tie.a ? tie.b : tie.a;
   for (let leg = 1; leg <= rd.legs; leg++) {
     const homeId = rd.legs === 1 ? better : leg === 1 ? worse : better;
+    // Una final a partido único siempre es en cancha neutral: nadie la juega de local.
+    const singleFinal = rd.legs === 1 && tie.round === season.structure.rounds.length - 1;
     addMatch(state, season, {
       stage: 'knockout', round: tie.round, matchday: rd.baseMatchday + leg - 1, tieId: tie.id, leg,
-      homeId, awayId: homeId === better ? worse : better, neutral: isNeutral(rd.format ?? season.config.format, leg, rd.legs),
+      homeId, awayId: homeId === better ? worse : better, neutral: singleFinal || isNeutral(rd.format ?? season.config.format, leg, rd.legs),
     });
   }
 }
@@ -19291,8 +19295,8 @@ function tieSlot(state, season, tie, side) {
 }
 
 
-function roundHint(rd) {
-  return rd.playoff ? 'Ida y vuelta con desempate neutral' : rd.legs === 2 ? 'Ida y vuelta' : 'Partido único';
+function roundHint(rd, final = false) {
+  return rd.playoff ? 'Ida y vuelta con desempate neutral' : rd.legs === 2 ? 'Ida y vuelta' : final ? 'Partido único en cancha neutral' : 'Partido único';
 }
 
 // Cuadro de copa. En pantalla grande se ven todas las rondas con sus conexiones;
@@ -19344,7 +19348,7 @@ function bracketView(state, season, ties, simulate = null, currentDay = null) {
       { class: `bracket-round${rd.index === lastIndex ? ' is-final' : ''}${rd.index === open ? ' is-open' : ''}`, 'aria-label': rd.name },
       h('h3', { class: 'bracket-title' }, rd.index === lastIndex ? icon('trophy', 18) : null, rd.name,
         rts.some((t) => (matchesByTie.get(t.id) || []).some((m) => !m.result && m.matchday === currentDay)) ? h('span', { class: 'br-now' }, 'En juego') : null,
-        h('small', null, roundHint(rd))),
+        h('small', null, roundHint(rd, rd.index === lastIndex))),
       h('div', { class: 'bracket-ties' },
         pairs.map((pair) => h('div', { class: `bracket-pair${pair.length === 2 ? ' is-paired' : ''}` },
           pair.map((tie) => h('div', { class: 'tie-wrap' }, tieCard(tie, rd)))))),
@@ -19596,7 +19600,7 @@ function configFields(kind, cfg, { selfId = null, season = null } = {}) {
   const familyOf = (f) => (FAMILIES.single.includes(f) ? 'single' : 'two_legs');
   const startFormat = roundFormat(c);
   const family = choice('Partidos de cada cruce', [
-    { value: 'single', icon: 'oneway', title: 'Partido único', text: 'Un solo partido. Si empatan, se desempata.' },
+    { value: 'single', icon: 'oneway', title: 'Partido único', text: 'Un solo partido. Si empatan, se desempata. La final siempre es en cancha neutral.' },
     { value: 'two_legs', icon: 'twoway', title: 'Ida y vuelta', text: 'Dos partidos: pasa el que gana en el global.' },
   ], familyOf(startFormat));
   const cupTarget = select([['', 'No clasifica a nada'], ...others.map((o) => [o.id, o.name])], c.cupTargetId || '', 'El campeón clasifica a');
@@ -19618,8 +19622,11 @@ function configFields(kind, cfg, { selfId = null, season = null } = {}) {
     if (!list.includes(keep)) variant.value = list[0];
   };
   fillVariant();
-  const formats = Object.entries(KNOCKOUT_FORMATS).filter(([key]) => key !== 'two_legs_single_final');
-  const startFinal = c.finalFormat === undefined || roundFormat(c, true) === startFormat ? 'same' : roundFormat(c, true);
+  // La final a partido único es siempre neutral: una sola opción, sin la variante «de local».
+  const formats = Object.entries(KNOCKOUT_FORMATS).filter(([key]) => key !== 'two_legs_single_final' && key !== 'single')
+    .map(([key, label]) => [key, key === 'single_neutral' ? 'Partido único (cancha neutral)' : label]);
+  const savedFinal = roundFormat(c, true) === 'single' ? 'single_neutral' : roundFormat(c, true);
+  const startFinal = c.finalFormat === undefined || roundFormat(c, true) === startFormat ? 'same' : savedFinal;
   const finalFormat = select([['same', 'Igual que los demás cruces'], ...formats], startFinal, 'Formato de la final');
   const tieRule = select(Object.entries(TIE_RULES), c.tieRule, 'Desempate');
   const finalRule = select(Object.entries(TIE_RULES), c.finalTieRule, 'Desempate de la final');
@@ -19894,17 +19901,885 @@ function moveCompetition(state, id, delta) {
 
 return { COMP_SORTS: COMP_SORTS, compSortOf: compSortOf, sortedCompetitions: sortedCompetitions, setCompSort: setCompSort, moveCompetition: moveCompetition };
 };
+__defs["core/leagueDateContext.js"] = function () {
+const { phaseRoutesFor } = __req("core/qualification.js");
+const { computeStandings, recentResults } = __req("core/standings.js");
+const { pointsOf, seasonMatches, seasonStandings } = __req("core/compQueries.js");
+
+function zone(position, total, rules) {
+  if (position <= rules.qualifyCount) return 'principal';
+  if (position > total - rules.relegateCount) return 'descenso';
+  if (rules.secondaryEnabled && position <= rules.qualifyCount + rules.secondaryCount) return 'secundaria';
+  return '';
+}
+
+function leagueDateContext(state, season, date) {
+  if (season.structure?.kind !== 'league') return null;
+  const phase = season.structure.phases?.find(p => date >= p.first && date <= p.last);
+  const scoped = phase && (phase.id === 'opening' || !season.config.carryPoints);
+  const games = seasonMatches(state, season.id).filter(m => m.stage === 'league' && (!scoped || (m.matchday >= phase.first && m.matchday <= phase.last)));
+  if (games.some(m => m.matchday < date && !m.result)) return null;
+  const prior = games.filter(m => m.matchday < date && m.result);
+  const today = games.filter(m => m.matchday === date);
+  if (!today.length) return null;
+  const names = new Map(season.participantIds.map(id => [id, state.teams.get(id)?.name || id]));
+  const table = matches => computeStandings(season.participantIds, matches, pointsOf(season, 'league'), names);
+  const initial = table(prior);
+  let live = initial;
+  const seen = [...prior];
+  const cards = new Map();
+  const rules = season.config;
+  const routes = phaseRoutesFor(rules,scoped ? phase.id : 'annual');
+  const bucket = row => {
+    const route = routes.find(r=>row.position>=r.first && row.position<r.first+r.count);
+    return route ? 'a '+(state.competitions.get(route.targetId)?.name || 'la copa') : scoped ? '' : zone(row.position,initial.length,rules);
+  };
+  const complete = today.every(m => m.result);
+  const finished = season.status === 'finished' && date === Math.max(...games.map(m => m.matchday));
+  for (const m of today.slice().sort((a,b) => (a.playedSeq ?? Infinity) - (b.playedSeq ?? Infinity))) {
+    const ids = [m.homeId, m.awayId];
+    const before = ids.map(id => initial.find(r => r.teamId === id));
+    const useful = before.every(r => r.played > 0);
+    const current = ids.map(id => live.find(r => r.teamId === id));
+    let preview = '', effect = '';
+    if (useful) {
+      for (const [i, row] of current.entries()) {
+        const result = i ? {home:0, away:1} : {home:1, away:0};
+        const projected = table([...seen, {...m, result}]).find(r => r.teamId === row.teamId);
+        if (projected.position >= row.position) continue;
+        const dest = bucket(projected);
+        const change = projected.position === 1 ? 'tomar la punta' :
+          bucket(row) === 'descenso' && dest !== 'descenso' ? 'salir del descenso' :
+          dest && bucket(row) !== dest ? 'entrar en clasificación ' + dest : '';
+        if (change) { preview = names.get(row.teamId) + ' puede ' + change + ' si gana.'; break; }
+      }
+    }
+    if (m.result) {
+      seen.push(m);
+      live = finished && seen.length === games.length ? seasonStandings(state, season, null, scoped ? phase.id : null) : table(seen);
+      if (useful) {
+        const moves = current.map(old => ({old, now:live.find(r => r.teamId === old.teamId)}))
+          .sort((a,b) => (b.old.position-b.now.position) - (a.old.position-a.now.position));
+        for (const {old, now} of moves) {
+          const name = names.get(now.teamId);
+          if (now.position === old.position) continue;
+          if (now.position === 1) effect = name + ' toma la punta.';
+          else if (bucket(old) === 'descenso' && bucket(now) !== 'descenso') effect = name + ' sale del descenso.';
+          else if (bucket(now) && bucket(now) !== bucket(old)) effect = name + ' entra en ' + (bucket(now) === 'descenso' ? 'zona de descenso.' : 'clasificación ' + bucket(now) + '.');
+          else if (old.position - now.position >= 2) effect = name + ' sube al ' + now.position + '.º puesto.';
+          if (effect) break;
+        }
+      }
+    }
+    cards.set(m.id, {before: useful ? before : null, preview, effect});
+  }
+  const changedLeader = complete && prior.length && live[0].teamId !== initial[0].teamId;
+  const form = complete ? recentResults(seen, 'global') : null;
+  const previous = new Map(prior.length ? initial.map(row => [row.teamId, row.position]) : []);
+  return {tableTitle:phase ? 'Tabla ' + (scoped ? 'del ' + phase.name : 'acumulada') + ' al cierre de la fecha' : 'Tabla al cierre de la fecha', routes, showZones:!scoped, cards, form, previous, rows:complete ? live : null, summary:changedLeader ? names.get(live[0].teamId) + ' cierra la fecha como nuevo líder.' : ''};
+}
+
+return { leagueDateContext: leagueDateContext };
+};
+__defs["ui/matchPlayback.js"] = function () {
+const EVENT_TEXT = {
+  goal: 'Gol', penaltyGoal: 'Gol de penal', penaltyMiss: 'Penal fallado',
+  yellow: 'Amarilla', red: 'Roja directa', secondYellow: 'Expulsión por doble amarilla',
+  shootoutGoal: 'Convertido', shootoutMiss: 'Fallado',
+};
+
+function playbackSteps(match, compact = false) {
+  const { events, minutes } = match.report;
+  const checkpoints = compact ? [] : [
+    { minute: 45, phase: 'Entretiempo' },
+    ...(match.result.extraTime ? [{ minute: 90, phase: 'Prórroga' }] : []),
+  ];
+  const regular = events.filter((event) => !event.kick && (!compact || event.type !== 'yellow'));
+  const steps = [...regular, ...checkpoints].sort((a, b) => a.minute - b.minute);
+  if (match.result.pens) steps.push({ minute: minutes, phase: 'Tanda de penales' }, ...events.filter((event) => event.kick));
+  steps.push({ minute: minutes, phase: 'Final' });
+
+  const scores = [0, 0];
+  const penalties = [0, 0];
+  return steps.map((step) => {
+    const side = step.teamId === match.homeId ? 0 : step.teamId === match.awayId ? 1 : null;
+    const goal = step.type === 'goal' || step.type === 'penaltyGoal';
+    if (goal) scores[side]++;
+    if (step.type === 'shootoutGoal') penalties[side]++;
+    return { ...step, side, goal, scores: [...scores], penalties: [...penalties] };
+  });
+}
+
+return { EVENT_TEXT: EVENT_TEXT, playbackSteps: playbackSteps };
+};
+__defs["ui/matchDrama.js"] = function () {
+// ---------- Transmisión dramática ----------
+// Lee los pasos del partido (playbackSteps) y dice, para cada uno, qué tan caliente está el partido y qué momento
+// mostrar. Solo mira lo que ya pasó hasta ese paso: nunca adelanta lo que viene. Sin pantalla: se puede testear.
+//
+// Temperatura 0-100 → clima: frio (nada pasa), normal, caliente, fuego (partidazo).
+// Momentos: { kind, text, big } — big son los que valen también en la fecha (modo liviano) y alargan la pausa.
+
+const LATE_MINUTE = 85;
+const TENSION_MINUTE = 80;
+const BORING_MINUTE = 60;
+const UPSET_ELO = 150;
+const MAX_PITCH = 10; // semitonos: el gol número 11 suena igual que el 10
+
+const MOMENTS = {
+  epica: { text: '¡REMONTADA ÉPICA!', big: true },
+  horaGana: { text: '¡SOBRE LA HORA!', big: true },
+  horaEmpata: { text: '¡EMPATE SOBRE LA HORA!', big: true },
+  vuelta: { text: '¡LO DIO VUELTA!', big: true },
+  empato: { text: '¡LO EMPATÓ!', big: false },
+  locura: { text: '¡LOCURA TOTAL!', big: true },
+  lluvia: { text: '¡LLUVIA DE GOLES!', big: true },
+  hattrick: { text: '¡HAT-TRICK!', big: false },
+  paliza: { text: '¡PALIZA!', big: true },
+  goleada: { text: 'GOLEADA', big: false },
+  otro: { text: '¡OTRO MÁS!', big: false },
+  roja: { text: '¡EXPULSADO!', big: false },
+  aburrido: { text: 'Bostezos en la tribuna', big: false },
+  tension: { text: 'Final de infarto', big: false },
+  penales: { text: 'A los penales', big: false },
+  olvido: { text: 'Para el olvido 😴', big: false },
+  batacazo: { text: '¡BATACAZO!', big: true },
+  historico: { text: '¡PARTIDO HISTÓRICO!', big: true },
+  penalesGana: { text: '¡GANÓ POR PENALES!', big: true },
+};
+
+const moment = (kind, extra = {}) => ({ kind, ...MOMENTS[kind], ...extra });
+
+function climate(heat) {
+  return heat < 15 ? 'frio' : heat < 45 ? 'normal' : heat < 75 ? 'caliente' : 'fuego';
+}
+
+// Inserta los pasos que no son eventos: el aburrimiento al 60′ y la tensión desde el 80′.
+function withCheckpoints(match, steps) {
+  const total = match.report?.minutes ?? 90;
+  const out = [];
+  let scores = [0, 0];
+  let last = 0; // minuto del último paso: una marca nunca se mete detrás de algo que ya pasó
+  let boring = false, tension = false;
+  for (const step of steps) {
+    const regular = !step.kick && step.phase !== 'Tanda de penales';
+    if (!boring && regular && step.minute >= BORING_MINUTE && last <= BORING_MINUTE && total >= BORING_MINUTE && scores[0] + scores[1] === 0) {
+      out.push({ minute: BORING_MINUTE, drama: 'aburrido', side: null, scores: [...scores], penalties: [0, 0] });
+      boring = true;
+    }
+    if (!tension && regular && step.minute >= TENSION_MINUTE && last <= TENSION_MINUTE && Math.abs(scores[0] - scores[1]) <= 1 && scores[0] + scores[1] > 0) {
+      out.push({ minute: TENSION_MINUTE, drama: 'tension', side: null, scores: [...scores], penalties: [0, 0] });
+      tension = true;
+    }
+    out.push(step);
+    last = Math.max(last, step.minute);
+    if (step.scores) scores = step.scores;
+  }
+  return out;
+}
+
+// eloGap: ELO del local menos el del visitante (antes del partido). derby: si es clásico.
+function dramaTimeline(match, steps, { eloGap = 0, derby = false } = {}) {
+  const all = withCheckpoints(match, steps);
+  const total = match.report?.minutes ?? 90;
+  const late = total > 90 ? total - 5 : LATE_MINUTE;
+  const goalsBy = new Map();
+  const deficit = [0, 0]; // la peor diferencia en contra que tuvo cada uno
+  const reds = [0, 0];
+  let tension = false, boring = false, comeback = false;
+  const out = [];
+  for (const step of all) {
+    const [h, a] = step.scores ?? [0, 0];
+    const goals = h + a;
+    let main = null;
+    let pitch = null;
+    const extra = [];
+    if (step.goal) {
+      const side = step.side;
+      const mine = side === 0 ? h : a, theirs = side === 0 ? a : h;
+      const before = mine - 1 - theirs; // diferencia del que hizo el gol, antes del gol
+      const n = (goalsBy.get(step.playerId) ?? 0) + 1;
+      goalsBy.set(step.playerId, n);
+      pitch = Math.min(goals - 1, MAX_PITCH);
+      const isLate = step.minute >= late;
+      const takesLead = mine > theirs && before <= 0 && deficit[side] >= 1; // pasa a ganar después de haber estado abajo
+      if (takesLead) comeback = true;
+      if (takesLead && deficit[side] >= 2) main = moment('epica');
+      else if (isLate && before === 0) main = moment('horaGana');
+      else if (isLate && before === -1) main = moment('horaEmpata');
+      else if (takesLead) main = moment('vuelta');
+      else if (mine === theirs && deficit[side] >= 2) { main = moment('empato'); comeback = true; }
+      else if (goals >= 8) main = moment('locura');
+      else if (goals === 6) main = moment('lluvia');
+      else if (n === 3) main = moment('hattrick', { playerId: step.playerId });
+      else if (mine - theirs === 5) main = moment('paliza');
+      else if (mine - theirs === 3) main = moment('goleada');
+      else if (goals === 4 || goals === 5 || goals === 7) main = moment('otro');
+      if (n === 3 && main?.kind !== 'hattrick') extra.push(moment('hattrick', { playerId: step.playerId }));
+      if (Math.abs(h - a) > 1) tension = false;
+      boring = false;
+    }
+    for (const i of [0, 1]) deficit[i] = Math.max(deficit[i], (i === 0 ? a - h : h - a));
+    if (step.type === 'red' || step.type === 'secondYellow') { reds[step.side]++; main = moment('roja'); }
+    if (step.drama === 'aburrido') { boring = true; main = moment('aburrido'); }
+    if (step.drama === 'tension') { tension = true; main = moment('tension'); }
+    if (step.phase === 'Tanda de penales') { tension = true; main = moment('penales'); }
+    if (step.phase === 'Final') main = finalMoment(match, h, a, eloGap, goals);
+    // Temperatura
+    let heat = 25 + goals * 11 + (derby ? 10 : 0) + (reds[0] + reds[1]) * 8 + (tension ? 22 : 0) + (comeback ? 18 : 0)
+      + (step.kick ? 30 : 0) + Math.min(10, step.minute / 9);
+    if (boring || (goals === 0 && step.minute >= BORING_MINUTE)) heat = Math.min(heat, 8);
+    heat = Math.max(0, Math.min(100, Math.round(heat)));
+    out.push({ step, heat, climate: climate(heat), moment: main, extra, pitch, tension: tension && !boring, boring, reds: [...reds] });
+  }
+  return out;
+}
+
+function finalMoment(match, h, a, eloGap, goals) {
+  const pens = match.result?.pens;
+  if (pens) return moment('penalesGana');
+  if (goals >= 9) return moment('historico');
+  const winner = h > a ? 0 : a > h ? 1 : null;
+  if (winner != null && (winner === 0 ? -eloGap : eloGap) >= UPSET_ELO) return moment('batacazo');
+  if (goals === 0) return moment('olvido');
+  return null;
+}
+
+// Etiquetas de un partido ya jugado, para el resumen de la fecha (de la más jugosa a la menos).
+function matchHighlights(match, steps, opts) {
+  const line = dramaTimeline(match, steps, opts);
+  const kinds = new Set(line.flatMap((x) => [x.moment?.kind, ...x.extra.map((e) => e.kind)]).filter(Boolean));
+  const goals = (match.result?.home ?? 0) + (match.result?.away ?? 0);
+  const diff = Math.abs((match.result?.home ?? 0) - (match.result?.away ?? 0));
+  const tags = [];
+  if (kinds.has('epica') || kinds.has('vuelta')) tags.push({ kind: 'remontada', icon: '⬆️', label: 'Remontada', score: 90 });
+  if (kinds.has('horaGana') || kinds.has('horaEmpata')) tags.push({ kind: 'hora', icon: '⏱️', label: 'Sobre la hora', score: 80 });
+  if (kinds.has('batacazo')) tags.push({ kind: 'batacazo', icon: '💥', label: 'Batacazo', score: 75 });
+  if (goals >= 5) tags.push({ kind: 'partidazo', icon: '🔥', label: 'Partidazo', score: 60 + goals });
+  if (diff >= 4) tags.push({ kind: 'goleada', icon: '🎯', label: 'Goleada', score: 50 + diff });
+  if (kinds.has('hattrick')) tags.push({ kind: 'hattrick', icon: '🎩', label: 'Hat-trick', score: 45 });
+  if (match.result?.pens) tags.push({ kind: 'penales', icon: '🧤', label: 'Por penales', score: 40 });
+  if (goals === 0) tags.push({ kind: 'aburrido', icon: '😴', label: '0-0 aburrido', score: 10 });
+  return tags.sort((x, y) => y.score - x.score);
+}
+
+return { LATE_MINUTE: LATE_MINUTE, TENSION_MINUTE: TENSION_MINUTE, BORING_MINUTE: BORING_MINUTE, UPSET_ELO: UPSET_ELO, MOMENTS: MOMENTS, climate: climate, dramaTimeline: dramaTimeline, matchHighlights: matchHighlights };
+};
+__defs["ui/clubColor.js"] = function () {
+// ---------- Color de cada club ----------
+// Para teñir la transmisión con los colores de los dos equipos. Escudo automático: su color principal.
+// Escudo propio (imagen subida): el color dominante de la imagen, calculado una vez y guardado en memoria.
+// Siempre se ajusta para que se lea bien sobre fondo oscuro.
+const { automaticColor } = __req("core/identityArt.js");
+const { imageOf } = __req("core/selectors.js");
+
+const cache = new Map(); // dataUrl → color (o promesa)
+
+function hexToHsl(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min, s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const hue = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [hue * 60, s, l];
+}
+const hsl = ([h, s, l]) => `hsl(${Math.round(h)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%)`;
+
+// Vivo y legible sobre la noche de la transmisión.
+function tune(hex) {
+  const [h, s, l] = hexToHsl(hex);
+  if (s < 0.12) return [h, 0.08, Math.min(0.86, Math.max(0.7, l))]; // blancos, grises y negros → plateado
+  return [h, Math.max(0.55, Math.min(0.9, s)), Math.max(0.48, Math.min(0.62, l))];
+}
+
+function dominant(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const size = 24, c = document.createElement('canvas');
+        c.width = c.height = size;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, size, size);
+        const data = ctx.getImageData(0, 0, size, size).data;
+        const bins = new Map();
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 128) continue;
+          const [h, s, l] = hexToHsl('#' + [data[i], data[i + 1], data[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join(''));
+          if (l < 0.12 || l > 0.92) continue;
+          const key = s < 0.15 ? 'gris' : Math.round(h / 20);
+          const w = 0.3 + s; // los colores con saturación pesan más que los grises
+          const bin = bins.get(key) ?? { w: 0, r: 0, g: 0, b: 0 };
+          bin.w += w; bin.r += data[i] * w; bin.g += data[i + 1] * w; bin.b += data[i + 2] * w;
+          bins.set(key, bin);
+        }
+        const best = [...bins.values()].sort((a, b) => b.w - a.w)[0];
+        if (!best) return resolve(null);
+        resolve('#' + [best.r, best.g, best.b].map((v) => Math.round(v / best.w).toString(16).padStart(2, '0')).join(''));
+      } catch { resolve(null); }
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+// Devuelve el color al instante (el automático) y, si el club tiene escudo propio, llama a onReady con el real.
+function clubColor(state, team, onReady) {
+  const fallback = tune(automaticColor(team, true));
+  const url = imageOf(state, team);
+  if (!url || typeof document === 'undefined') return fallback;
+  const known = cache.get(url);
+  if (Array.isArray(known)) return known;
+  const job = known ?? dominant(url).then((hex) => { const c = hex ? tune(hex) : fallback; cache.set(url, c); return c; });
+  cache.set(url, job);
+  job.then((c) => onReady?.(c));
+  return fallback;
+}
+
+// Si los dos colores se parecen demasiado, el visitante pasa a un tono que contraste.
+function separate(home, away) {
+  const diff = Math.abs(((home[0] - away[0] + 540) % 360) - 180);
+  const bothGrey = home[1] < 0.15 && away[1] < 0.15;
+  if ((diff < 28 && home[1] >= 0.15 && away[1] >= 0.15) || bothGrey) return home[2] > 0.6 ? [away[0], away[1], 0.42] : [0, 0.08, 0.84];
+  return away;
+}
+
+const cssColor = hsl;
+
+return { tune: tune, clubColor: clubColor, separate: separate, cssColor: cssColor };
+};
+__defs["ui/broadcast.js"] = function () {
+const { icon } = __req("ui/icons.js");
+const { preMatchUnbeatenRuns } = __req("core/compQueries.js");
+const { leagueDateContext } = __req("core/leagueDateContext.js");
+const { standingsTable } = __req("ui/compParts.js");
+const { derbyBadge } = __req("ui/derbies.js");
+const { app } = __req("ui/app-context.js");
+const { h, toast } = __req("ui/dom.js");
+const { crest } = __req("ui/components.js");
+const { qualityBadge } = __req("ui/qualityParts.js");
+const { motion } = __req("ui/settings.js");
+const { sfx, ambience } = __req("ui/sound.js");
+const { playbackSteps, EVENT_TEXT } = __req("ui/matchPlayback.js");
+const { dramaTimeline, matchHighlights } = __req("ui/matchDrama.js");
+const { clubColor, separate, cssColor } = __req("ui/clubColor.js");
+const { isFinal } = __req("core/matchQuality.js");
+const { suspendBulletins } = __req("ui/pressDesk.js");
+
+// ---------- Transmisión ----------
+// El partido ya está jugado cuando empieza la transmisión: acá solo se cuenta, con el ritmo de siempre
+// (unos 5 segundos un partido, 3 cada partido de una fecha). matchDrama dice qué tan caliente está y qué
+// momento mostrar; acá se dibuja: tablero con los colores de los clubes, línea de tiempo, el último evento,
+// el gol que toma el tablero, las franjas de los momentos y el clima (frío, normal, caliente, fuego).
+
+const busy = new WeakSet();
+const BATCH_INTRO_MS = 500;
+const RESULT_REVEAL_MS = 300;
+const RESULT_HOLD_MS = 1000;
+const BEFORE_NEXT_MATCH_MS = 500;
+const BIG_EXTRA_MS = 1000; // un partido con un momento grande puede durar hasta un segundo más
+const FINAL_SLOWDOWN = 1.75; // las finales se viven más lento: de 3–6 s pasan a unos 5–10 s
+
+function wait(ms, signal, frame = () => {}) {
+  if (!(ms > 0) || signal.aborted) return Promise.resolve(); // nunca una espera negativa: el reloj no vuelve atrás
+  return new Promise((resolve) => {
+    let id;
+    let start;
+    // Red de seguridad: si la pestaña queda en segundo plano (sin cuadros), la espera igual termina.
+    const guard = setTimeout(() => { frame(1); stop(); }, ms + 400);
+    function stop() {
+      clearTimeout(guard);
+      cancelAnimationFrame(id);
+      signal.removeEventListener('abort', stop);
+      resolve();
+    }
+    function tick(now) {
+      start ??= now;
+      const progress = Math.min(1, (now - start) / ms);
+      frame(progress);
+      if (progress === 1) stop();
+      else id = requestAnimationFrame(tick);
+    }
+    signal.addEventListener('abort', stop, { once: true });
+    id = requestAnimationFrame(tick);
+  });
+}
+
+function effect(step) {
+  if (step.goal) return 'stadiumGoal';
+  if (step.type === 'yellow') return 'stadiumYellow';
+  if (step.type === 'red' || step.type === 'secondYellow') return 'stadiumRed';
+  if (step.kick || step.type === 'penaltyMiss') return 'stadiumKick';
+  return step.phase === 'Final' ? 'stadiumFinal' : step.phase ? 'stadiumWhistle' : null;
+}
+
+function favoriteStar(state, id) {
+  return state.teams.get(id)?.favorite
+    ? h('small', {class:'broadcast-favorite', role:'img', 'aria-label':'Favorito', title:'Favorito'}, '★') : null;
+}
+
+function unbeatenBadge(count = 0, minimum = 1) {
+  if (count < minimum) return null;
+  const label = count === 1 ? '1 partido sin perder' : count + ' partidos sin perder';
+  return h('small', { class: 'broadcast-unbeaten', role: 'img', 'aria-label': label, title: label }, '🔥 ' + count);
+}
+
+// Íconos de los eventos: pelota, tarjetas, penal fallado.
+function eventIcon(step) {
+  if (step.goal) return h('span', { class: 'bc-ico is-goal', 'aria-hidden': 'true' }, '⚽');
+  if (step.type === 'yellow') return h('span', { class: 'bc-ico is-card is-yellow', 'aria-hidden': 'true' });
+  if (step.type === 'red' || step.type === 'secondYellow') return h('span', { class: 'bc-ico is-card is-red', 'aria-hidden': 'true' });
+  if (step.type === 'shootoutGoal') return h('span', { class: 'bc-ico is-kick is-in', 'aria-hidden': 'true' }, '●');
+  if (step.type === 'shootoutMiss' || step.type === 'penaltyMiss') return h('span', { class: 'bc-ico is-kick is-out', 'aria-hidden': 'true' }, '✕');
+  return null;
+}
+
+const random = (a, b) => a + Math.random() * (b - a);
+
+// Partículas: un DIV por pedazo, con su recorrido en variables CSS. Se borran solas.
+function burst(fx, { x, y, count, spread = 150, colors, kind = 'bit', life = 1100 }) {
+  const bits = [];
+  for (let i = 0; i < count; i++) {
+    const angle = kind === 'spark' ? (i / count) * Math.PI * 2 : random(-Math.PI * 0.95, -Math.PI * 0.05);
+    const dist = kind === 'spark' ? random(spread * 0.6, spread) : random(spread * 0.35, spread);
+    bits.push(h('i', { class: 'bc-' + kind, style: `left:${x}%;top:${y}%;--x:${Math.cos(angle) * dist}px;--y:${Math.sin(angle) * dist}px;`
+      + `--r:${random(-540, 540)}deg;--c:${colors[i % colors.length]};--d:${random(0, 90)}ms;--s:${random(0.7, 1.35)}` }));
+  }
+  fx.append(...bits);
+  setTimeout(() => bits.forEach((b) => b.remove()), life + 200);
+}
+
+async function playMatch(state, match, board, signal, compact, reduced, batch, context, runs, sound) {
+  const light = batch || compact; // en la fecha, solo los momentos grandes
+  const sides = match.report.sides;
+  const total = match.report.minutes;
+  const teams = sides.map((side) => state.teams.get(side.teamId));
+  // Colores de los clubes (si un escudo propio tarda en leerse, se repinta cuando está).
+  const colors = teams.map((team) => clubColor(state, team, (c) => { colors[teams.indexOf(team)] = c; paint(); }));
+  const paint = () => {
+    board.style.setProperty('--home', cssColor(colors[0]));
+    board.style.setProperty('--away', cssColor(separate(colors[0], colors[1])));
+  };
+  paint();
+
+  const names = new Map();
+  for (const side of sides) for (const p of side.players) names.set(p.id, p.name);
+  const nums = [h('span', { class: 'bc-num' }, '0'), h('span', { class: 'bc-num' }, '0')];
+  const digits = nums.map((n, i) => h('b', { class: `bc-digit is-${i ? 'away' : 'home'}` }, n));
+  const clock = h('time', { class: 'bc-clock' }, '0′');
+  const phase = h('span', { class: 'bc-phase' }, 'Primer tiempo');
+  const kicks = [h('span', { class: 'bc-kicks is-home' }), h('span', { class: 'bc-kicks is-away' })];
+  const penScore = h('b', { class: 'bc-pen-score' });
+  const pen = h('div', { class: 'bc-pen', hidden: true, 'aria-label': 'Penales' }, kicks[0], penScore, kicks[1]);
+  const reds = sides.map(() => h('span', { class: 'bc-reds', hidden: true }));
+  const sideEls = sides.map((side, i) => h('div', { class: `bc-side is-${i ? 'away' : 'home'}` },
+    h('div', { class: 'bc-crest' }, crest(state, teams[i], 'md')),
+    h('strong', { class: 'bc-name' }, side.name, favoriteStar(state, side.teamId)),
+    h('span', { class: 'bc-meta' },
+      context?.before ? h('small', { class: 'broadcast-standing' }, context.before[i].position + '.º · ' + context.before[i].points + ' pts') : null,
+      unbeatenBadge(runs?.[i]), reds[i])));
+  const fill = h('span', { class: 'bc-fill' });
+  const pips = h('div', { class: 'bc-pips' });
+  const track = h('div', { class: 'bc-track', role: 'progressbar', 'aria-label': 'Minutos jugados', 'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': 0 },
+    h('span', { class: 'bc-half', style: `left:${(45 / total) * 100}%` }), fill, pips);
+  const ticker = h('div', { class: 'bc-ticker', role: 'status' },
+    h('div', { class: 'bc-event is-kickoff' }, h('span', { class: 'bc-ico is-whistle', 'aria-hidden': 'true' }, '◉'), h('b', null, '¡Arranca el partido!')));
+  const feed = h('ol', { class: 'bc-feed', 'aria-label': 'Últimos acontecimientos' });
+  const story = h('p', { class: 'broadcast-context', hidden: !context?.preview }, context?.preview);
+  const momentText = h('span', { class: 'bc-moment-text' });
+  const moment = h('div', { class: 'bc-moment', 'aria-hidden': 'true' }, momentText);
+  const goalWord = h('b', { class: 'bc-goal-word' }, '¡GOL!');
+  const goalWho = h('span', { class: 'bc-goal-who' });
+  const goal = h('div', { class: 'bc-goal', 'aria-hidden': 'true' }, goalWord, goalWho);
+  const fx = h('div', { class: 'bc-fx', 'aria-hidden': 'true' });
+  const embers = h('div', { class: 'bc-embers', 'aria-hidden': 'true' },
+    Array.from({ length: 14 }, (_, i) => h('i', { style: `left:${4 + i * 7}%;--d:${(i * 371) % 1600}ms;--t:${1400 + (i * 263) % 1200}ms` })));
+  board.className = 'broadcast-board bc-stage';
+  board.dataset.climate = 'normal';
+  board.classList.toggle('is-reduced', reduced);
+  board.classList.toggle('is-light', light);
+  // El marcador queda siempre arriba de todo: los efectos van detrás (el color del gol) o en la zona de abajo
+  // (el ¡GOL! y las franjas de los momentos, sobre la línea de tiempo y el último evento).
+  const glow = h('div', { class: 'bc-glow', 'aria-hidden': 'true' });
+  const lower = h('div', { class: 'bc-lower' }, ...[track, ticker, story, compact ? null : feed, goal, moment].filter(Boolean));
+  board.replaceChildren(
+    h('div', { class: 'bc-sky', 'aria-hidden': 'true' }, h('i', { class: 'bc-beam is-left' }), h('i', { class: 'bc-beam is-right' }), h('i', { class: 'bc-turf' })),
+    h('div', { class: 'bc-heat', 'aria-hidden': 'true' }),
+    embers, glow, fx,
+    h('div', { class: 'bc-top' }, derbyBadge(state, match)),
+    h('div', { class: 'bc-score' }, sideEls[0],
+      h('div', { class: 'bc-center' }, h('div', { class: 'bc-digits' }, digits[0], h('i', { class: 'bc-sep' }, ':'), digits[1]),
+        h('div', { class: 'bc-time' }, clock, phase), pen),
+      sideEls[1]),
+    lower);
+
+  // Solo se toca el DOM cuando cambia el minuto; la barra se mueve con transform (sin recalcular la página).
+  let shown = -1;
+  const setMinute = (minute) => {
+    minute = Math.min(total, Math.max(0, minute));
+    if (minute === shown) return;
+    shown = minute;
+    clock.textContent = `${minute}′`;
+    fill.style.transform = `scaleX(${minute / total})`;
+    track.setAttribute('aria-valuenow', minute);
+    if (minute > 45 && phase.textContent === 'Descanso') phase.textContent = 'Segundo tiempo';
+  };
+  const setTicker = (cls, ...content) => {
+    const card = h('div', { class: `bc-event ${cls}` }, ...content);
+    ticker.replaceChildren(card);
+  };
+  const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+  let momentTimer = null;
+  const showMoment = (m) => {
+    moment.className = `bc-moment is-${m.kind}${m.big ? ' is-big' : ''}`;
+    momentText.textContent = m.text;
+    momentText.dataset.text = m.text;
+    momentText.style.setProperty('--len', Math.max(8, m.text.length));
+    restart(moment, 'is-on');
+    clearTimeout(momentTimer);
+    momentTimer = setTimeout(() => moment.classList.remove('is-on'), m.big ? 1250 : 900);
+    momentFx(m);
+  };
+  // Lo que acompaña a un momento: fuegos artificiales en los festejos grandes, destello en los golpes.
+  const momentFx = (m) => {
+    if (reduced) return;
+    if (['lluvia', 'locura', 'historico', 'epica', 'penalesGana'].includes(m.kind)) {
+      const palette = m.kind === 'epica' || m.kind === 'penalesGana' ? ['#ffe08a', '#fff6d6', '#ffc23d'] : ['#ffcf4a', '#ff6a3d', '#8ef0ff', '#ff5d8f', '#fff'];
+      for (let k = 0; k < 3; k++) setTimeout(() => burst(fx, { x: random(18, 82), y: random(55, 80), count: 10, spread: random(60, 110), colors: palette, kind: 'spark', life: 900 }), k * 170);
+    }
+    if (m.kind === 'horaGana' || m.kind === 'horaEmpata' || m.kind === 'batacazo') restart(board, 'is-flash');
+  };
+  const scoreDigit = (side, value) => {
+    const old = nums[side];
+    const next = h('span', { class: 'bc-num is-in' }, String(value));
+    old.classList.add('is-out');
+    digits[side].append(next);
+    nums[side] = next;
+    setTimeout(() => old.remove(), 450);
+    restart(digits[side], 'is-scoring');
+  };
+  const goalBurst = (step, entry) => {
+    const side = step.side;
+    // Si el gol trae un momento (remontada, sobre la hora, lluvia de goles…), el gol lo grita él mismo.
+    const m = shows(entry.moment) ? entry.moment : null;
+    const word = m ? m.text : step.type === 'penaltyGoal' ? '¡GOL DE PENAL!' : '¡GOL!';
+    goal.className = `bc-goal is-${side ? 'away' : 'home'}${entry.climate === 'fuego' ? ' is-fire' : ''}${m ? ` is-m is-m-${m.kind}${m.big ? ' is-big' : ''}` : ''}`;
+    goalWord.textContent = word;
+    goalWord.style.setProperty('--len', Math.max(5, word.length));
+    goalWho.textContent = `${names.get(step.playerId) ?? ''} · ${step.minute}′${step.type === 'penaltyGoal' && m ? ' · de penal' : ''}`;
+    clearTimeout(momentTimer);
+    moment.classList.remove('is-on'); // un gol nunca se pisa con la franja anterior
+    restart(goal, 'is-on');
+    glow.className = `bc-glow is-${side ? 'away' : 'home'}${m ? ` is-m-${m.kind}` : ''}`;
+    restart(glow, 'is-on');
+    if (m) momentFx(m);
+    if (reduced) return;
+    const hot = entry.climate === 'fuego' ? 2 : entry.climate === 'caliente' ? 1.5 : 1;
+    burst(fx, { x: side ? 76 : 24, y: 62, count: Math.min(26, Math.round((light ? 10 : 16) * hot)), spread: 110 + 30 * hot,
+      colors: [`var(--${side ? 'away' : 'home'})`, '#ffffff', '#ffd75e'] });
+    if (entry.climate === 'caliente' || entry.climate === 'fuego') restart(board, 'is-shake');
+  };
+
+  let minute = 0;
+  let inShootout = false;
+  let lastEvent = null;
+  const timeline = dramaTimeline(match, playbackSteps(match, compact), {
+    eloGap: (sides[0]?.eloBefore ?? 0) - (sides[1]?.eloBefore ?? 0), derby: !!match.report.rivalry?.type,
+  });
+  const shows = (m) => m && (!light || m.big);
+  const final = isFinal(state.seasons.get(match.seasonId), match);
+  const slow = final ? FINAL_SLOWDOWN : 1;
+  const rate = (compact ? 9 : reduced ? 24 : 38) * slow;
+  function pauseFor(entry) {
+    const step = entry.step;
+    if (step.drama) return light ? 0 : 320;
+    const kind = effect(step);
+    let pause = step.phase === 'Final' ? 410 : step.goal ? (compact ? 340 : reduced ? 280 : 570) : compact ? 85 : 170;
+    if (batch) {
+      if (step.goal) pause = 680;
+      else if (kind === 'stadiumRed') pause = 350;
+      else if (kind === 'stadiumKick') pause = 240;
+      else if (kind === 'stadiumWhistle') pause = 330;
+      else if (kind === 'stadiumYellow') pause = 160;
+    }
+    if (shows(entry.moment) && entry.moment.big) pause += step.phase === 'Final' ? 700 : 420;
+    return pause * slow;
+  }
+  // Mismo tiempo de siempre; si el partido tiene un momento grande, hasta un segundo más para lucirlo.
+  const epic = timeline.some((x) => shows(x.moment) && x.moment.big);
+  const budget = ((batch ? 3100 : 4900) + (epic ? BIG_EXTRA_MS : 0)) * slow;
+  const deadline = performance.now() + budget;
+  const scale = Math.min(1, budget / (total * rate + timeline.reduce((sum, x) => sum + pauseFor(x), 0)));
+
+  for (const entry of timeline) {
+    const step = entry.step;
+    const ahead = Math.max(0, step.minute - minute);
+    await wait(Math.min(ahead * rate * scale, Math.max(0, deadline - performance.now())), signal,
+      (p) => setMinute(Math.floor(minute + ahead * p)));
+    if (signal.aborted) return;
+    minute = Math.max(minute, step.minute);
+    setMinute(minute);
+    // Clima
+    board.dataset.climate = entry.climate;
+    board.classList.toggle('is-tense', entry.tension);
+    board.classList.toggle('is-boring', entry.boring);
+    entry.reds.forEach((n, i) => { reds[i].hidden = !n; reds[i].replaceChildren(...Array.from({ length: Math.min(n, 3) }, () => h('i', { class: 'bc-ico is-card is-red' }))); });
+    if (sound) ambience.set(entry.heat);
+
+    if (step.drama) {
+      if (!light) setTicker(`is-${step.drama}`, h('span', { class: 'bc-ico', 'aria-hidden': 'true' }, step.drama === 'aburrido' ? '💤' : '💓'), h('b', null, entry.moment.text));
+    } else if (step.phase) {
+      if (step.phase === 'Final') {
+        story.textContent = context?.effect || '';
+        story.hidden = !story.textContent;
+        const [hs, as] = step.scores;
+        board.classList.add('is-final');
+        sideEls[0].classList.toggle('is-winner', hs > as || (hs === as && step.penalties[0] > step.penalties[1]));
+        sideEls[1].classList.toggle('is-winner', as > hs || (hs === as && step.penalties[1] > step.penalties[0]));
+        sideEls.forEach((el) => el.classList.toggle('is-loser', !el.classList.contains('is-winner') && sideEls.some((x) => x.classList.contains('is-winner'))));
+      }
+      phase.textContent = step.phase === 'Entretiempo' ? 'Descanso' : step.phase === 'Final' ? 'Final' : step.phase;
+      if (step.phase === 'Tanda de penales') inShootout = true;
+      setTicker(`is-phase${step.phase === 'Final' ? ' is-final' : ''}`, h('span', { class: 'bc-ico is-whistle', 'aria-hidden': 'true' }, '◉'),
+        h('b', null, step.phase === 'Final' ? '¡Final del partido!' : step.phase === 'Entretiempo' ? 'Entretiempo' : step.phase));
+      if (lastEvent) {
+        feed.prepend(lastEvent);
+        if (feed.children.length > 4) feed.lastElementChild.remove();
+        lastEvent = null;
+      }
+    } else {
+      phase.textContent = inShootout ? 'Penales' : minute > 90 ? 'Prórroga' : minute > 45 ? 'Segundo tiempo' : 'Primer tiempo';
+      const who = names.get(step.playerId) ?? '';
+      const hat = entry.extra.some((x) => x.kind === 'hattrick') || entry.moment?.kind === 'hattrick';
+      const when = step.kick ? `Tiro ${step.kick}` : `${minute}′`;
+      setTicker(`is-${step.side ? 'away' : 'home'}${step.goal ? ' is-goal' : ''} is-${step.type}`, eventIcon(step),
+        h('span', { class: 'bc-when' }, when),
+        h('span', { class: 'bc-what' }, h('b', null, who, hat ? ' 🎩' : ''), h('small', null, EVENT_TEXT[step.type] + ' · ' + sides[step.side].name)));
+      if (!step.kick) {
+        pips.append(h('i', { class: `bc-pip is-${step.side ? 'away' : 'home'} is-${step.goal ? 'goal' : step.type === 'yellow' ? 'yellow' : 'red'}`,
+          style: `left:${Math.min(100, (minute / total) * 100)}%`, title: `${minute}′ ${EVENT_TEXT[step.type]} · ${who}` }));
+      }
+      if (!compact) {
+        if (lastEvent) feed.prepend(lastEvent);
+        if (feed.children.length > 4) feed.lastElementChild.remove();
+        lastEvent = h('li', { class: `is-${step.side ? 'away' : 'home'}${step.goal ? ' is-goal' : ''}` }, eventIcon(step), h('span', null, `${when} ${who}`), h('small', null, sides[step.side].name));
+      }
+    }
+    if (step.goal) {
+      scoreDigit(step.side, step.scores[step.side]);
+      goalBurst(step, entry);
+      if (sound) ambience.surge(entry.heat, entry.moment?.big ? 1.6 : 1);
+    }
+    // Goleada: el que pierde por 3 o más se apaga.
+    const [hs, as] = step.scores ?? [0, 0];
+    sideEls[0].classList.toggle('is-crushed', as - hs >= 3);
+    sideEls[1].classList.toggle('is-crushed', hs - as >= 3);
+    if (inShootout) {
+      pen.hidden = false;
+      penScore.textContent = step.penalties.join(' – ');
+      if (step.kick) kicks[step.side].append(h('i', { class: step.type === 'shootoutGoal' ? 'is-in' : 'is-out' }));
+    }
+    if (shows(entry.moment) && !step.goal) showMoment(entry.moment);
+    playSounds(entry, light);
+    await wait(Math.min(pauseFor(entry) * scale, Math.max(0, deadline - performance.now())), signal);
+  }
+}
+
+function playSounds(entry, light) {
+  const { step, moment } = entry;
+  if (step.drama === 'aburrido') { if (!light) { sfx.play('stadiumCrickets'); sfx.play('stadiumYawn'); } return; }
+  if (step.drama === 'tension') { if (!light) sfx.play('stadiumHeart'); return; }
+  if (step.goal) sfx.play('stadiumGoal', { pitch: entry.pitch ?? 0, heat: entry.heat });
+  else if (step.phase === 'Final') {
+    const kind = moment?.kind;
+    sfx.play(kind === 'batacazo' ? 'stadiumUpset' : kind === 'olvido' ? 'stadiumFinalCold' : 'stadiumFinal');
+  } else {
+    const kind = effect(step);
+    if (kind) sfx.play(kind);
+  }
+  if (moment?.big && step.phase !== 'Final' && (!light || step.goal)) sfx.play('stadiumBig', { pitch: entry.pitch ?? 0 });
+  if (entry.tension && !light && !step.goal && !step.phase) sfx.play('stadiumHeart');
+}
+
+// Lo destacado de la fecha: un chip por partido (el mejor momento de cada uno), los 4 más jugosos.
+function fechaHighlights(state, played) {
+  const rows = played.filter((m) => m.result && m.report).map((match) => {
+    const sides = match.report.sides;
+    const tag = matchHighlights(match, playbackSteps(match), {
+      eloGap: (sides[0]?.eloBefore ?? 0) - (sides[1]?.eloBefore ?? 0), derby: !!match.report.rivalry?.type,
+    })[0];
+    return tag && { match, tag };
+  }).filter(Boolean).sort((a, b) => b.tag.score - a.tag.score).slice(0, 4);
+  if (!rows.length) return null;
+  const name = (id) => state.teams.get(id)?.name ?? '?';
+  return h('div', { class: 'bc-highlights', 'aria-label': 'Lo destacado de la fecha' }, rows.map(({ match, tag }, i) =>
+    h('a', { class: `bc-chip is-${tag.kind}`, style: `--i:${i}`, href: `#/u/${state.meta.id}/match/${match.id}` },
+      h('span', { class: 'bc-chip-icon', 'aria-hidden': 'true' }, tag.icon),
+      h('span', { class: 'bc-chip-text' }, h('b', null, tag.label), h('small', null, `${name(match.homeId)} ${match.result.home}-${match.result.away} ${name(match.awayId)}`)))));
+}
+
+function resultLine(state, match, runs, animate = true) {
+  const { result } = match;
+  const team = (id) => state.teams.get(id);
+  const won = result ? (result.home > result.away || (result.pens && result.pens.home > result.pens.away) ? 0
+    : result.away > result.home || (result.pens && result.pens.away > result.pens.home) ? 1 : null) : null;
+  const cls = (i) => won == null ? '' : won === i ? ' is-winner' : ' is-loser';
+  return h('li', { class: `broadcast-result${animate ? ' is-revealing' : ''}`, dataset: { match: match.id } },
+    h('span', { class: 'bc-res-team is-home' + cls(0) }, h('span', { class: 'bc-res-name' }, derbyBadge(state, match), team(match.homeId).name, favoriteStar(state, match.homeId), unbeatenBadge(runs?.[0], 5)), crest(state, team(match.homeId), 'sm')),
+    h('strong', { class: 'bc-res-score' }, result ? `${result.home} – ${result.away}` : 'Por jugar',
+      result?.pens ? h('small', null, `Penales ${result.pens.home}–${result.pens.away}`) : null),
+    h('span', { class: 'bc-res-team is-away' + cls(1) }, crest(state, team(match.awayId), 'sm'), h('span', { class: 'bc-res-name' }, team(match.awayId).name, favoriteStar(state, match.awayId), unbeatenBadge(runs?.[1], 5))),
+    result ? h('span', { class: 'bc-res-quality' }, qualityBadge(state, match)) : null);
+}
+
+// El dominio se confirma primero. Saltar, cambiar de pestaña o recargar jamás vuelve a jugar el partido.
+async function runBroadcast({ host, button, title, execute, compact = false, summaryMatches = null, hasNext = null, onFinish }) {
+  const session = app.session;
+  if (!session || busy.has(session)) return;
+  busy.add(session);
+  const resumeBulletins=suspendBulletins(session);
+  button.disabled = true;
+  const hash = location.hash;
+  const controller = new AbortController();
+  const { signal } = controller;
+  const cancel = () => controller.abort();
+  window.addEventListener('hashchange', cancel, { once: true });
+  window.addEventListener('pagehide', cancel, { once: true });
+  const skip = h('button', { class: 'btn btn-small bc-skip', type: 'button', onclick: cancel }, 'Ver resultado ahora', icon('arrow', 14));
+  const progress = h('p', { class: 'broadcast-count bc-count', role: 'status' }, 'Preparando la transmisión…');
+  const dots = h('ol', { class: 'bc-dots', 'aria-hidden': 'true' });
+  const board = h('div', { class: 'broadcast-board bc-stage' });
+  const results = h('ol', { class: 'broadcast-results', 'aria-label': 'Resultados revelados' });
+  const panel = h('section', { class: 'broadcast', 'aria-label': title },
+    h('div', { class: 'bc-head' },
+      h('div', { class: 'bc-title' }, h('span', { class: 'bc-live' }, h('i', { 'aria-hidden': 'true' }), 'En vivo'), h('h2', null, title)), skip),
+    h('div', { class: 'bc-status' }, progress, dots), board, compact ? results : null);
+  host.replaceChildren(panel);
+  const mode = motion();
+  // El partido que pusiste a jugar siempre a la vista (respeta el margen del encabezado fijo).
+  // Se revisa al arrancar y al empezar cada partido: si el tablero no se ve entero, la pantalla va hasta él.
+  const keepInView = () => {
+    const r = board.getBoundingClientRect();
+    const out = r.height ? r.top < 64 || r.bottom > innerHeight : panel.getBoundingClientRect().top > innerHeight * 0.35;
+    if (out) panel.scrollIntoView({ block: 'start', behavior: mode === 'full' ? 'smooth' : 'instant' });
+  };
+  requestAnimationFrame(keepInView);
+  const canShow = () => host.isConnected && session === app.session && hash === location.hash;
+  const observer = new MutationObserver(() => { if (!canShow()) cancel(); });
+  observer.observe(document.getElementById('root'), { childList: true });
+  let played;
+  let finished = false;
+  let sound = false;
+  try {
+    const batch = !!summaryMatches;
+    const intro = batch && mode !== 'off' ? wait(BATCH_INTRO_MS, signal) : null;
+    if (mode !== 'off') sfx.play('stadiumWhistle');
+    await session.run((state) => { played = execute(state); });
+    await intro;
+    if (!canShow()) return;
+    const state = session.state;
+    const first = played[0];
+    const season = first && state.seasons.get(first.seasonId);
+    const runs = preMatchUnbeatenRuns(state, first?.seasonId);
+    const dateContext = first?.stage === 'league' ? leagueDateContext(state, season, first.matchday) : null;
+    if (mode !== 'off') {
+      if (compact) skip.firstChild.textContent = played.length > 1 ? 'Ver todos los resultados' : 'Ver resultado ahora';
+      if (played.length > 1) dots.replaceChildren(...played.map(() => h('li')));
+      sound = sfx.enabled;
+      if (sound) ambience.start(30);
+      for (const [index, match] of played.entries()) {
+        if (signal.aborted) break;
+        progress.textContent = played.length > 1 ? `Partido ${index + 1} de ${played.length}` : 'Transmisión del partido';
+        [...dots.children].forEach((d, i) => { d.className = i < index ? 'is-done' : i === index ? 'is-live' : ''; });
+        if (index === 0) requestAnimationFrame(keepInView); else keepInView();
+        await playMatch(state, match, board, signal, compact, mode === 'reduced', batch, dateContext?.cards.get(match.id), runs.get(match.id), sound);
+        if (signal.aborted) break;
+        if (compact) results.append(resultLine(state, match, runs.get(match.id)));
+        if (batch) {
+          await wait((mode === 'reduced' ? 0 : RESULT_REVEAL_MS) + RESULT_HOLD_MS, signal);
+          if (index < played.length - 1) await wait(BEFORE_NEXT_MATCH_MS, signal);
+        }
+      }
+    }
+    if (sound) ambience.stop();
+    if (!canShow()) return;
+    if (mode === 'off') sfx.play('stadiumFinal');
+    if (batch) {
+      const existing = new Map([...results.children].map((row) => [row.dataset.match, row]));
+      for (const row of existing.values()) row.classList.remove('is-revealing');
+      results.replaceChildren(...summaryMatches(state).map((match) => existing.get(match.id) ?? resultLine(state, match, runs.get(match.id), false)));
+      board.replaceChildren();
+      board.className = 'broadcast-board bc-stage';
+      progress.textContent = 'Resultados finales';
+      dots.replaceChildren();
+      panel.querySelector('.bc-live').classList.add('is-over');
+      panel.querySelector('.bc-live').lastChild.textContent = 'Final';
+      skip.hidden = true;
+      const chips = fechaHighlights(state, played);
+      // Sin bajar hasta el fondo: los botones quedan arriba de los resultados y se repiten abajo.
+      const finish = async (opts) => { for (const b of panel.querySelectorAll('.broadcast-complete button')) b.disabled = true; await onFinish(played, opts); };
+      const more = hasNext ? hasNext(state) : false;
+      const bar = () => h('div', { class: 'broadcast-complete' },
+        more && h('button', { class: 'btn btn-primary', type: 'button', onclick: () => finish({ next: true }) }, icon('play', 18), 'Simular la siguiente'),
+        h('button', { class: more ? 'btn' : 'btn btn-primary', type: 'button', onclick: () => finish({}) }, 'Continuar'));
+      const next = bar();
+      panel.querySelector('.bc-status').after(...[chips, next].filter(Boolean));
+      panel.append(bar());
+      if (dateContext?.rows) panel.append(h('section', {class:'broadcast-table'},
+        h('h3', null, dateContext.tableTitle), dateContext.summary ? h('p', null, dateContext.summary) : null,
+        standingsTable(state, dateContext.rows, {compact:true, layout:'dynamic', form:dateContext.form, previous:dateContext.previous, routes:dateContext.routes, qualify:dateContext.showZones ? season.config.qualifyCount : 0, secondary:dateContext.showZones && season.config.secondaryEnabled ? season.config.secondaryCount : 0, relegate:dateContext.showZones ? season.config.relegateCount : 0})));
+      if (skip === document.activeElement) next.querySelector('button').focus();
+      finished = true;
+      return;
+    }
+    await onFinish(played);
+    finished = true;
+  } catch (error) {
+    if (canShow()) toast(error.message || 'No se pudo guardar la simulación.', 'error');
+  } finally {
+    if (sound) ambience.stop();
+    resumeBulletins();
+    busy.delete(session);
+    observer.disconnect();
+    window.removeEventListener('hashchange', cancel);
+    window.removeEventListener('pagehide', cancel);
+    button.disabled = false;
+    if (!finished && canShow()) {
+      host.replaceChildren();
+      if (played) app.refresh();
+    }
+  }
+}
+
+// Solo para revisar el diseño en el navegador: transmite partidos ya jugados sin tocar nada del universo.
+async function previewBroadcast({ host, state, matches, compact = false, batch = false }) {
+  const controller = new AbortController();
+  const board = h('div', { class: 'broadcast-board bc-stage' });
+  host.replaceChildren(h('section', { class: 'broadcast' }, h('div', { class: 'bc-head' }, h('div', { class: 'bc-title' }, h('span', { class: 'bc-live' }, h('i'), 'En vivo'), h('h2', null, 'Vista previa'))), board));
+  const sound = sfx.enabled;
+  if (sound) ambience.start(30);
+  for (const match of matches) await playMatch(state, match, board, controller.signal, compact, motion() === 'reduced', batch, null, null, sound);
+  if (sound) ambience.stop();
+  return controller;
+}
+
+return { runBroadcast: runBroadcast, previewBroadcast: previewBroadcast };
+};
 __defs["core/friendlies.js"] = function () {
 const { availablePlayers, makeSide, playPeriod, shootout, BALANCE_WEIGHTS, matchBalance } = __req("core/simulation.js");
-const { expectedScore } = __req("core/elo.js");
+const { expectedScore, teamEloDelta, adjustElo } = __req("core/elo.js");
 const { HOME_ADVANTAGE_ELO } = __req("core/constants.js");
 const { createRng } = __req("core/prng.js");
 const { DomainError } = __req("core/errors.js");
 const { getTeam } = __req("core/teams.js");
+const { rivalryType } = __req("core/rivalries.js");
 
 // ---------- Amistosos ----------
-// Un partido suelto entre dos clubes. No cuenta para nada: ni ELO, ni estadísticas, ni hinchas, ni DT, ni lesiones.
-// Se guarda un resumen (resultado, goles y algunas estadísticas) en state.meta.friendlies (los últimos 60).
+// Un partido suelto entre dos clubes. Mueve el ELO de los clubes (a mitad de peso que un partido oficial, como en el
+// fútbol de verdad), pero no las estadísticas, los hinchas, los DT ni las lesiones.
+// Se guarda un resumen (resultado, goles, algunas estadísticas y el ELO que movió) en state.meta.friendlies (los últimos 60).
+// playFriendly devuelve además un partido armado al vuelo (no se guarda) para verlo en la transmisión.
 
 const FRIENDLY_RULES = {
   draw: 'Puede terminar empatado',
@@ -19914,17 +20789,38 @@ const FRIENDLY_RULES = {
   golden: 'Gol de oro (y penales si nadie convierte)',
 };
 const KEEP = 60;
+const FRIENDLY_ELO_WEIGHT = 0.5;
 const GOALS = new Set(['goal', 'penaltyGoal']);
 
 const friendliesOf = (state) => state.meta.friendlies ?? [];
 
-function playFriendly(state, { homeId, awayId, rule = 'extra_pens', neutral = false } = {}) {
+// Valida antes de jugar (también lo usa el formulario, para avisar sin cerrar).
+function checkFriendly(state, { homeId, awayId, rule = 'extra_pens' } = {}) {
   const home = getTeam(state, homeId), away = getTeam(state, awayId);
   if (home.id === away.id) throw new DomainError('Elegí dos clubes distintos.', 'SAME_TEAM');
   if (home.archived || away.archived) throw new DomainError('Los clubes archivados no juegan amistosos.', 'ARCHIVED');
   if (!FRIENDLY_RULES[rule]) throw new DomainError('Elegí cómo se desempata.', 'BAD_RULE');
   availablePlayers(state, home.id);
   availablePlayers(state, away.id);
+  return [home, away];
+}
+
+// Dos clubes al azar entre los que pueden jugar (no archivados y con arquero y jugador de campo).
+// rand: función que da un número entre 0 y 1 (por defecto Math.random: es un sorteo para divertirse, no parte de la simulación).
+function randomFriendlyPair(state, rand = Math.random) {
+  const able = [...state.teams.values()].filter((t) => {
+    if (t.archived) return false;
+    try { availablePlayers(state, t.id); return true; } catch { return false; }
+  });
+  if (able.length < 2) throw new DomainError('Hacen falta al menos dos clubes con arquero y jugador de campo.', 'NOT_ENOUGH_TEAMS');
+  const i = Math.floor(rand() * able.length);
+  let j = Math.floor(rand() * (able.length - 1));
+  if (j >= i) j++;
+  return { homeId: able[i].id, awayId: able[j].id };
+}
+
+function playFriendly(state, { homeId, awayId, rule = 'extra_pens', neutral = false } = {}) {
+  const [home, away] = checkFriendly(state, { homeId, awayId, rule });
   const n = (state.meta.friendlyCount ?? 0) + 1;
   const rng = createRng([state.meta.seed, 'amistoso', n, home.id, away.id].join('|'));
   const sides = [makeSide(state, home.id, rng), makeSide(state, away.id, rng)];
@@ -19949,6 +20845,10 @@ function playFriendly(state, { homeId, awayId, rule = 'extra_pens', neutral = fa
   }
   if (tied() && (rule === 'pens' || rule === 'extra_pens' || rule === 'golden')) pens = shootout(rng, sides, events, minutes, weights);
   const names = new Map(sides.flatMap((s) => s.players.map((p) => [p.id, p.name])));
+  // ELO de los clubes: la cuenta de siempre (los penales no cuentan, como en los partidos oficiales), a mitad de peso.
+  const base = teamEloDelta({ eloHome: sides[0].eloBefore, eloAway: sides[1].eloBefore, goalsHome: sides[0].stats.goals, goalsAway: sides[1].stats.goals, neutral });
+  const elo = [base.home, base.away].map((d) => Math.round(d * FRIENDLY_ELO_WEIGHT * 100) / 100);
+  sides.forEach((side, i) => { side.eloAfter = adjustElo(state, 'team', side.teamId, elo[i]); });
   const friendly = {
     id: 'f' + n, n, seq: state.meta.seq, homeId: home.id, awayId: away.id, rule, neutral,
     result: { home: sides[0].stats.goals, away: sides[1].stats.goals, extraTime, pens, golden },
@@ -19956,10 +20856,18 @@ function playFriendly(state, { homeId, awayId, rule = 'extra_pens', neutral = fa
     reds: events.filter((e) => e.type === 'red' || e.type === 'secondYellow').map((e) => ({ m: e.minute, t: e.teamId === home.id ? 0 : 1, name: names.get(e.playerId) ?? '' })),
     stats: sides.map((s) => ({ shots: s.stats.shots, onTarget: s.stats.onTarget })),
     coaches: sides.map((s) => s.coach?.name ?? null),
+    elo,
   };
   state.meta.friendlyCount = n;
   state.meta.friendlies = [friendly, ...friendliesOf(state)].slice(0, KEEP);
   state.touchMeta();
+  // Partido de mentira (no se guarda) con lo que necesita la transmisión.
+  const match = {
+    id: friendly.id, friendly: true, homeId: home.id, awayId: away.id, neutral,
+    result: { home: friendly.result.home, away: friendly.result.away, extraTime, pens },
+    report: { events, minutes, rivalry: { type: rivalryType(state, home.id, away.id) }, sides: sides.map((s) => ({ teamId: s.teamId, name: s.name ?? state.teams.get(s.teamId)?.name, eloBefore: s.eloBefore, eloAfter: s.eloAfter, players: s.players.map((p) => ({ id: p.id, name: p.name, role: p.role })) })) },
+  };
+  Object.defineProperty(friendly, 'match', { value: match, enumerable: false });
   return friendly;
 }
 
@@ -19968,18 +20876,20 @@ function deleteFriendly(state, id) {
   state.touchMeta();
 }
 
-return { FRIENDLY_RULES: FRIENDLY_RULES, friendliesOf: friendliesOf, playFriendly: playFriendly, deleteFriendly: deleteFriendly };
+return { FRIENDLY_RULES: FRIENDLY_RULES, FRIENDLY_ELO_WEIGHT: FRIENDLY_ELO_WEIGHT, friendliesOf: friendliesOf, checkFriendly: checkFriendly, randomFriendlyPair: randomFriendlyPair, playFriendly: playFriendly, deleteFriendly: deleteFriendly };
 };
 __defs["ui/friendliesPanel.js"] = function () {
-const { h, field, formModal, replace } = __req("ui/dom.js");
+const { h, field, formModal, replace, toast } = __req("ui/dom.js");
 const { app } = __req("ui/app-context.js");
 const { crest } = __req("ui/components.js");
 const { icon } = __req("ui/icons.js");
-const { celebrate } = __req("ui/fx.js");
-const { FRIENDLY_RULES, friendliesOf, playFriendly, deleteFriendly } = __req("core/friendlies.js");
+const { runBroadcast } = __req("ui/broadcast.js");
+const { shownTeamEloDelta } = __req("core/elo.js");
+const { FRIENDLY_RULES, friendliesOf, playFriendly, checkFriendly, deleteFriendly, randomFriendlyPair } = __req("core/friendlies.js");
 
 // ---------- Amistosos ----------
-// Un partido suelto entre dos clubes, sin consecuencias: no mueve ELO, estadísticas, hinchas ni DT.
+// Un partido suelto entre dos clubes, que se ve en vivo como cualquier otro. Mueve el ELO de los clubes (a mitad de peso);
+// no toca estadísticas, hinchas ni DT.
 
 const teamName = (state, id) => state.teams.get(id)?.name ?? 'Club eliminado';
 
@@ -19991,7 +20901,7 @@ function outcomeText(f) {
   return r.home === r.away ? 'Empate' : 'En los 90′';
 }
 
-async function newFriendly() {
+async function newFriendly(host, button) {
   const state = app.session.state;
   const teams = [...state.teams.values()].filter((t) => !t.archived).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   if (teams.length < 2) return;
@@ -20005,15 +20915,39 @@ async function newFriendly() {
       field('Local', home), field('Visitante', away),
       field('Si empatan', rule, 'El gol de oro se juega en la prórroga: el primero que convierte gana.'),
       h('label', { class: 'check' }, neutral, h('span', null, 'Cancha neutral')),
-      h('p', { class: 'muted small' }, 'Los amistosos no cuentan para nada: no mueven ELO, estadísticas, hinchas ni DT.'),
+      h('p', { class: 'muted small' }, 'Los amistosos mueven el ELO de los clubes, a mitad de peso que un partido oficial. No cuentan para estadísticas, hinchas ni DT.'),
     ],
-    onSubmit: () => app.session.run((s) => playFriendly(s, { homeId: home.value, awayId: away.value, rule: rule.value, neutral: neutral.checked })),
+    // Solo valida: el partido se juega en la transmisión, cuando se cierra el formulario.
+    onSubmit: () => {
+      const opts = { homeId: home.value, awayId: away.value, rule: rule.value, neutral: neutral.checked };
+      checkFriendly(app.session.state, opts);
+      return opts;
+    },
   });
   if (!result) return;
-  const st = app.session.state;
-  celebrate({ kicker: 'Amistoso', title: `${teamName(st, result.homeId)} ${result.result.home}-${result.result.away} ${teamName(st, result.awayId)}`,
-    subtitle: outcomeText(result), sound: 'create', rays: false });
-  app.refresh();
+  broadcastFriendly(host, button, result);
+}
+
+function broadcastFriendly(host, button, opts) {
+  const state = app.session.state;
+  const title = `Amistoso · ${teamName(state, opts.homeId)} vs ${teamName(state, opts.awayId)}`;
+  runBroadcast({ host, button, title,
+    execute: (s) => [playFriendly(s, opts).match],
+    onFinish: () => app.refresh() });
+}
+
+// Aleatorio: dos clubes al azar, con prórroga y penales, en la cancha del primero.
+function randomFriendly(host, button) {
+  let pair;
+  try { pair = randomFriendlyPair(app.session.state); } catch (err) { toast(err.message, 'error'); return; }
+  broadcastFriendly(host, button, { ...pair, rule: 'extra_pens', neutral: false });
+}
+
+// Cuánto ELO movió (los amistosos viejos, de antes de que contaran, no tienen el dato).
+function eloText(f) {
+  if (!f.elo) return '';
+  const fmt = (d) => { const v = Math.round(shownTeamEloDelta(d)); return v > 0 ? `+${v}` : v < 0 ? `${v}` : '±0'; };
+  return ` · ELO ${fmt(f.elo[0])} / ${fmt(f.elo[1])}`;
 }
 
 function friendlyRow(state, f, fresh) {
@@ -20035,7 +20969,7 @@ function friendlyRow(state, f, fresh) {
           h('div', null, h('small', null, teamName(state, f.awayId)), f.goals.some((g) => g.t === 1) ? h('ul', null, goals(1)) : h('p', { class: 'muted small' }, 'Sin goles'))),
         f.reds.length ? h('p', { class: 'small' }, '🟥 ', f.reds.map((x) => `${x.name} (${x.m}′)`).join(' · ')) : null,
         h('p', { class: 'muted small' }, `Tiros al arco: ${f.stats[0].onTarget} - ${f.stats[1].onTarget}`,
-          f.coaches.some(Boolean) ? ` · DT: ${f.coaches[0] ?? '—'} y ${f.coaches[1] ?? '—'}` : '', ` · ${FRIENDLY_RULES[f.rule]}`),
+          f.coaches.some(Boolean) ? ` · DT: ${f.coaches[0] ?? '—'} y ${f.coaches[1] ?? '—'}` : '', ` · ${FRIENDLY_RULES[f.rule]}`, eloText(f)),
         h('button', { class: 'btn btn-small btn-ghost', type: 'button', onclick: async () => { await app.session.run((s) => deleteFriendly(s, f.id)); app.refresh(); } }, icon('trash', 14), 'Borrar'))));
 }
 
@@ -20050,10 +20984,15 @@ function friendliesPanel(state) {
   };
   more.onclick = () => { open = !open; draw(); };
   draw();
+  const host = h('div', { class: 'broadcast-host' });
+  const few = state.teams.size < 2 ? true : null;
+  const play = h('button', { class: 'btn btn-primary btn-small', type: 'button', disabled: few, onclick: () => newFriendly(host, play) }, icon('play', 16), 'Nuevo amistoso');
+  const random = h('button', { class: 'btn btn-small', type: 'button', disabled: few, title: 'Juegan dos clubes al azar',
+    onclick: () => randomFriendly(host, random) }, '🎲 Aleatorio');
   return h('section', { class: 'panel fr-panel' },
-    h('div', { class: 'panel-head' }, h('h2', null, '🤝 Amistosos'),
-      h('button', { class: 'btn btn-primary btn-small', type: 'button', disabled: state.teams.size < 2 ? true : null, onclick: newFriendly }, icon('play', 16), 'Nuevo amistoso')),
-    all.length ? [list, more] : h('p', { class: 'muted' }, 'Elegí dos clubes y hacelos jugar un partido suelto: con prórroga, penales o gol de oro. No cuenta para nada, es solo para divertirse.'));
+    h('div', { class: 'panel-head' }, h('h2', null, '🤝 Amistosos'), h('div', { class: 'fr-actions' }, random, play)),
+    host,
+    all.length ? [list, more] : h('p', { class: 'muted' }, 'Elegí dos clubes y hacelos jugar un partido suelto, en vivo: con prórroga, penales o gol de oro. Mueve el ELO de los clubes a mitad de peso.'));
 }
 
 return { friendliesPanel: friendliesPanel };
@@ -20576,7 +21515,7 @@ function rulesSummary(kind, c) {
     if (c.relegateCount) out.push(`${c.relegateCount} descienden`);
     return out;
   }
-  const out = [c.groups ? `${c.groups} grupos` : 'Sin grupos', `Cruces · ${KNOCKOUT_FORMATS[roundFormat(c)]}`, `Final · ${KNOCKOUT_FORMATS[roundFormat(c, true)]}`];
+  const out = [c.groups ? `${c.groups} grupos` : 'Sin grupos', `Cruces · ${KNOCKOUT_FORMATS[roundFormat(c)]}`, `Final · ${roundFormat(c, true).startsWith('single') ? KNOCKOUT_FORMATS.single_neutral : KNOCKOUT_FORMATS[roundFormat(c, true)]}`];
   if (c.groups) out.push(c.groupAdvanceByGroup ? 'Cupos distintos por grupo' : `${c.groupAdvance} clasifican por grupo`);
   out.push(`Empate: ${TIE_RULES[c.tieRule].split(' (')[0].toLowerCase()}`);
   if (c.finalTieRule !== c.tieRule) out.push(`Empate en la final: ${TIE_RULES[c.finalTieRule].split(' (')[0].toLowerCase()}`);
@@ -21069,86 +22008,6 @@ async function placaTabla(state, { kicker, title, rows }) {
 
 return { placaFecha: placaFecha, placaTabla: placaTabla };
 };
-__defs["core/leagueDateContext.js"] = function () {
-const { phaseRoutesFor } = __req("core/qualification.js");
-const { computeStandings, recentResults } = __req("core/standings.js");
-const { pointsOf, seasonMatches, seasonStandings } = __req("core/compQueries.js");
-
-function zone(position, total, rules) {
-  if (position <= rules.qualifyCount) return 'principal';
-  if (position > total - rules.relegateCount) return 'descenso';
-  if (rules.secondaryEnabled && position <= rules.qualifyCount + rules.secondaryCount) return 'secundaria';
-  return '';
-}
-
-function leagueDateContext(state, season, date) {
-  if (season.structure?.kind !== 'league') return null;
-  const phase = season.structure.phases?.find(p => date >= p.first && date <= p.last);
-  const scoped = phase && (phase.id === 'opening' || !season.config.carryPoints);
-  const games = seasonMatches(state, season.id).filter(m => m.stage === 'league' && (!scoped || (m.matchday >= phase.first && m.matchday <= phase.last)));
-  if (games.some(m => m.matchday < date && !m.result)) return null;
-  const prior = games.filter(m => m.matchday < date && m.result);
-  const today = games.filter(m => m.matchday === date);
-  if (!today.length) return null;
-  const names = new Map(season.participantIds.map(id => [id, state.teams.get(id)?.name || id]));
-  const table = matches => computeStandings(season.participantIds, matches, pointsOf(season, 'league'), names);
-  const initial = table(prior);
-  let live = initial;
-  const seen = [...prior];
-  const cards = new Map();
-  const rules = season.config;
-  const routes = phaseRoutesFor(rules,scoped ? phase.id : 'annual');
-  const bucket = row => {
-    const route = routes.find(r=>row.position>=r.first && row.position<r.first+r.count);
-    return route ? 'a '+(state.competitions.get(route.targetId)?.name || 'la copa') : scoped ? '' : zone(row.position,initial.length,rules);
-  };
-  const complete = today.every(m => m.result);
-  const finished = season.status === 'finished' && date === Math.max(...games.map(m => m.matchday));
-  for (const m of today.slice().sort((a,b) => (a.playedSeq ?? Infinity) - (b.playedSeq ?? Infinity))) {
-    const ids = [m.homeId, m.awayId];
-    const before = ids.map(id => initial.find(r => r.teamId === id));
-    const useful = before.every(r => r.played > 0);
-    const current = ids.map(id => live.find(r => r.teamId === id));
-    let preview = '', effect = '';
-    if (useful) {
-      for (const [i, row] of current.entries()) {
-        const result = i ? {home:0, away:1} : {home:1, away:0};
-        const projected = table([...seen, {...m, result}]).find(r => r.teamId === row.teamId);
-        if (projected.position >= row.position) continue;
-        const dest = bucket(projected);
-        const change = projected.position === 1 ? 'tomar la punta' :
-          bucket(row) === 'descenso' && dest !== 'descenso' ? 'salir del descenso' :
-          dest && bucket(row) !== dest ? 'entrar en clasificación ' + dest : '';
-        if (change) { preview = names.get(row.teamId) + ' puede ' + change + ' si gana.'; break; }
-      }
-    }
-    if (m.result) {
-      seen.push(m);
-      live = finished && seen.length === games.length ? seasonStandings(state, season, null, scoped ? phase.id : null) : table(seen);
-      if (useful) {
-        const moves = current.map(old => ({old, now:live.find(r => r.teamId === old.teamId)}))
-          .sort((a,b) => (b.old.position-b.now.position) - (a.old.position-a.now.position));
-        for (const {old, now} of moves) {
-          const name = names.get(now.teamId);
-          if (now.position === old.position) continue;
-          if (now.position === 1) effect = name + ' toma la punta.';
-          else if (bucket(old) === 'descenso' && bucket(now) !== 'descenso') effect = name + ' sale del descenso.';
-          else if (bucket(now) && bucket(now) !== bucket(old)) effect = name + ' entra en ' + (bucket(now) === 'descenso' ? 'zona de descenso.' : 'clasificación ' + bucket(now) + '.');
-          else if (old.position - now.position >= 2) effect = name + ' sube al ' + now.position + '.º puesto.';
-          if (effect) break;
-        }
-      }
-    }
-    cards.set(m.id, {before: useful ? before : null, preview, effect});
-  }
-  const changedLeader = complete && prior.length && live[0].teamId !== initial[0].teamId;
-  const form = complete ? recentResults(seen, 'global') : null;
-  const previous = new Map(prior.length ? initial.map(row => [row.teamId, row.position]) : []);
-  return {tableTitle:phase ? 'Tabla ' + (scoped ? 'del ' + phase.name : 'acumulada') + ' al cierre de la fecha' : 'Tabla al cierre de la fecha', routes, showZones:!scoped, cards, form, previous, rows:complete ? live : null, summary:changedLeader ? names.get(live[0].teamId) + ' cierra la fecha como nuevo líder.' : ''};
-}
-
-return { leagueDateContext: leagueDateContext };
-};
 __defs["ui/draw.js"] = function () {
 const { h } = __req("ui/dom.js");
 const { sfx } = __req("ui/sound.js");
@@ -21222,787 +22081,6 @@ function openDraw(state, season, { onClose } = {}) {
 
 
 return { openDraw: openDraw };
-};
-__defs["ui/matchPlayback.js"] = function () {
-const EVENT_TEXT = {
-  goal: 'Gol', penaltyGoal: 'Gol de penal', penaltyMiss: 'Penal fallado',
-  yellow: 'Amarilla', red: 'Roja directa', secondYellow: 'Expulsión por doble amarilla',
-  shootoutGoal: 'Convertido', shootoutMiss: 'Fallado',
-};
-
-function playbackSteps(match, compact = false) {
-  const { events, minutes } = match.report;
-  const checkpoints = compact ? [] : [
-    { minute: 45, phase: 'Entretiempo' },
-    ...(match.result.extraTime ? [{ minute: 90, phase: 'Prórroga' }] : []),
-  ];
-  const regular = events.filter((event) => !event.kick && (!compact || event.type !== 'yellow'));
-  const steps = [...regular, ...checkpoints].sort((a, b) => a.minute - b.minute);
-  if (match.result.pens) steps.push({ minute: minutes, phase: 'Tanda de penales' }, ...events.filter((event) => event.kick));
-  steps.push({ minute: minutes, phase: 'Final' });
-
-  const scores = [0, 0];
-  const penalties = [0, 0];
-  return steps.map((step) => {
-    const side = step.teamId === match.homeId ? 0 : step.teamId === match.awayId ? 1 : null;
-    const goal = step.type === 'goal' || step.type === 'penaltyGoal';
-    if (goal) scores[side]++;
-    if (step.type === 'shootoutGoal') penalties[side]++;
-    return { ...step, side, goal, scores: [...scores], penalties: [...penalties] };
-  });
-}
-
-return { EVENT_TEXT: EVENT_TEXT, playbackSteps: playbackSteps };
-};
-__defs["ui/matchDrama.js"] = function () {
-// ---------- Transmisión dramática ----------
-// Lee los pasos del partido (playbackSteps) y dice, para cada uno, qué tan caliente está el partido y qué momento
-// mostrar. Solo mira lo que ya pasó hasta ese paso: nunca adelanta lo que viene. Sin pantalla: se puede testear.
-//
-// Temperatura 0-100 → clima: frio (nada pasa), normal, caliente, fuego (partidazo).
-// Momentos: { kind, text, big } — big son los que valen también en la fecha (modo liviano) y alargan la pausa.
-
-const LATE_MINUTE = 85;
-const TENSION_MINUTE = 80;
-const BORING_MINUTE = 60;
-const UPSET_ELO = 150;
-const MAX_PITCH = 10; // semitonos: el gol número 11 suena igual que el 10
-
-const MOMENTS = {
-  epica: { text: '¡REMONTADA ÉPICA!', big: true },
-  horaGana: { text: '¡SOBRE LA HORA!', big: true },
-  horaEmpata: { text: '¡EMPATE SOBRE LA HORA!', big: true },
-  vuelta: { text: '¡LO DIO VUELTA!', big: true },
-  empato: { text: '¡LO EMPATÓ!', big: false },
-  locura: { text: '¡LOCURA TOTAL!', big: true },
-  lluvia: { text: '¡LLUVIA DE GOLES!', big: true },
-  hattrick: { text: '¡HAT-TRICK!', big: false },
-  paliza: { text: '¡PALIZA!', big: true },
-  goleada: { text: 'GOLEADA', big: false },
-  otro: { text: '¡OTRO MÁS!', big: false },
-  roja: { text: '¡EXPULSADO!', big: false },
-  aburrido: { text: 'Bostezos en la tribuna', big: false },
-  tension: { text: 'Final de infarto', big: false },
-  penales: { text: 'A los penales', big: false },
-  olvido: { text: 'Para el olvido 😴', big: false },
-  batacazo: { text: '¡BATACAZO!', big: true },
-  historico: { text: '¡PARTIDO HISTÓRICO!', big: true },
-  penalesGana: { text: '¡GANÓ POR PENALES!', big: true },
-};
-
-const moment = (kind, extra = {}) => ({ kind, ...MOMENTS[kind], ...extra });
-
-function climate(heat) {
-  return heat < 15 ? 'frio' : heat < 45 ? 'normal' : heat < 75 ? 'caliente' : 'fuego';
-}
-
-// Inserta los pasos que no son eventos: el aburrimiento al 60′ y la tensión desde el 80′.
-function withCheckpoints(match, steps) {
-  const total = match.report?.minutes ?? 90;
-  const out = [];
-  let scores = [0, 0];
-  let last = 0; // minuto del último paso: una marca nunca se mete detrás de algo que ya pasó
-  let boring = false, tension = false;
-  for (const step of steps) {
-    const regular = !step.kick && step.phase !== 'Tanda de penales';
-    if (!boring && regular && step.minute >= BORING_MINUTE && last <= BORING_MINUTE && total >= BORING_MINUTE && scores[0] + scores[1] === 0) {
-      out.push({ minute: BORING_MINUTE, drama: 'aburrido', side: null, scores: [...scores], penalties: [0, 0] });
-      boring = true;
-    }
-    if (!tension && regular && step.minute >= TENSION_MINUTE && last <= TENSION_MINUTE && Math.abs(scores[0] - scores[1]) <= 1 && scores[0] + scores[1] > 0) {
-      out.push({ minute: TENSION_MINUTE, drama: 'tension', side: null, scores: [...scores], penalties: [0, 0] });
-      tension = true;
-    }
-    out.push(step);
-    last = Math.max(last, step.minute);
-    if (step.scores) scores = step.scores;
-  }
-  return out;
-}
-
-// eloGap: ELO del local menos el del visitante (antes del partido). derby: si es clásico.
-function dramaTimeline(match, steps, { eloGap = 0, derby = false } = {}) {
-  const all = withCheckpoints(match, steps);
-  const total = match.report?.minutes ?? 90;
-  const late = total > 90 ? total - 5 : LATE_MINUTE;
-  const goalsBy = new Map();
-  const deficit = [0, 0]; // la peor diferencia en contra que tuvo cada uno
-  const reds = [0, 0];
-  let tension = false, boring = false, comeback = false;
-  const out = [];
-  for (const step of all) {
-    const [h, a] = step.scores ?? [0, 0];
-    const goals = h + a;
-    let main = null;
-    let pitch = null;
-    const extra = [];
-    if (step.goal) {
-      const side = step.side;
-      const mine = side === 0 ? h : a, theirs = side === 0 ? a : h;
-      const before = mine - 1 - theirs; // diferencia del que hizo el gol, antes del gol
-      const n = (goalsBy.get(step.playerId) ?? 0) + 1;
-      goalsBy.set(step.playerId, n);
-      pitch = Math.min(goals - 1, MAX_PITCH);
-      const isLate = step.minute >= late;
-      const takesLead = mine > theirs && before <= 0 && deficit[side] >= 1; // pasa a ganar después de haber estado abajo
-      if (takesLead) comeback = true;
-      if (takesLead && deficit[side] >= 2) main = moment('epica');
-      else if (isLate && before === 0) main = moment('horaGana');
-      else if (isLate && before === -1) main = moment('horaEmpata');
-      else if (takesLead) main = moment('vuelta');
-      else if (mine === theirs && deficit[side] >= 2) { main = moment('empato'); comeback = true; }
-      else if (goals >= 8) main = moment('locura');
-      else if (goals === 6) main = moment('lluvia');
-      else if (n === 3) main = moment('hattrick', { playerId: step.playerId });
-      else if (mine - theirs === 5) main = moment('paliza');
-      else if (mine - theirs === 3) main = moment('goleada');
-      else if (goals === 4 || goals === 5 || goals === 7) main = moment('otro');
-      if (n === 3 && main?.kind !== 'hattrick') extra.push(moment('hattrick', { playerId: step.playerId }));
-      if (Math.abs(h - a) > 1) tension = false;
-      boring = false;
-    }
-    for (const i of [0, 1]) deficit[i] = Math.max(deficit[i], (i === 0 ? a - h : h - a));
-    if (step.type === 'red' || step.type === 'secondYellow') { reds[step.side]++; main = moment('roja'); }
-    if (step.drama === 'aburrido') { boring = true; main = moment('aburrido'); }
-    if (step.drama === 'tension') { tension = true; main = moment('tension'); }
-    if (step.phase === 'Tanda de penales') { tension = true; main = moment('penales'); }
-    if (step.phase === 'Final') main = finalMoment(match, h, a, eloGap, goals);
-    // Temperatura
-    let heat = 25 + goals * 11 + (derby ? 10 : 0) + (reds[0] + reds[1]) * 8 + (tension ? 22 : 0) + (comeback ? 18 : 0)
-      + (step.kick ? 30 : 0) + Math.min(10, step.minute / 9);
-    if (boring || (goals === 0 && step.minute >= BORING_MINUTE)) heat = Math.min(heat, 8);
-    heat = Math.max(0, Math.min(100, Math.round(heat)));
-    out.push({ step, heat, climate: climate(heat), moment: main, extra, pitch, tension: tension && !boring, boring, reds: [...reds] });
-  }
-  return out;
-}
-
-function finalMoment(match, h, a, eloGap, goals) {
-  const pens = match.result?.pens;
-  if (pens) return moment('penalesGana');
-  if (goals >= 9) return moment('historico');
-  const winner = h > a ? 0 : a > h ? 1 : null;
-  if (winner != null && (winner === 0 ? -eloGap : eloGap) >= UPSET_ELO) return moment('batacazo');
-  if (goals === 0) return moment('olvido');
-  return null;
-}
-
-// Etiquetas de un partido ya jugado, para el resumen de la fecha (de la más jugosa a la menos).
-function matchHighlights(match, steps, opts) {
-  const line = dramaTimeline(match, steps, opts);
-  const kinds = new Set(line.flatMap((x) => [x.moment?.kind, ...x.extra.map((e) => e.kind)]).filter(Boolean));
-  const goals = (match.result?.home ?? 0) + (match.result?.away ?? 0);
-  const diff = Math.abs((match.result?.home ?? 0) - (match.result?.away ?? 0));
-  const tags = [];
-  if (kinds.has('epica') || kinds.has('vuelta')) tags.push({ kind: 'remontada', icon: '⬆️', label: 'Remontada', score: 90 });
-  if (kinds.has('horaGana') || kinds.has('horaEmpata')) tags.push({ kind: 'hora', icon: '⏱️', label: 'Sobre la hora', score: 80 });
-  if (kinds.has('batacazo')) tags.push({ kind: 'batacazo', icon: '💥', label: 'Batacazo', score: 75 });
-  if (goals >= 5) tags.push({ kind: 'partidazo', icon: '🔥', label: 'Partidazo', score: 60 + goals });
-  if (diff >= 4) tags.push({ kind: 'goleada', icon: '🎯', label: 'Goleada', score: 50 + diff });
-  if (kinds.has('hattrick')) tags.push({ kind: 'hattrick', icon: '🎩', label: 'Hat-trick', score: 45 });
-  if (match.result?.pens) tags.push({ kind: 'penales', icon: '🧤', label: 'Por penales', score: 40 });
-  if (goals === 0) tags.push({ kind: 'aburrido', icon: '😴', label: '0-0 aburrido', score: 10 });
-  return tags.sort((x, y) => y.score - x.score);
-}
-
-return { LATE_MINUTE: LATE_MINUTE, TENSION_MINUTE: TENSION_MINUTE, BORING_MINUTE: BORING_MINUTE, UPSET_ELO: UPSET_ELO, MOMENTS: MOMENTS, climate: climate, dramaTimeline: dramaTimeline, matchHighlights: matchHighlights };
-};
-__defs["ui/clubColor.js"] = function () {
-// ---------- Color de cada club ----------
-// Para teñir la transmisión con los colores de los dos equipos. Escudo automático: su color principal.
-// Escudo propio (imagen subida): el color dominante de la imagen, calculado una vez y guardado en memoria.
-// Siempre se ajusta para que se lea bien sobre fondo oscuro.
-const { automaticColor } = __req("core/identityArt.js");
-const { imageOf } = __req("core/selectors.js");
-
-const cache = new Map(); // dataUrl → color (o promesa)
-
-function hexToHsl(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
-  if (max === min) return [0, 0, l];
-  const d = max - min, s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  const hue = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [hue * 60, s, l];
-}
-const hsl = ([h, s, l]) => `hsl(${Math.round(h)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%)`;
-
-// Vivo y legible sobre la noche de la transmisión.
-function tune(hex) {
-  const [h, s, l] = hexToHsl(hex);
-  if (s < 0.12) return [h, 0.08, Math.min(0.86, Math.max(0.7, l))]; // blancos, grises y negros → plateado
-  return [h, Math.max(0.55, Math.min(0.9, s)), Math.max(0.48, Math.min(0.62, l))];
-}
-
-function dominant(url) {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const size = 24, c = document.createElement('canvas');
-        c.width = c.height = size;
-        const ctx = c.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0, size, size);
-        const data = ctx.getImageData(0, 0, size, size).data;
-        const bins = new Map();
-        for (let i = 0; i < data.length; i += 4) {
-          if (data[i + 3] < 128) continue;
-          const [h, s, l] = hexToHsl('#' + [data[i], data[i + 1], data[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join(''));
-          if (l < 0.12 || l > 0.92) continue;
-          const key = s < 0.15 ? 'gris' : Math.round(h / 20);
-          const w = 0.3 + s; // los colores con saturación pesan más que los grises
-          const bin = bins.get(key) ?? { w: 0, r: 0, g: 0, b: 0 };
-          bin.w += w; bin.r += data[i] * w; bin.g += data[i + 1] * w; bin.b += data[i + 2] * w;
-          bins.set(key, bin);
-        }
-        const best = [...bins.values()].sort((a, b) => b.w - a.w)[0];
-        if (!best) return resolve(null);
-        resolve('#' + [best.r, best.g, best.b].map((v) => Math.round(v / best.w).toString(16).padStart(2, '0')).join(''));
-      } catch { resolve(null); }
-    };
-    img.onerror = () => resolve(null);
-    img.src = url;
-  });
-}
-
-// Devuelve el color al instante (el automático) y, si el club tiene escudo propio, llama a onReady con el real.
-function clubColor(state, team, onReady) {
-  const fallback = tune(automaticColor(team, true));
-  const url = imageOf(state, team);
-  if (!url || typeof document === 'undefined') return fallback;
-  const known = cache.get(url);
-  if (Array.isArray(known)) return known;
-  const job = known ?? dominant(url).then((hex) => { const c = hex ? tune(hex) : fallback; cache.set(url, c); return c; });
-  cache.set(url, job);
-  job.then((c) => onReady?.(c));
-  return fallback;
-}
-
-// Si los dos colores se parecen demasiado, el visitante pasa a un tono que contraste.
-function separate(home, away) {
-  const diff = Math.abs(((home[0] - away[0] + 540) % 360) - 180);
-  const bothGrey = home[1] < 0.15 && away[1] < 0.15;
-  if ((diff < 28 && home[1] >= 0.15 && away[1] >= 0.15) || bothGrey) return home[2] > 0.6 ? [away[0], away[1], 0.42] : [0, 0.08, 0.84];
-  return away;
-}
-
-const cssColor = hsl;
-
-return { tune: tune, clubColor: clubColor, separate: separate, cssColor: cssColor };
-};
-__defs["ui/broadcast.js"] = function () {
-const { icon } = __req("ui/icons.js");
-const { preMatchUnbeatenRuns } = __req("core/compQueries.js");
-const { leagueDateContext } = __req("core/leagueDateContext.js");
-const { standingsTable } = __req("ui/compParts.js");
-const { derbyBadge } = __req("ui/derbies.js");
-const { app } = __req("ui/app-context.js");
-const { h, toast } = __req("ui/dom.js");
-const { crest } = __req("ui/components.js");
-const { qualityBadge } = __req("ui/qualityParts.js");
-const { motion } = __req("ui/settings.js");
-const { sfx, ambience } = __req("ui/sound.js");
-const { playbackSteps, EVENT_TEXT } = __req("ui/matchPlayback.js");
-const { dramaTimeline, matchHighlights } = __req("ui/matchDrama.js");
-const { clubColor, separate, cssColor } = __req("ui/clubColor.js");
-const { suspendBulletins } = __req("ui/pressDesk.js");
-
-// ---------- Transmisión ----------
-// El partido ya está jugado cuando empieza la transmisión: acá solo se cuenta, con el ritmo de siempre
-// (unos 5 segundos un partido, 3 cada partido de una fecha). matchDrama dice qué tan caliente está y qué
-// momento mostrar; acá se dibuja: tablero con los colores de los clubes, línea de tiempo, el último evento,
-// el gol que toma el tablero, las franjas de los momentos y el clima (frío, normal, caliente, fuego).
-
-const busy = new WeakSet();
-const BATCH_INTRO_MS = 500;
-const RESULT_REVEAL_MS = 300;
-const RESULT_HOLD_MS = 1000;
-const BEFORE_NEXT_MATCH_MS = 500;
-const BIG_EXTRA_MS = 1000; // un partido con un momento grande puede durar hasta un segundo más
-
-function wait(ms, signal, frame = () => {}) {
-  if (!(ms > 0) || signal.aborted) return Promise.resolve(); // nunca una espera negativa: el reloj no vuelve atrás
-  return new Promise((resolve) => {
-    let id;
-    let start;
-    // Red de seguridad: si la pestaña queda en segundo plano (sin cuadros), la espera igual termina.
-    const guard = setTimeout(() => { frame(1); stop(); }, ms + 400);
-    function stop() {
-      clearTimeout(guard);
-      cancelAnimationFrame(id);
-      signal.removeEventListener('abort', stop);
-      resolve();
-    }
-    function tick(now) {
-      start ??= now;
-      const progress = Math.min(1, (now - start) / ms);
-      frame(progress);
-      if (progress === 1) stop();
-      else id = requestAnimationFrame(tick);
-    }
-    signal.addEventListener('abort', stop, { once: true });
-    id = requestAnimationFrame(tick);
-  });
-}
-
-function effect(step) {
-  if (step.goal) return 'stadiumGoal';
-  if (step.type === 'yellow') return 'stadiumYellow';
-  if (step.type === 'red' || step.type === 'secondYellow') return 'stadiumRed';
-  if (step.kick || step.type === 'penaltyMiss') return 'stadiumKick';
-  return step.phase === 'Final' ? 'stadiumFinal' : step.phase ? 'stadiumWhistle' : null;
-}
-
-function favoriteStar(state, id) {
-  return state.teams.get(id)?.favorite
-    ? h('small', {class:'broadcast-favorite', role:'img', 'aria-label':'Favorito', title:'Favorito'}, '★') : null;
-}
-
-function unbeatenBadge(count = 0, minimum = 1) {
-  if (count < minimum) return null;
-  const label = count === 1 ? '1 partido sin perder' : count + ' partidos sin perder';
-  return h('small', { class: 'broadcast-unbeaten', role: 'img', 'aria-label': label, title: label }, '🔥 ' + count);
-}
-
-// Íconos de los eventos: pelota, tarjetas, penal fallado.
-function eventIcon(step) {
-  if (step.goal) return h('span', { class: 'bc-ico is-goal', 'aria-hidden': 'true' }, '⚽');
-  if (step.type === 'yellow') return h('span', { class: 'bc-ico is-card is-yellow', 'aria-hidden': 'true' });
-  if (step.type === 'red' || step.type === 'secondYellow') return h('span', { class: 'bc-ico is-card is-red', 'aria-hidden': 'true' });
-  if (step.type === 'shootoutGoal') return h('span', { class: 'bc-ico is-kick is-in', 'aria-hidden': 'true' }, '●');
-  if (step.type === 'shootoutMiss' || step.type === 'penaltyMiss') return h('span', { class: 'bc-ico is-kick is-out', 'aria-hidden': 'true' }, '✕');
-  return null;
-}
-
-const random = (a, b) => a + Math.random() * (b - a);
-
-// Partículas: un DIV por pedazo, con su recorrido en variables CSS. Se borran solas.
-function burst(fx, { x, y, count, spread = 150, colors, kind = 'bit', life = 1100 }) {
-  const bits = [];
-  for (let i = 0; i < count; i++) {
-    const angle = kind === 'spark' ? (i / count) * Math.PI * 2 : random(-Math.PI * 0.95, -Math.PI * 0.05);
-    const dist = kind === 'spark' ? random(spread * 0.6, spread) : random(spread * 0.35, spread);
-    bits.push(h('i', { class: 'bc-' + kind, style: `left:${x}%;top:${y}%;--x:${Math.cos(angle) * dist}px;--y:${Math.sin(angle) * dist}px;`
-      + `--r:${random(-540, 540)}deg;--c:${colors[i % colors.length]};--d:${random(0, 90)}ms;--s:${random(0.7, 1.35)}` }));
-  }
-  fx.append(...bits);
-  setTimeout(() => bits.forEach((b) => b.remove()), life + 200);
-}
-
-async function playMatch(state, match, board, signal, compact, reduced, batch, context, runs, sound) {
-  const light = batch || compact; // en la fecha, solo los momentos grandes
-  const sides = match.report.sides;
-  const total = match.report.minutes;
-  const teams = sides.map((side) => state.teams.get(side.teamId));
-  // Colores de los clubes (si un escudo propio tarda en leerse, se repinta cuando está).
-  const colors = teams.map((team) => clubColor(state, team, (c) => { colors[teams.indexOf(team)] = c; paint(); }));
-  const paint = () => {
-    board.style.setProperty('--home', cssColor(colors[0]));
-    board.style.setProperty('--away', cssColor(separate(colors[0], colors[1])));
-  };
-  paint();
-
-  const names = new Map();
-  for (const side of sides) for (const p of side.players) names.set(p.id, p.name);
-  const nums = [h('span', { class: 'bc-num' }, '0'), h('span', { class: 'bc-num' }, '0')];
-  const digits = nums.map((n, i) => h('b', { class: `bc-digit is-${i ? 'away' : 'home'}` }, n));
-  const clock = h('time', { class: 'bc-clock' }, '0′');
-  const phase = h('span', { class: 'bc-phase' }, 'Primer tiempo');
-  const kicks = [h('span', { class: 'bc-kicks is-home' }), h('span', { class: 'bc-kicks is-away' })];
-  const penScore = h('b', { class: 'bc-pen-score' });
-  const pen = h('div', { class: 'bc-pen', hidden: true, 'aria-label': 'Penales' }, kicks[0], penScore, kicks[1]);
-  const reds = sides.map(() => h('span', { class: 'bc-reds', hidden: true }));
-  const sideEls = sides.map((side, i) => h('div', { class: `bc-side is-${i ? 'away' : 'home'}` },
-    h('div', { class: 'bc-crest' }, crest(state, teams[i], 'md')),
-    h('strong', { class: 'bc-name' }, side.name, favoriteStar(state, side.teamId)),
-    h('span', { class: 'bc-meta' },
-      context?.before ? h('small', { class: 'broadcast-standing' }, context.before[i].position + '.º · ' + context.before[i].points + ' pts') : null,
-      unbeatenBadge(runs?.[i]), reds[i])));
-  const fill = h('span', { class: 'bc-fill' });
-  const pips = h('div', { class: 'bc-pips' });
-  const track = h('div', { class: 'bc-track', role: 'progressbar', 'aria-label': 'Minutos jugados', 'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': 0 },
-    h('span', { class: 'bc-half', style: `left:${(45 / total) * 100}%` }), fill, pips);
-  const ticker = h('div', { class: 'bc-ticker', role: 'status' },
-    h('div', { class: 'bc-event is-kickoff' }, h('span', { class: 'bc-ico is-whistle', 'aria-hidden': 'true' }, '◉'), h('b', null, '¡Arranca el partido!')));
-  const feed = h('ol', { class: 'bc-feed', 'aria-label': 'Últimos acontecimientos' });
-  const story = h('p', { class: 'broadcast-context', hidden: !context?.preview }, context?.preview);
-  const momentText = h('span', { class: 'bc-moment-text' });
-  const moment = h('div', { class: 'bc-moment', 'aria-hidden': 'true' }, momentText);
-  const goalWord = h('b', { class: 'bc-goal-word' }, '¡GOL!');
-  const goalWho = h('span', { class: 'bc-goal-who' });
-  const goal = h('div', { class: 'bc-goal', 'aria-hidden': 'true' }, goalWord, goalWho);
-  const fx = h('div', { class: 'bc-fx', 'aria-hidden': 'true' });
-  const embers = h('div', { class: 'bc-embers', 'aria-hidden': 'true' },
-    Array.from({ length: 14 }, (_, i) => h('i', { style: `left:${4 + i * 7}%;--d:${(i * 371) % 1600}ms;--t:${1400 + (i * 263) % 1200}ms` })));
-  board.className = 'broadcast-board bc-stage';
-  board.dataset.climate = 'normal';
-  board.classList.toggle('is-reduced', reduced);
-  board.classList.toggle('is-light', light);
-  // El marcador queda siempre arriba de todo: los efectos van detrás (el color del gol) o en la zona de abajo
-  // (el ¡GOL! y las franjas de los momentos, sobre la línea de tiempo y el último evento).
-  const glow = h('div', { class: 'bc-glow', 'aria-hidden': 'true' });
-  const lower = h('div', { class: 'bc-lower' }, ...[track, ticker, story, compact ? null : feed, goal, moment].filter(Boolean));
-  board.replaceChildren(
-    h('div', { class: 'bc-sky', 'aria-hidden': 'true' }, h('i', { class: 'bc-beam is-left' }), h('i', { class: 'bc-beam is-right' }), h('i', { class: 'bc-turf' })),
-    h('div', { class: 'bc-heat', 'aria-hidden': 'true' }),
-    embers, glow, fx,
-    h('div', { class: 'bc-top' }, derbyBadge(state, match)),
-    h('div', { class: 'bc-score' }, sideEls[0],
-      h('div', { class: 'bc-center' }, h('div', { class: 'bc-digits' }, digits[0], h('i', { class: 'bc-sep' }, ':'), digits[1]),
-        h('div', { class: 'bc-time' }, clock, phase), pen),
-      sideEls[1]),
-    lower);
-
-  // Solo se toca el DOM cuando cambia el minuto; la barra se mueve con transform (sin recalcular la página).
-  let shown = -1;
-  const setMinute = (minute) => {
-    minute = Math.min(total, Math.max(0, minute));
-    if (minute === shown) return;
-    shown = minute;
-    clock.textContent = `${minute}′`;
-    fill.style.transform = `scaleX(${minute / total})`;
-    track.setAttribute('aria-valuenow', minute);
-    if (minute > 45 && phase.textContent === 'Descanso') phase.textContent = 'Segundo tiempo';
-  };
-  const setTicker = (cls, ...content) => {
-    const card = h('div', { class: `bc-event ${cls}` }, ...content);
-    ticker.replaceChildren(card);
-  };
-  const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
-  let momentTimer = null;
-  const showMoment = (m) => {
-    moment.className = `bc-moment is-${m.kind}${m.big ? ' is-big' : ''}`;
-    momentText.textContent = m.text;
-    momentText.dataset.text = m.text;
-    momentText.style.setProperty('--len', Math.max(8, m.text.length));
-    restart(moment, 'is-on');
-    clearTimeout(momentTimer);
-    momentTimer = setTimeout(() => moment.classList.remove('is-on'), m.big ? 1250 : 900);
-    momentFx(m);
-  };
-  // Lo que acompaña a un momento: fuegos artificiales en los festejos grandes, destello en los golpes.
-  const momentFx = (m) => {
-    if (reduced) return;
-    if (['lluvia', 'locura', 'historico', 'epica', 'penalesGana'].includes(m.kind)) {
-      const palette = m.kind === 'epica' || m.kind === 'penalesGana' ? ['#ffe08a', '#fff6d6', '#ffc23d'] : ['#ffcf4a', '#ff6a3d', '#8ef0ff', '#ff5d8f', '#fff'];
-      for (let k = 0; k < 3; k++) setTimeout(() => burst(fx, { x: random(18, 82), y: random(55, 80), count: 10, spread: random(60, 110), colors: palette, kind: 'spark', life: 900 }), k * 170);
-    }
-    if (m.kind === 'horaGana' || m.kind === 'horaEmpata' || m.kind === 'batacazo') restart(board, 'is-flash');
-  };
-  const scoreDigit = (side, value) => {
-    const old = nums[side];
-    const next = h('span', { class: 'bc-num is-in' }, String(value));
-    old.classList.add('is-out');
-    digits[side].append(next);
-    nums[side] = next;
-    setTimeout(() => old.remove(), 450);
-    restart(digits[side], 'is-scoring');
-  };
-  const goalBurst = (step, entry) => {
-    const side = step.side;
-    // Si el gol trae un momento (remontada, sobre la hora, lluvia de goles…), el gol lo grita él mismo.
-    const m = shows(entry.moment) ? entry.moment : null;
-    const word = m ? m.text : step.type === 'penaltyGoal' ? '¡GOL DE PENAL!' : '¡GOL!';
-    goal.className = `bc-goal is-${side ? 'away' : 'home'}${entry.climate === 'fuego' ? ' is-fire' : ''}${m ? ` is-m is-m-${m.kind}${m.big ? ' is-big' : ''}` : ''}`;
-    goalWord.textContent = word;
-    goalWord.style.setProperty('--len', Math.max(5, word.length));
-    goalWho.textContent = `${names.get(step.playerId) ?? ''} · ${step.minute}′${step.type === 'penaltyGoal' && m ? ' · de penal' : ''}`;
-    clearTimeout(momentTimer);
-    moment.classList.remove('is-on'); // un gol nunca se pisa con la franja anterior
-    restart(goal, 'is-on');
-    glow.className = `bc-glow is-${side ? 'away' : 'home'}${m ? ` is-m-${m.kind}` : ''}`;
-    restart(glow, 'is-on');
-    if (m) momentFx(m);
-    if (reduced) return;
-    const hot = entry.climate === 'fuego' ? 2 : entry.climate === 'caliente' ? 1.5 : 1;
-    burst(fx, { x: side ? 76 : 24, y: 62, count: Math.min(26, Math.round((light ? 10 : 16) * hot)), spread: 110 + 30 * hot,
-      colors: [`var(--${side ? 'away' : 'home'})`, '#ffffff', '#ffd75e'] });
-    if (entry.climate === 'caliente' || entry.climate === 'fuego') restart(board, 'is-shake');
-  };
-
-  let minute = 0;
-  let inShootout = false;
-  let lastEvent = null;
-  const timeline = dramaTimeline(match, playbackSteps(match, compact), {
-    eloGap: (sides[0]?.eloBefore ?? 0) - (sides[1]?.eloBefore ?? 0), derby: !!match.report.rivalry?.type,
-  });
-  const shows = (m) => m && (!light || m.big);
-  const rate = compact ? 9 : reduced ? 24 : 38;
-  function pauseFor(entry) {
-    const step = entry.step;
-    if (step.drama) return light ? 0 : 320;
-    const kind = effect(step);
-    let pause = step.phase === 'Final' ? 410 : step.goal ? (compact ? 340 : reduced ? 280 : 570) : compact ? 85 : 170;
-    if (batch) {
-      if (step.goal) pause = 680;
-      else if (kind === 'stadiumRed') pause = 350;
-      else if (kind === 'stadiumKick') pause = 240;
-      else if (kind === 'stadiumWhistle') pause = 330;
-      else if (kind === 'stadiumYellow') pause = 160;
-    }
-    if (shows(entry.moment) && entry.moment.big) pause += step.phase === 'Final' ? 700 : 420;
-    return pause;
-  }
-  // Mismo tiempo de siempre; si el partido tiene un momento grande, hasta un segundo más para lucirlo.
-  const epic = timeline.some((x) => shows(x.moment) && x.moment.big);
-  const budget = (batch ? 3100 : 4900) + (epic ? BIG_EXTRA_MS : 0);
-  const deadline = performance.now() + budget;
-  const scale = Math.min(1, budget / (total * rate + timeline.reduce((sum, x) => sum + pauseFor(x), 0)));
-
-  for (const entry of timeline) {
-    const step = entry.step;
-    const ahead = Math.max(0, step.minute - minute);
-    await wait(Math.min(ahead * rate * scale, Math.max(0, deadline - performance.now())), signal,
-      (p) => setMinute(Math.floor(minute + ahead * p)));
-    if (signal.aborted) return;
-    minute = Math.max(minute, step.minute);
-    setMinute(minute);
-    // Clima
-    board.dataset.climate = entry.climate;
-    board.classList.toggle('is-tense', entry.tension);
-    board.classList.toggle('is-boring', entry.boring);
-    entry.reds.forEach((n, i) => { reds[i].hidden = !n; reds[i].replaceChildren(...Array.from({ length: Math.min(n, 3) }, () => h('i', { class: 'bc-ico is-card is-red' }))); });
-    if (sound) ambience.set(entry.heat);
-
-    if (step.drama) {
-      if (!light) setTicker(`is-${step.drama}`, h('span', { class: 'bc-ico', 'aria-hidden': 'true' }, step.drama === 'aburrido' ? '💤' : '💓'), h('b', null, entry.moment.text));
-    } else if (step.phase) {
-      if (step.phase === 'Final') {
-        story.textContent = context?.effect || '';
-        story.hidden = !story.textContent;
-        const [hs, as] = step.scores;
-        board.classList.add('is-final');
-        sideEls[0].classList.toggle('is-winner', hs > as || (hs === as && step.penalties[0] > step.penalties[1]));
-        sideEls[1].classList.toggle('is-winner', as > hs || (hs === as && step.penalties[1] > step.penalties[0]));
-        sideEls.forEach((el) => el.classList.toggle('is-loser', !el.classList.contains('is-winner') && sideEls.some((x) => x.classList.contains('is-winner'))));
-      }
-      phase.textContent = step.phase === 'Entretiempo' ? 'Descanso' : step.phase === 'Final' ? 'Final' : step.phase;
-      if (step.phase === 'Tanda de penales') inShootout = true;
-      setTicker(`is-phase${step.phase === 'Final' ? ' is-final' : ''}`, h('span', { class: 'bc-ico is-whistle', 'aria-hidden': 'true' }, '◉'),
-        h('b', null, step.phase === 'Final' ? '¡Final del partido!' : step.phase === 'Entretiempo' ? 'Entretiempo' : step.phase));
-      if (lastEvent) {
-        feed.prepend(lastEvent);
-        if (feed.children.length > 4) feed.lastElementChild.remove();
-        lastEvent = null;
-      }
-    } else {
-      phase.textContent = inShootout ? 'Penales' : minute > 90 ? 'Prórroga' : minute > 45 ? 'Segundo tiempo' : 'Primer tiempo';
-      const who = names.get(step.playerId) ?? '';
-      const hat = entry.extra.some((x) => x.kind === 'hattrick') || entry.moment?.kind === 'hattrick';
-      const when = step.kick ? `Tiro ${step.kick}` : `${minute}′`;
-      setTicker(`is-${step.side ? 'away' : 'home'}${step.goal ? ' is-goal' : ''} is-${step.type}`, eventIcon(step),
-        h('span', { class: 'bc-when' }, when),
-        h('span', { class: 'bc-what' }, h('b', null, who, hat ? ' 🎩' : ''), h('small', null, EVENT_TEXT[step.type] + ' · ' + sides[step.side].name)));
-      if (!step.kick) {
-        pips.append(h('i', { class: `bc-pip is-${step.side ? 'away' : 'home'} is-${step.goal ? 'goal' : step.type === 'yellow' ? 'yellow' : 'red'}`,
-          style: `left:${Math.min(100, (minute / total) * 100)}%`, title: `${minute}′ ${EVENT_TEXT[step.type]} · ${who}` }));
-      }
-      if (!compact) {
-        if (lastEvent) feed.prepend(lastEvent);
-        if (feed.children.length > 4) feed.lastElementChild.remove();
-        lastEvent = h('li', { class: `is-${step.side ? 'away' : 'home'}${step.goal ? ' is-goal' : ''}` }, eventIcon(step), h('span', null, `${when} ${who}`), h('small', null, sides[step.side].name));
-      }
-    }
-    if (step.goal) {
-      scoreDigit(step.side, step.scores[step.side]);
-      goalBurst(step, entry);
-      if (sound) ambience.surge(entry.heat, entry.moment?.big ? 1.6 : 1);
-    }
-    // Goleada: el que pierde por 3 o más se apaga.
-    const [hs, as] = step.scores ?? [0, 0];
-    sideEls[0].classList.toggle('is-crushed', as - hs >= 3);
-    sideEls[1].classList.toggle('is-crushed', hs - as >= 3);
-    if (inShootout) {
-      pen.hidden = false;
-      penScore.textContent = step.penalties.join(' – ');
-      if (step.kick) kicks[step.side].append(h('i', { class: step.type === 'shootoutGoal' ? 'is-in' : 'is-out' }));
-    }
-    if (shows(entry.moment) && !step.goal) showMoment(entry.moment);
-    playSounds(entry, light);
-    await wait(Math.min(pauseFor(entry) * scale, Math.max(0, deadline - performance.now())), signal);
-  }
-}
-
-function playSounds(entry, light) {
-  const { step, moment } = entry;
-  if (step.drama === 'aburrido') { if (!light) { sfx.play('stadiumCrickets'); sfx.play('stadiumYawn'); } return; }
-  if (step.drama === 'tension') { if (!light) sfx.play('stadiumHeart'); return; }
-  if (step.goal) sfx.play('stadiumGoal', { pitch: entry.pitch ?? 0, heat: entry.heat });
-  else if (step.phase === 'Final') {
-    const kind = moment?.kind;
-    sfx.play(kind === 'batacazo' ? 'stadiumUpset' : kind === 'olvido' ? 'stadiumFinalCold' : 'stadiumFinal');
-  } else {
-    const kind = effect(step);
-    if (kind) sfx.play(kind);
-  }
-  if (moment?.big && step.phase !== 'Final' && (!light || step.goal)) sfx.play('stadiumBig', { pitch: entry.pitch ?? 0 });
-  if (entry.tension && !light && !step.goal && !step.phase) sfx.play('stadiumHeart');
-}
-
-// Lo destacado de la fecha: un chip por partido (el mejor momento de cada uno), los 4 más jugosos.
-function fechaHighlights(state, played) {
-  const rows = played.filter((m) => m.result && m.report).map((match) => {
-    const sides = match.report.sides;
-    const tag = matchHighlights(match, playbackSteps(match), {
-      eloGap: (sides[0]?.eloBefore ?? 0) - (sides[1]?.eloBefore ?? 0), derby: !!match.report.rivalry?.type,
-    })[0];
-    return tag && { match, tag };
-  }).filter(Boolean).sort((a, b) => b.tag.score - a.tag.score).slice(0, 4);
-  if (!rows.length) return null;
-  const name = (id) => state.teams.get(id)?.name ?? '?';
-  return h('div', { class: 'bc-highlights', 'aria-label': 'Lo destacado de la fecha' }, rows.map(({ match, tag }, i) =>
-    h('a', { class: `bc-chip is-${tag.kind}`, style: `--i:${i}`, href: `#/u/${state.meta.id}/match/${match.id}` },
-      h('span', { class: 'bc-chip-icon', 'aria-hidden': 'true' }, tag.icon),
-      h('span', { class: 'bc-chip-text' }, h('b', null, tag.label), h('small', null, `${name(match.homeId)} ${match.result.home}-${match.result.away} ${name(match.awayId)}`)))));
-}
-
-function resultLine(state, match, runs, animate = true) {
-  const { result } = match;
-  const team = (id) => state.teams.get(id);
-  const won = result ? (result.home > result.away || (result.pens && result.pens.home > result.pens.away) ? 0
-    : result.away > result.home || (result.pens && result.pens.away > result.pens.home) ? 1 : null) : null;
-  const cls = (i) => won == null ? '' : won === i ? ' is-winner' : ' is-loser';
-  return h('li', { class: `broadcast-result${animate ? ' is-revealing' : ''}`, dataset: { match: match.id } },
-    h('span', { class: 'bc-res-team is-home' + cls(0) }, h('span', { class: 'bc-res-name' }, derbyBadge(state, match), team(match.homeId).name, favoriteStar(state, match.homeId), unbeatenBadge(runs?.[0], 5)), crest(state, team(match.homeId), 'sm')),
-    h('strong', { class: 'bc-res-score' }, result ? `${result.home} – ${result.away}` : 'Por jugar',
-      result?.pens ? h('small', null, `Penales ${result.pens.home}–${result.pens.away}`) : null),
-    h('span', { class: 'bc-res-team is-away' + cls(1) }, crest(state, team(match.awayId), 'sm'), h('span', { class: 'bc-res-name' }, team(match.awayId).name, favoriteStar(state, match.awayId), unbeatenBadge(runs?.[1], 5))),
-    result ? h('span', { class: 'bc-res-quality' }, qualityBadge(state, match)) : null);
-}
-
-// El dominio se confirma primero. Saltar, cambiar de pestaña o recargar jamás vuelve a jugar el partido.
-async function runBroadcast({ host, button, title, execute, compact = false, summaryMatches = null, hasNext = null, onFinish }) {
-  const session = app.session;
-  if (!session || busy.has(session)) return;
-  busy.add(session);
-  const resumeBulletins=suspendBulletins(session);
-  button.disabled = true;
-  const hash = location.hash;
-  const controller = new AbortController();
-  const { signal } = controller;
-  const cancel = () => controller.abort();
-  window.addEventListener('hashchange', cancel, { once: true });
-  window.addEventListener('pagehide', cancel, { once: true });
-  const skip = h('button', { class: 'btn btn-small bc-skip', type: 'button', onclick: cancel }, 'Ver resultado ahora', icon('arrow', 14));
-  const progress = h('p', { class: 'broadcast-count bc-count', role: 'status' }, 'Preparando la transmisión…');
-  const dots = h('ol', { class: 'bc-dots', 'aria-hidden': 'true' });
-  const board = h('div', { class: 'broadcast-board bc-stage' });
-  const results = h('ol', { class: 'broadcast-results', 'aria-label': 'Resultados revelados' });
-  const panel = h('section', { class: 'broadcast', 'aria-label': title },
-    h('div', { class: 'bc-head' },
-      h('div', { class: 'bc-title' }, h('span', { class: 'bc-live' }, h('i', { 'aria-hidden': 'true' }), 'En vivo'), h('h2', null, title)), skip),
-    h('div', { class: 'bc-status' }, progress, dots), board, compact ? results : null);
-  host.replaceChildren(panel);
-  const mode = motion();
-  // El partido que pusiste a jugar siempre a la vista (respeta el margen del encabezado fijo).
-  // Se revisa al arrancar y al empezar cada partido: si el tablero no se ve entero, la pantalla va hasta él.
-  const keepInView = () => {
-    const r = board.getBoundingClientRect();
-    const out = r.height ? r.top < 64 || r.bottom > innerHeight : panel.getBoundingClientRect().top > innerHeight * 0.35;
-    if (out) panel.scrollIntoView({ block: 'start', behavior: mode === 'full' ? 'smooth' : 'instant' });
-  };
-  requestAnimationFrame(keepInView);
-  const canShow = () => host.isConnected && session === app.session && hash === location.hash;
-  const observer = new MutationObserver(() => { if (!canShow()) cancel(); });
-  observer.observe(document.getElementById('root'), { childList: true });
-  let played;
-  let finished = false;
-  let sound = false;
-  try {
-    const batch = !!summaryMatches;
-    const intro = batch && mode !== 'off' ? wait(BATCH_INTRO_MS, signal) : null;
-    if (mode !== 'off') sfx.play('stadiumWhistle');
-    await session.run((state) => { played = execute(state); });
-    await intro;
-    if (!canShow()) return;
-    const state = session.state;
-    const first = played[0];
-    const season = first && state.seasons.get(first.seasonId);
-    const runs = preMatchUnbeatenRuns(state, first?.seasonId);
-    const dateContext = first?.stage === 'league' ? leagueDateContext(state, season, first.matchday) : null;
-    if (mode !== 'off') {
-      if (compact) skip.firstChild.textContent = played.length > 1 ? 'Ver todos los resultados' : 'Ver resultado ahora';
-      if (played.length > 1) dots.replaceChildren(...played.map(() => h('li')));
-      sound = sfx.enabled;
-      if (sound) ambience.start(30);
-      for (const [index, match] of played.entries()) {
-        if (signal.aborted) break;
-        progress.textContent = played.length > 1 ? `Partido ${index + 1} de ${played.length}` : 'Transmisión del partido';
-        [...dots.children].forEach((d, i) => { d.className = i < index ? 'is-done' : i === index ? 'is-live' : ''; });
-        if (index === 0) requestAnimationFrame(keepInView); else keepInView();
-        await playMatch(state, match, board, signal, compact, mode === 'reduced', batch, dateContext?.cards.get(match.id), runs.get(match.id), sound);
-        if (signal.aborted) break;
-        if (compact) results.append(resultLine(state, match, runs.get(match.id)));
-        if (batch) {
-          await wait((mode === 'reduced' ? 0 : RESULT_REVEAL_MS) + RESULT_HOLD_MS, signal);
-          if (index < played.length - 1) await wait(BEFORE_NEXT_MATCH_MS, signal);
-        }
-      }
-    }
-    if (sound) ambience.stop();
-    if (!canShow()) return;
-    if (mode === 'off') sfx.play('stadiumFinal');
-    if (batch) {
-      const existing = new Map([...results.children].map((row) => [row.dataset.match, row]));
-      for (const row of existing.values()) row.classList.remove('is-revealing');
-      results.replaceChildren(...summaryMatches(state).map((match) => existing.get(match.id) ?? resultLine(state, match, runs.get(match.id), false)));
-      board.replaceChildren();
-      board.className = 'broadcast-board bc-stage';
-      progress.textContent = 'Resultados finales';
-      dots.replaceChildren();
-      panel.querySelector('.bc-live').classList.add('is-over');
-      panel.querySelector('.bc-live').lastChild.textContent = 'Final';
-      skip.hidden = true;
-      const chips = fechaHighlights(state, played);
-      // Sin bajar hasta el fondo: los botones quedan arriba de los resultados y se repiten abajo.
-      const finish = async (opts) => { for (const b of panel.querySelectorAll('.broadcast-complete button')) b.disabled = true; await onFinish(played, opts); };
-      const more = hasNext ? hasNext(state) : false;
-      const bar = () => h('div', { class: 'broadcast-complete' },
-        more && h('button', { class: 'btn btn-primary', type: 'button', onclick: () => finish({ next: true }) }, icon('play', 18), 'Simular la siguiente'),
-        h('button', { class: more ? 'btn' : 'btn btn-primary', type: 'button', onclick: () => finish({}) }, 'Continuar'));
-      const next = bar();
-      panel.querySelector('.bc-status').after(...[chips, next].filter(Boolean));
-      panel.append(bar());
-      if (dateContext?.rows) panel.append(h('section', {class:'broadcast-table'},
-        h('h3', null, dateContext.tableTitle), dateContext.summary ? h('p', null, dateContext.summary) : null,
-        standingsTable(state, dateContext.rows, {compact:true, layout:'dynamic', form:dateContext.form, previous:dateContext.previous, routes:dateContext.routes, qualify:dateContext.showZones ? season.config.qualifyCount : 0, secondary:dateContext.showZones && season.config.secondaryEnabled ? season.config.secondaryCount : 0, relegate:dateContext.showZones ? season.config.relegateCount : 0})));
-      if (skip === document.activeElement) next.querySelector('button').focus();
-      finished = true;
-      return;
-    }
-    await onFinish(played);
-    finished = true;
-  } catch (error) {
-    if (canShow()) toast(error.message || 'No se pudo guardar la simulación.', 'error');
-  } finally {
-    if (sound) ambience.stop();
-    resumeBulletins();
-    busy.delete(session);
-    observer.disconnect();
-    window.removeEventListener('hashchange', cancel);
-    window.removeEventListener('pagehide', cancel);
-    button.disabled = false;
-    if (!finished && canShow()) {
-      host.replaceChildren();
-      if (played) app.refresh();
-    }
-  }
-}
-
-// Solo para revisar el diseño en el navegador: transmite partidos ya jugados sin tocar nada del universo.
-async function previewBroadcast({ host, state, matches, compact = false, batch = false }) {
-  const controller = new AbortController();
-  const board = h('div', { class: 'broadcast-board bc-stage' });
-  host.replaceChildren(h('section', { class: 'broadcast' }, h('div', { class: 'bc-head' }, h('div', { class: 'bc-title' }, h('span', { class: 'bc-live' }, h('i'), 'En vivo'), h('h2', null, 'Vista previa'))), board));
-  const sound = sfx.enabled;
-  if (sound) ambience.start(30);
-  for (const match of matches) await playMatch(state, match, board, controller.signal, compact, motion() === 'reduced', batch, null, null, sound);
-  if (sound) ambience.stop();
-  return controller;
-}
-
-return { runBroadcast: runBroadcast, previewBroadcast: previewBroadcast };
 };
 __defs["ui/quickSim.js"] = function () {
 // Simulación rápida desde la tabla: se juega la fecha al instante y la tabla se reacomoda con animación

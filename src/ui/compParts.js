@@ -112,8 +112,8 @@ function tieSlot(state, season, tie, side) {
 }
 
 
-function roundHint(rd) {
-  return rd.playoff ? 'Ida y vuelta con desempate neutral' : rd.legs === 2 ? 'Ida y vuelta' : 'Partido único';
+function roundHint(rd, final = false) {
+  return rd.playoff ? 'Ida y vuelta con desempate neutral' : rd.legs === 2 ? 'Ida y vuelta' : final ? 'Partido único en cancha neutral' : 'Partido único';
 }
 
 // Cuadro de copa. En pantalla grande se ven todas las rondas con sus conexiones;
@@ -165,7 +165,7 @@ export function bracketView(state, season, ties, simulate = null, currentDay = n
       { class: `bracket-round${rd.index === lastIndex ? ' is-final' : ''}${rd.index === open ? ' is-open' : ''}`, 'aria-label': rd.name },
       h('h3', { class: 'bracket-title' }, rd.index === lastIndex ? icon('trophy', 18) : null, rd.name,
         rts.some((t) => (matchesByTie.get(t.id) || []).some((m) => !m.result && m.matchday === currentDay)) ? h('span', { class: 'br-now' }, 'En juego') : null,
-        h('small', null, roundHint(rd))),
+        h('small', null, roundHint(rd, rd.index === lastIndex))),
       h('div', { class: 'bracket-ties' },
         pairs.map((pair) => h('div', { class: `bracket-pair${pair.length === 2 ? ' is-paired' : ''}` },
           pair.map((tie) => h('div', { class: 'tie-wrap' }, tieCard(tie, rd)))))),

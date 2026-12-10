@@ -221,7 +221,7 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
   const familyOf = (f) => (FAMILIES.single.includes(f) ? 'single' : 'two_legs');
   const startFormat = roundFormat(c);
   const family = choice('Partidos de cada cruce', [
-    { value: 'single', icon: 'oneway', title: 'Partido único', text: 'Un solo partido. Si empatan, se desempata.' },
+    { value: 'single', icon: 'oneway', title: 'Partido único', text: 'Un solo partido. Si empatan, se desempata. La final siempre es en cancha neutral.' },
     { value: 'two_legs', icon: 'twoway', title: 'Ida y vuelta', text: 'Dos partidos: pasa el que gana en el global.' },
   ], familyOf(startFormat));
   const cupTarget = select([['', 'No clasifica a nada'], ...others.map((o) => [o.id, o.name])], c.cupTargetId || '', 'El campeón clasifica a');
@@ -243,8 +243,11 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
     if (!list.includes(keep)) variant.value = list[0];
   };
   fillVariant();
-  const formats = Object.entries(KNOCKOUT_FORMATS).filter(([key]) => key !== 'two_legs_single_final');
-  const startFinal = c.finalFormat === undefined || roundFormat(c, true) === startFormat ? 'same' : roundFormat(c, true);
+  // La final a partido único es siempre neutral: una sola opción, sin la variante «de local».
+  const formats = Object.entries(KNOCKOUT_FORMATS).filter(([key]) => key !== 'two_legs_single_final' && key !== 'single')
+    .map(([key, label]) => [key, key === 'single_neutral' ? 'Partido único (cancha neutral)' : label]);
+  const savedFinal = roundFormat(c, true) === 'single' ? 'single_neutral' : roundFormat(c, true);
+  const startFinal = c.finalFormat === undefined || roundFormat(c, true) === startFormat ? 'same' : savedFinal;
   const finalFormat = select([['same', 'Igual que los demás cruces'], ...formats], startFinal, 'Formato de la final');
   const tieRule = select(Object.entries(TIE_RULES), c.tieRule, 'Desempate');
   const finalRule = select(Object.entries(TIE_RULES), c.finalTieRule, 'Desempate de la final');

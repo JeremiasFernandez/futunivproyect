@@ -2,7 +2,7 @@
 
 export const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-export const APP_VERSION = '0.19.0';
+export const APP_VERSION = '0.19.1';
 
 export const SCHEMA_VERSION = 3;
 export const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -54,7 +54,7 @@ export const COMP_KINDS = { league: 'Liga', knockout: 'Eliminatoria' };
 export const GROUP_OPTIONS = [0, 2, 3, 4, 8, 16];
 export const GROUP_ADVANCE_OPTIONS = [1, 2, 4, 8, 16];
 export const KNOCKOUT_FORMATS = {
-  single: 'Partido único',
+  single: 'Partido único, de local el mejor sembrado',
   two_legs: 'Ida y vuelta',
   two_legs_playoff: 'Ida y vuelta con desempate neutral',
   two_legs_neutral_second: 'Ida y vuelta, con la vuelta en cancha neutral',

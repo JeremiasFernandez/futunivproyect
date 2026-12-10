@@ -2018,6 +2018,7 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 
 /* Amistosos */
 .fr-panel { margin-top: 18px; }
+.fr-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .fr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .fr-item details { border: 1px solid var(--line); border-radius: 12px; background: rgba(5, 10, 28, 0.45); }
 .fr-item.is-fresh details { border-color: rgba(255, 201, 40, 0.6); }

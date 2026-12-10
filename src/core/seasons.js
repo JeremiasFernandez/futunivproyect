@@ -365,9 +365,11 @@ function activateTie(state, season, tie) {
   const worse = better === tie.a ? tie.b : tie.a;
   for (let leg = 1; leg <= rd.legs; leg++) {
     const homeId = rd.legs === 1 ? better : leg === 1 ? worse : better;
+    // Una final a partido único siempre es en cancha neutral: nadie la juega de local.
+    const singleFinal = rd.legs === 1 && tie.round === season.structure.rounds.length - 1;
     addMatch(state, season, {
       stage: 'knockout', round: tie.round, matchday: rd.baseMatchday + leg - 1, tieId: tie.id, leg,
-      homeId, awayId: homeId === better ? worse : better, neutral: isNeutral(rd.format ?? season.config.format, leg, rd.legs),
+      homeId, awayId: homeId === better ? worse : better, neutral: singleFinal || isNeutral(rd.format ?? season.config.format, leg, rd.legs),
     });
   }
 }

@@ -51,7 +51,8 @@ function timeline(match, report) {
   return { leadChanges, lateDecisive, lateGoals, comeback, comebackWin, goals: goals.length };
 }
 
-function isFinal(season, match) {
+// ¿Es un partido de la última ronda de una eliminatoria? (lo usa también la transmisión)
+export function isFinal(season, match) {
   const rounds = season?.structure?.rounds;
   return match.stage === 'knockout' && !!rounds?.length && match.round === rounds.length - 1;
 }

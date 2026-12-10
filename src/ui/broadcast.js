@@ -12,6 +12,7 @@ import { sfx, ambience } from './sound.js';
 import { playbackSteps, EVENT_TEXT } from './matchPlayback.js';
 import { dramaTimeline, matchHighlights } from './matchDrama.js';
 import { clubColor, separate, cssColor } from './clubColor.js';
+import { isFinal } from '../core/matchQuality.js';
 import { suspendBulletins } from './pressDesk.js';
 
 // ---------- Transmisión ----------
@@ -26,6 +27,7 @@ const RESULT_REVEAL_MS = 300;
 const RESULT_HOLD_MS = 1000;
 const BEFORE_NEXT_MATCH_MS = 500;
 const BIG_EXTRA_MS = 1000; // un partido con un momento grande puede durar hasta un segundo más
+const FINAL_SLOWDOWN = 1.75; // las finales se viven más lento: de 3–6 s pasan a unos 5–10 s
 
 function wait(ms, signal, frame = () => {}) {
   if (!(ms > 0) || signal.aborted) return Promise.resolve(); // nunca una espera negativa: el reloj no vuelve atrás
@@ -234,7 +236,9 @@ async function playMatch(state, match, board, signal, compact, reduced, batch, c
     eloGap: (sides[0]?.eloBefore ?? 0) - (sides[1]?.eloBefore ?? 0), derby: !!match.report.rivalry?.type,
   });
   const shows = (m) => m && (!light || m.big);
-  const rate = compact ? 9 : reduced ? 24 : 38;
+  const final = isFinal(state.seasons.get(match.seasonId), match);
+  const slow = final ? FINAL_SLOWDOWN : 1;
+  const rate = (compact ? 9 : reduced ? 24 : 38) * slow;
   function pauseFor(entry) {
     const step = entry.step;
     if (step.drama) return light ? 0 : 320;
@@ -248,11 +252,11 @@ async function playMatch(state, match, board, signal, compact, reduced, batch, c
       else if (kind === 'stadiumYellow') pause = 160;
     }
     if (shows(entry.moment) && entry.moment.big) pause += step.phase === 'Final' ? 700 : 420;
-    return pause;
+    return pause * slow;
   }
   // Mismo tiempo de siempre; si el partido tiene un momento grande, hasta un segundo más para lucirlo.
   const epic = timeline.some((x) => shows(x.moment) && x.moment.big);
-  const budget = (batch ? 3100 : 4900) + (epic ? BIG_EXTRA_MS : 0);
+  const budget = ((batch ? 3100 : 4900) + (epic ? BIG_EXTRA_MS : 0)) * slow;
   const deadline = performance.now() + budget;
   const scale = Math.min(1, budget / (total * rate + timeline.reduce((sum, x) => sum + pauseFor(x), 0)));
 

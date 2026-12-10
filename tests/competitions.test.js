@@ -217,11 +217,11 @@ test('formatos: ida y vuelta, vuelta neutral, final única y partido único neut
     assert.equal(s.seasons.get(season.id).championId, ids[7], format);
     return { s, season, ms };
   };
-  await check('single', { legs: [1, 1, 1], neutral: () => 0 });
+  await check('single', { legs: [1, 1, 1], neutral: () => 1 }); // solo la final, en cancha neutral
   await check('two_legs', { legs: [2, 2, 2], neutral: () => 0 });
   await check('two_legs_neutral_second', { legs: [2, 2, 2], neutral: (ms) => ms.filter((m) => m.leg === 2).length });
   await check('single_neutral', { legs: [1, 1, 1], neutral: (ms) => ms.length });
-  const { ms } = await check('two_legs_single_final', { legs: [2, 2, 1], neutral: () => 0 });
+  const { ms } = await check('two_legs_single_final', { legs: [2, 2, 1], neutral: () => 1 }); // la final única, neutral
   assert.equal(ms.filter((m) => m.round === 2).length, 1); // la final es un solo partido
 });
 
@@ -721,4 +721,17 @@ test('Plazas por etiqueta en Libertadores: ingreso directo, doble vía, cambios 
   await session.close();
   const reopened=await library.open(entry.id);
   assert.deepEqual(reopened.state.seasons.get(next.id).participantIds,next.participantIds);
+});
+
+test('una final a partido único siempre es en cancha neutral; los demás cruces y la final a ida y vuelta, no', async () => {
+  const { s, ids } = await world(8);
+  const single = startedSeason(s, cup(s, 'Copa única'), ids);
+  playAll(s, single.id);
+  const rounds = single.structure.rounds.length;
+  const ko = seasonMatches(s, single.id).filter((m) => m.stage === 'knockout');
+  assert.ok(ko.filter((m) => m.round === rounds - 1).every((m) => m.neutral));
+  assert.ok(ko.filter((m) => m.round < rounds - 1).every((m) => !m.neutral));
+  const twoLegs = startedSeason(s, cup(s, 'Copa doble', { format: 'two_legs', finalFormat: 'two_legs' }), ids);
+  playAll(s, twoLegs.id);
+  assert.ok(seasonMatches(s, twoLegs.id).every((m) => !m.neutral));
 });

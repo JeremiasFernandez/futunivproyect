@@ -1,12 +1,14 @@
-import { h, field, formModal, replace } from './dom.js';
+import { h, field, formModal, replace, toast } from './dom.js';
 import { app } from './app-context.js';
 import { crest } from './components.js';
 import { icon } from './icons.js';
-import { celebrate } from './fx.js';
-import { FRIENDLY_RULES, friendliesOf, playFriendly, deleteFriendly } from '../core/friendlies.js';
+import { runBroadcast } from './broadcast.js';
+import { shownTeamEloDelta } from '../core/elo.js';
+import { FRIENDLY_RULES, friendliesOf, playFriendly, checkFriendly, deleteFriendly, randomFriendlyPair } from '../core/friendlies.js';
 
 // ---------- Amistosos ----------
-// Un partido suelto entre dos clubes, sin consecuencias: no mueve ELO, estadísticas, hinchas ni DT.
+// Un partido suelto entre dos clubes, que se ve en vivo como cualquier otro. Mueve el ELO de los clubes (a mitad de peso);
+// no toca estadísticas, hinchas ni DT.
 
 const teamName = (state, id) => state.teams.get(id)?.name ?? 'Club eliminado';
 
@@ -18,7 +20,7 @@ function outcomeText(f) {
   return r.home === r.away ? 'Empate' : 'En los 90′';
 }
 
-async function newFriendly() {
+async function newFriendly(host, button) {
   const state = app.session.state;
   const teams = [...state.teams.values()].filter((t) => !t.archived).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   if (teams.length < 2) return;
@@ -32,15 +34,39 @@ async function newFriendly() {
       field('Local', home), field('Visitante', away),
       field('Si empatan', rule, 'El gol de oro se juega en la prórroga: el primero que convierte gana.'),
       h('label', { class: 'check' }, neutral, h('span', null, 'Cancha neutral')),
-      h('p', { class: 'muted small' }, 'Los amistosos no cuentan para nada: no mueven ELO, estadísticas, hinchas ni DT.'),
+      h('p', { class: 'muted small' }, 'Los amistosos mueven el ELO de los clubes, a mitad de peso que un partido oficial. No cuentan para estadísticas, hinchas ni DT.'),
     ],
-    onSubmit: () => app.session.run((s) => playFriendly(s, { homeId: home.value, awayId: away.value, rule: rule.value, neutral: neutral.checked })),
+    // Solo valida: el partido se juega en la transmisión, cuando se cierra el formulario.
+    onSubmit: () => {
+      const opts = { homeId: home.value, awayId: away.value, rule: rule.value, neutral: neutral.checked };
+      checkFriendly(app.session.state, opts);
+      return opts;
+    },
   });
   if (!result) return;
-  const st = app.session.state;
-  celebrate({ kicker: 'Amistoso', title: `${teamName(st, result.homeId)} ${result.result.home}-${result.result.away} ${teamName(st, result.awayId)}`,
-    subtitle: outcomeText(result), sound: 'create', rays: false });
-  app.refresh();
+  broadcastFriendly(host, button, result);
+}
+
+function broadcastFriendly(host, button, opts) {
+  const state = app.session.state;
+  const title = `Amistoso · ${teamName(state, opts.homeId)} vs ${teamName(state, opts.awayId)}`;
+  runBroadcast({ host, button, title,
+    execute: (s) => [playFriendly(s, opts).match],
+    onFinish: () => app.refresh() });
+}
+
+// Aleatorio: dos clubes al azar, con prórroga y penales, en la cancha del primero.
+function randomFriendly(host, button) {
+  let pair;
+  try { pair = randomFriendlyPair(app.session.state); } catch (err) { toast(err.message, 'error'); return; }
+  broadcastFriendly(host, button, { ...pair, rule: 'extra_pens', neutral: false });
+}
+
+// Cuánto ELO movió (los amistosos viejos, de antes de que contaran, no tienen el dato).
+function eloText(f) {
+  if (!f.elo) return '';
+  const fmt = (d) => { const v = Math.round(shownTeamEloDelta(d)); return v > 0 ? `+${v}` : v < 0 ? `${v}` : '±0'; };
+  return ` · ELO ${fmt(f.elo[0])} / ${fmt(f.elo[1])}`;
 }
 
 function friendlyRow(state, f, fresh) {
@@ -62,7 +88,7 @@ function friendlyRow(state, f, fresh) {
           h('div', null, h('small', null, teamName(state, f.awayId)), f.goals.some((g) => g.t === 1) ? h('ul', null, goals(1)) : h('p', { class: 'muted small' }, 'Sin goles'))),
         f.reds.length ? h('p', { class: 'small' }, '🟥 ', f.reds.map((x) => `${x.name} (${x.m}′)`).join(' · ')) : null,
         h('p', { class: 'muted small' }, `Tiros al arco: ${f.stats[0].onTarget} - ${f.stats[1].onTarget}`,
-          f.coaches.some(Boolean) ? ` · DT: ${f.coaches[0] ?? '—'} y ${f.coaches[1] ?? '—'}` : '', ` · ${FRIENDLY_RULES[f.rule]}`),
+          f.coaches.some(Boolean) ? ` · DT: ${f.coaches[0] ?? '—'} y ${f.coaches[1] ?? '—'}` : '', ` · ${FRIENDLY_RULES[f.rule]}`, eloText(f)),
         h('button', { class: 'btn btn-small btn-ghost', type: 'button', onclick: async () => { await app.session.run((s) => deleteFriendly(s, f.id)); app.refresh(); } }, icon('trash', 14), 'Borrar'))));
 }
 
@@ -77,8 +103,13 @@ export function friendliesPanel(state) {
   };
   more.onclick = () => { open = !open; draw(); };
   draw();
+  const host = h('div', { class: 'broadcast-host' });
+  const few = state.teams.size < 2 ? true : null;
+  const play = h('button', { class: 'btn btn-primary btn-small', type: 'button', disabled: few, onclick: () => newFriendly(host, play) }, icon('play', 16), 'Nuevo amistoso');
+  const random = h('button', { class: 'btn btn-small', type: 'button', disabled: few, title: 'Juegan dos clubes al azar',
+    onclick: () => randomFriendly(host, random) }, '🎲 Aleatorio');
   return h('section', { class: 'panel fr-panel' },
-    h('div', { class: 'panel-head' }, h('h2', null, '🤝 Amistosos'),
-      h('button', { class: 'btn btn-primary btn-small', type: 'button', disabled: state.teams.size < 2 ? true : null, onclick: newFriendly }, icon('play', 16), 'Nuevo amistoso')),
-    all.length ? [list, more] : h('p', { class: 'muted' }, 'Elegí dos clubes y hacelos jugar un partido suelto: con prórroga, penales o gol de oro. No cuenta para nada, es solo para divertirse.'));
+    h('div', { class: 'panel-head' }, h('h2', null, '🤝 Amistosos'), h('div', { class: 'fr-actions' }, random, play)),
+    host,
+    all.length ? [list, more] : h('p', { class: 'muted' }, 'Elegí dos clubes y hacelos jugar un partido suelto, en vivo: con prórroga, penales o gol de oro. Mueve el ELO de los clubes a mitad de peso.'));
 }
