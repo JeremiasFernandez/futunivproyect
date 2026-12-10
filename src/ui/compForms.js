@@ -262,13 +262,18 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
     thirdBox);
 
   // ---- Avanzadas ----
-  const groupLegs = select([[1, 'Solo ida'], [2, 'Ida y vuelta']], c.groupLegs, 'Partidos en grupos');
+  // Vueltas en grupos: 1 a 5 en el menú y "Personalizable" para escribir hasta el máximo.
+  const gLegCount = Number(c.groupLegs) || 1;
+  const groupLegsMenu = select([1, 2, 3, 4, 5].map((n) => [n, legsLabel(n)]).concat([['custom', 'Personalizable…']]), gLegCount > 5 ? 'custom' : gLegCount, 'Vueltas en grupos');
+  const groupLegsCustom = numInput(gLegCount > 5 ? gLegCount : 6, { min: 6, max: MAX_LEAGUE_LEGS, 'aria-label': 'Cantidad de vueltas en grupos' });
+  const groupLegsCustomField = field(`Cantidad de vueltas (6 a ${MAX_LEAGUE_LEGS})`, groupLegsCustom);
+  const groupLegs = { get value() { return groupLegsMenu.value === 'custom' ? Math.min(MAX_LEAGUE_LEGS, Math.max(1, Math.round(Number(groupLegsCustom.value) || 6))) : Number(groupLegsMenu.value); } };
   const gWin = numInput(c.groupPointsWin, { min: -100, max: 100 });
   const gDraw = numInput(c.groupPointsDraw, { min: -100, max: 100 });
   const gLoss = numInput(c.groupPointsLoss, { min: -100, max: 100 });
   const advGroups = h('div', { class: 'stack' },
     subhead('Fase de grupos', 'Lo normal: solo ida y 3/1/0 puntos.'),
-    field('Partidos dentro de cada grupo', groupLegs),
+    h('div', { class: 'field-row' }, field('Vueltas dentro de cada grupo', groupLegsMenu), groupLegsCustomField),
     h('div', { class: 'field-row' }, field('Victoria', gWin), field('Empate', gDraw), field('Derrota', gLoss)));
   const variant = select([], startFormat, 'Formato de los cruces');
   const fillVariant = () => {
@@ -349,10 +354,11 @@ export function configFields(kind, cfg, { selfId = null, season = null } = {}) {
     if (!FAMILIES[family.value].includes(variant.value)) fillVariant();
     cupSlotBox.hidden = !cupTarget.value;
     thirdBox.hidden = !thirdOn.checked;
+    groupLegsCustomField.hidden = groupLegsMenu.value !== 'custom';
   };
   const summaryText = () => {
     const g = groupCount();
-    const parts = [g ? `${g} grupos (pasan ${advance.value || c.groupAdvance} por grupo) y después cruces` : 'Eliminación directa'];
+    const parts = [g ? `${g} grupos${groupLegs.value > 1 ? ` a ${groupLegs.value === 2 ? 'ida y vuelta' : `${groupLegs.value} vueltas`}` : ''} (pasan ${advance.value || c.groupAdvance} por grupo) y después cruces` : 'Eliminación directa'];
     parts[0] += family.value === 'single' ? ' a partido único.' : ' a ida y vuelta.';
     const fin = finalFormat.value === 'same' ? variant.value : finalFormat.value;
     if (familyOf(fin) !== family.value) parts.push(`La final se juega a ${fin.startsWith('single') ? 'partido único' : 'ida y vuelta'}.`);

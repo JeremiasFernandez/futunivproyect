@@ -52,3 +52,17 @@ test('una liga de 6 vueltas arma todas sus fechas y rechaza más del máximo', a
   assert.equal(seasonMatches(s, season.id).length, 36);
   assert.throws(() => createCompetition(s, { name: 'Demasiado', kind: 'league', config: { legs: 51 } }));
 });
+
+test('la fase de grupos también acepta muchas vueltas', async () => {
+  const { session } = await newSession();
+  const s = session.state;
+  const teams = Array.from({ length: 8 }, (_, i) => fullTeam(s, `Club ${i}`));
+  const comp = createCompetition(s, { name: 'Copa con grupos', kind: 'knockout', config: { groups: 2, groupLegs: 7, groupAdvance: 2 } });
+  assert.equal(comp.config.groupLegs, 7);
+  const season = createSeason(s, comp.id, { participantIds: teams.map((t) => t.id) });
+  startSeason(s, season.id);
+  const st = s.seasons.get(season.id).structure;
+  assert.equal(st.groupMatchdays, 21); // 4 equipos por grupo: 3 fechas por vuelta
+  assert.equal(seasonMatches(s, season.id).filter((m) => m.stage === 'group').length, 2 * 6 * 7);
+  assert.throws(() => createCompetition(s, { name: 'Demasiado', kind: 'knockout', config: { groups: 2, groupLegs: 51 } }));
+});

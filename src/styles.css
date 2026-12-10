@@ -3146,3 +3146,13 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 .bracket-third .bracket-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .bracket-third-chip { margin-left: auto; padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, 0.15); }
 .bracket-third-chip small, .bracket-third-chip strong { display: block; }
+/* Gráficos con muchos puntos: guía y punto que siguen al dedo o al mouse */
+.points-guide { position: absolute; top: 20px; bottom: 40px; width: 1px; background: rgba(255, 255, 255, 0.55); pointer-events: none; transform: translateX(-0.5px); }
+.points-dot { position: absolute; width: 11px; height: 11px; border-radius: 50%; background: var(--series); border: 2px solid #091528; box-shadow: 0 0 0 1px var(--series); transform: translate(-50%, -50%); pointer-events: none; }
+.points-plot { touch-action: pan-x; }
+/* Épocas: con muchas, bajan de renglón en vez de salirse de la pantalla */
+.ch-era-bar { flex-wrap: wrap; }
+.ch-era { flex-basis: 76px !important; }
+.ch-eras { min-width: 0; }
+.points-frame { position: relative; }
+.points-yaxis { position: absolute; left: 1px; top: 1px; pointer-events: none; }

@@ -41,7 +41,12 @@ export function seriesChart(state, key, { totalDates, teams, ticks, title, axis,
       return;
     }
 
-    const width = Math.max(460, 56 + totalDates * 58);
+    // Con muchos puntos (por ejemplo, años de partidos) se juntan las fechas y se limita el ancho: un lienzo
+    // gigante obligaba a bajar la resolución y todo se veía pixelado.
+    const step = totalDates <= 40 ? 58 : totalDates <= 120 ? 22 : 8;
+    const width = Math.min(4000, Math.max(460, 100 + (totalDates - 1) * step));
+    const gap = (width - 100) / Math.max(1, totalDates - 1);
+    const labelEvery = Math.max(1, Math.ceil(44 / gap));
     const height = 252;
     const range = visible.reduce(([low,high],s) => {
       for (const n of s.values.values()) { low = Math.min(low,n); high = Math.max(high,n); }
@@ -72,6 +77,8 @@ export function seriesChart(state, key, { totalDates, teams, ticks, title, axis,
     const dates = Array.from({ length: totalDates }, (_, i) => i + 1);
     ctx.textAlign = 'center';
     for (const date of dates) {
+      if ((date - 1) % labelEvery && date !== totalDates) continue;
+      if (date === totalDates && (date - 1) % labelEvery && (date - 1) % labelEvery < labelEvery * 0.75) continue;
       ctx.fillStyle = '#cfddf2';
       ctx.fillText(labels ? String(date) : dateName(date), x(date), 222);
     }
@@ -94,7 +101,29 @@ export function seriesChart(state, key, { totalDates, teams, ticks, title, axis,
       ctx.stroke();
     }
     const plot = h('div', { class: 'points-plot', style: `width:${width}px;height:${height}px` }, canvas);
-    for (const entries of marks.values()) {
+    // Demasiados puntos para un botón por punto: se toca o se pasa el dedo por el gráfico y una guía marca el más cercano.
+    const dense = marks.size > 200 || gap < 14;
+    if (dense) {
+      const guide = h('i', { class: 'points-guide', hidden: true, 'aria-hidden': 'true' });
+      const dots = visible.map((s) => h('i', { class: 'points-dot', hidden: true, style: `--series:${s.color}`, 'aria-hidden': 'true' }));
+      plot.append(guide, ...dots);
+      const pick = (ev) => {
+        const box = plot.getBoundingClientRect();
+        const px = (ev.clientX - box.left) * (width / (box.width || width)); // por si la página está escalada
+        const date = Math.min(totalDates, Math.max(1, Math.round((px - 64) / gap) + 1));
+        guide.hidden = false; guide.style.left = `${x(date)}px`;
+        const parts = [];
+        visible.forEach((s, i) => {
+          const has = s.values.has(date);
+          dots[i].hidden = !has;
+          if (has) { dots[i].style.left = `${x(date)}px`; dots[i].style.top = `${y(s.values.get(date))}px`; parts.push(visible.length > 1 ? `${teamName(s.id)} ${s.values.get(date)}` : `${s.values.get(date)} ${unit}`); }
+        });
+        tip.textContent = `${dateName(date)} · ${parts.length ? parts.join(' · ') : 'sin dato'}`;
+      };
+      plot.addEventListener('pointermove', pick);
+      plot.addEventListener('pointerdown', pick);
+    }
+    for (const entries of dense ? [] : marks.values()) {
       const { s, date, value } = entries[0];
       const info = entries.length === 1 ? pointLabel(s, date, value)
         : `${dateName(date)} · ${value} ${unit} · ${entries.map((entry) => teamName(entry.s.id)).join(', ')}`;
@@ -111,8 +140,22 @@ export function seriesChart(state, key, { totalDates, teams, ticks, title, axis,
         h('thead', null, h('tr', null, h('th', { scope: 'col' }, xAxis), visible.map((s) => h('th', { scope: 'col' }, teamName(s.id))))),
         h('tbody', null, dates.map((date) => h('tr', null, h('th', { scope: 'row' }, dateName(date)),
           visible.map((s) => h('td', null, s.values.has(date) ? s.values.get(date) : '—'))))))));
+    const scroller = h('div', { class: 'points-scroll', tabindex: '0', 'aria-label': title }, plot);
+    // Eje de valores fijo a la izquierda: al desplazar un gráfico largo, los números siguen a la vista.
+    const axisCanvas = h('canvas', { class: 'points-yaxis', width: Math.floor(46 * ratio), height: Math.floor(206 * ratio), style: 'width:46px;height:206px', 'aria-hidden': true });
+    const actx = axisCanvas.getContext('2d');
+    actx.scale(ratio, ratio);
+    actx.fillStyle = '#0b162f';
+    actx.fillRect(0, 0, 46, 206);
+    actx.font = '12px system-ui';
+    actx.textAlign = 'right';
+    actx.fillStyle = '#c6d7ed';
+    for (const score of new Set([min, max, ...levels])) actx.fillText(String(score), 42, y(score) + 4);
+    const frame = h('div', { class: 'points-frame' }, scroller, width > 600 ? axisCanvas : null);
+    // En las series largas, arranca mostrando lo más reciente.
+    if (width > 1200) requestAnimationFrame(() => { scroller.scrollLeft = scroller.scrollWidth; });
     view.replaceChildren(legend, tip, h('span', { class: 'points-axis' }, axis),
-      h('div', { class: 'points-scroll', tabindex: '0', 'aria-label': title }, plot),
+      frame,
       h('p', { class: 'field-hint' }, `${xAxis} · Los espacios vacíos indican que no hay un valor registrado.`), table);
   }
   draw();

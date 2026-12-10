@@ -3161,6 +3161,16 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 .bracket-third .bracket-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .bracket-third-chip { margin-left: auto; padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, 0.15); }
 .bracket-third-chip small, .bracket-third-chip strong { display: block; }
+/* Gráficos con muchos puntos: guía y punto que siguen al dedo o al mouse */
+.points-guide { position: absolute; top: 20px; bottom: 40px; width: 1px; background: rgba(255, 255, 255, 0.55); pointer-events: none; transform: translateX(-0.5px); }
+.points-dot { position: absolute; width: 11px; height: 11px; border-radius: 50%; background: var(--series); border: 2px solid #091528; box-shadow: 0 0 0 1px var(--series); transform: translate(-50%, -50%); pointer-events: none; }
+.points-plot { touch-action: pan-x; }
+/* Épocas: con muchas, bajan de renglón en vez de salirse de la pantalla */
+.ch-era-bar { flex-wrap: wrap; }
+.ch-era { flex-basis: 76px !important; }
+.ch-eras { min-width: 0; }
+.points-frame { position: relative; }
+.points-yaxis { position: absolute; left: 1px; top: 1px; pointer-events: none; }
 
 </style>
 </head>
@@ -3850,7 +3860,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.20.0';
+const APP_VERSION = '0.20.1';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -9534,7 +9544,7 @@ function normalizeConfig(kind, input = {}) {
     }
     return {
       ...labels, groups,
-      groupLegs: oneOf(c.groupLegs, [1, 2], 'partidos en grupos'),
+      groupLegs: int(c.groupLegs, 1, MAX_LEAGUE_LEGS, 'La cantidad de vueltas en grupos'),
       groupAdvance: oneOf(c.groupAdvance, GROUP_ADVANCE_OPTIONS, 'clasificados por grupo'),
       ...(groups && c.groupAdvanceByGroup ? { groupAdvanceByGroup: c.groupAdvanceByGroup.map((n) => oneOf(n, GROUP_ADVANCE_OPTIONS, 'clasificados por grupo')) } : {}),
       groupPointsWin: int(c.groupPointsWin, -100, 100, 'Los puntos por victoria en grupos'),
@@ -16563,7 +16573,12 @@ function seriesChart(state, key, { totalDates, teams, ticks, title, axis, unit, 
       return;
     }
 
-    const width = Math.max(460, 56 + totalDates * 58);
+    // Con muchos puntos (por ejemplo, años de partidos) se juntan las fechas y se limita el ancho: un lienzo
+    // gigante obligaba a bajar la resolución y todo se veía pixelado.
+    const step = totalDates <= 40 ? 58 : totalDates <= 120 ? 22 : 8;
+    const width = Math.min(4000, Math.max(460, 100 + (totalDates - 1) * step));
+    const gap = (width - 100) / Math.max(1, totalDates - 1);
+    const labelEvery = Math.max(1, Math.ceil(44 / gap));
     const height = 252;
     const range = visible.reduce(([low,high],s) => {
       for (const n of s.values.values()) { low = Math.min(low,n); high = Math.max(high,n); }
@@ -16594,6 +16609,8 @@ function seriesChart(state, key, { totalDates, teams, ticks, title, axis, unit, 
     const dates = Array.from({ length: totalDates }, (_, i) => i + 1);
     ctx.textAlign = 'center';
     for (const date of dates) {
+      if ((date - 1) % labelEvery && date !== totalDates) continue;
+      if (date === totalDates && (date - 1) % labelEvery && (date - 1) % labelEvery < labelEvery * 0.75) continue;
       ctx.fillStyle = '#cfddf2';
       ctx.fillText(labels ? String(date) : dateName(date), x(date), 222);
     }
@@ -16616,7 +16633,29 @@ function seriesChart(state, key, { totalDates, teams, ticks, title, axis, unit, 
       ctx.stroke();
     }
     const plot = h('div', { class: 'points-plot', style: `width:${width}px;height:${height}px` }, canvas);
-    for (const entries of marks.values()) {
+    // Demasiados puntos para un botón por punto: se toca o se pasa el dedo por el gráfico y una guía marca el más cercano.
+    const dense = marks.size > 200 || gap < 14;
+    if (dense) {
+      const guide = h('i', { class: 'points-guide', hidden: true, 'aria-hidden': 'true' });
+      const dots = visible.map((s) => h('i', { class: 'points-dot', hidden: true, style: `--series:${s.color}`, 'aria-hidden': 'true' }));
+      plot.append(guide, ...dots);
+      const pick = (ev) => {
+        const box = plot.getBoundingClientRect();
+        const px = (ev.clientX - box.left) * (width / (box.width || width)); // por si la página está escalada
+        const date = Math.min(totalDates, Math.max(1, Math.round((px - 64) / gap) + 1));
+        guide.hidden = false; guide.style.left = `${x(date)}px`;
+        const parts = [];
+        visible.forEach((s, i) => {
+          const has = s.values.has(date);
+          dots[i].hidden = !has;
+          if (has) { dots[i].style.left = `${x(date)}px`; dots[i].style.top = `${y(s.values.get(date))}px`; parts.push(visible.length > 1 ? `${teamName(s.id)} ${s.values.get(date)}` : `${s.values.get(date)} ${unit}`); }
+        });
+        tip.textContent = `${dateName(date)} · ${parts.length ? parts.join(' · ') : 'sin dato'}`;
+      };
+      plot.addEventListener('pointermove', pick);
+      plot.addEventListener('pointerdown', pick);
+    }
+    for (const entries of dense ? [] : marks.values()) {
       const { s, date, value } = entries[0];
       const info = entries.length === 1 ? pointLabel(s, date, value)
         : `${dateName(date)} · ${value} ${unit} · ${entries.map((entry) => teamName(entry.s.id)).join(', ')}`;
@@ -16633,8 +16672,22 @@ function seriesChart(state, key, { totalDates, teams, ticks, title, axis, unit, 
         h('thead', null, h('tr', null, h('th', { scope: 'col' }, xAxis), visible.map((s) => h('th', { scope: 'col' }, teamName(s.id))))),
         h('tbody', null, dates.map((date) => h('tr', null, h('th', { scope: 'row' }, dateName(date)),
           visible.map((s) => h('td', null, s.values.has(date) ? s.values.get(date) : '—'))))))));
+    const scroller = h('div', { class: 'points-scroll', tabindex: '0', 'aria-label': title }, plot);
+    // Eje de valores fijo a la izquierda: al desplazar un gráfico largo, los números siguen a la vista.
+    const axisCanvas = h('canvas', { class: 'points-yaxis', width: Math.floor(46 * ratio), height: Math.floor(206 * ratio), style: 'width:46px;height:206px', 'aria-hidden': true });
+    const actx = axisCanvas.getContext('2d');
+    actx.scale(ratio, ratio);
+    actx.fillStyle = '#0b162f';
+    actx.fillRect(0, 0, 46, 206);
+    actx.font = '12px system-ui';
+    actx.textAlign = 'right';
+    actx.fillStyle = '#c6d7ed';
+    for (const score of new Set([min, max, ...levels])) actx.fillText(String(score), 42, y(score) + 4);
+    const frame = h('div', { class: 'points-frame' }, scroller, width > 600 ? axisCanvas : null);
+    // En las series largas, arranca mostrando lo más reciente.
+    if (width > 1200) requestAnimationFrame(() => { scroller.scrollLeft = scroller.scrollWidth; });
     view.replaceChildren(legend, tip, h('span', { class: 'points-axis' }, axis),
-      h('div', { class: 'points-scroll', tabindex: '0', 'aria-label': title }, plot),
+      frame,
       h('p', { class: 'field-hint' }, `${xAxis} · Los espacios vacíos indican que no hay un valor registrado.`), table);
   }
   draw();
@@ -19783,13 +19836,18 @@ function configFields(kind, cfg, { selfId = null, season = null } = {}) {
     thirdBox);
 
   // ---- Avanzadas ----
-  const groupLegs = select([[1, 'Solo ida'], [2, 'Ida y vuelta']], c.groupLegs, 'Partidos en grupos');
+  // Vueltas en grupos: 1 a 5 en el menú y "Personalizable" para escribir hasta el máximo.
+  const gLegCount = Number(c.groupLegs) || 1;
+  const groupLegsMenu = select([1, 2, 3, 4, 5].map((n) => [n, legsLabel(n)]).concat([['custom', 'Personalizable…']]), gLegCount > 5 ? 'custom' : gLegCount, 'Vueltas en grupos');
+  const groupLegsCustom = numInput(gLegCount > 5 ? gLegCount : 6, { min: 6, max: MAX_LEAGUE_LEGS, 'aria-label': 'Cantidad de vueltas en grupos' });
+  const groupLegsCustomField = field(`Cantidad de vueltas (6 a ${MAX_LEAGUE_LEGS})`, groupLegsCustom);
+  const groupLegs = { get value() { return groupLegsMenu.value === 'custom' ? Math.min(MAX_LEAGUE_LEGS, Math.max(1, Math.round(Number(groupLegsCustom.value) || 6))) : Number(groupLegsMenu.value); } };
   const gWin = numInput(c.groupPointsWin, { min: -100, max: 100 });
   const gDraw = numInput(c.groupPointsDraw, { min: -100, max: 100 });
   const gLoss = numInput(c.groupPointsLoss, { min: -100, max: 100 });
   const advGroups = h('div', { class: 'stack' },
     subhead('Fase de grupos', 'Lo normal: solo ida y 3/1/0 puntos.'),
-    field('Partidos dentro de cada grupo', groupLegs),
+    h('div', { class: 'field-row' }, field('Vueltas dentro de cada grupo', groupLegsMenu), groupLegsCustomField),
     h('div', { class: 'field-row' }, field('Victoria', gWin), field('Empate', gDraw), field('Derrota', gLoss)));
   const variant = select([], startFormat, 'Formato de los cruces');
   const fillVariant = () => {
@@ -19870,10 +19928,11 @@ function configFields(kind, cfg, { selfId = null, season = null } = {}) {
     if (!FAMILIES[family.value].includes(variant.value)) fillVariant();
     cupSlotBox.hidden = !cupTarget.value;
     thirdBox.hidden = !thirdOn.checked;
+    groupLegsCustomField.hidden = groupLegsMenu.value !== 'custom';
   };
   const summaryText = () => {
     const g = groupCount();
-    const parts = [g ? `${g} grupos (pasan ${advance.value || c.groupAdvance} por grupo) y después cruces` : 'Eliminación directa'];
+    const parts = [g ? `${g} grupos${groupLegs.value > 1 ? ` a ${groupLegs.value === 2 ? 'ida y vuelta' : `${groupLegs.value} vueltas`}` : ''} (pasan ${advance.value || c.groupAdvance} por grupo) y después cruces` : 'Eliminación directa'];
     parts[0] += family.value === 'single' ? ' a partido único.' : ' a ida y vuelta.';
     const fin = finalFormat.value === 'same' ? variant.value : finalFormat.value;
     if (familyOf(fin) !== family.value) parts.push(`La final se juega a ${fin.startsWith('single') ? 'partido único' : 'ida y vuelta'}.`);
@@ -21705,6 +21764,7 @@ function rulesSummary(kind, c) {
     return out;
   }
   const out = [c.groups ? `${c.groups} grupos` : 'Sin grupos', `Cruces · ${KNOCKOUT_FORMATS[roundFormat(c)]}`, `Final · ${roundFormat(c, true).startsWith('single') ? KNOCKOUT_FORMATS.single_neutral : KNOCKOUT_FORMATS[roundFormat(c, true)]}`];
+  if (c.groups && c.groupLegs > 1) out.push(`Grupos · ${legsLabel(c.groupLegs).toLowerCase()}`);
   if (c.groups) out.push(c.groupAdvanceByGroup ? 'Cupos distintos por grupo' : `${c.groupAdvance} clasifican por grupo`);
   out.push(`Empate: ${TIE_RULES[c.tieRule].split(' (')[0].toLowerCase()}`);
   if (c.finalTieRule !== c.tieRule) out.push(`Empate en la final: ${TIE_RULES[c.finalTieRule].split(' (')[0].toLowerCase()}`);

@@ -81,7 +81,7 @@ export function normalizeConfig(kind, input = {}) {
     }
     return {
       ...labels, groups,
-      groupLegs: oneOf(c.groupLegs, [1, 2], 'partidos en grupos'),
+      groupLegs: int(c.groupLegs, 1, MAX_LEAGUE_LEGS, 'La cantidad de vueltas en grupos'),
       groupAdvance: oneOf(c.groupAdvance, GROUP_ADVANCE_OPTIONS, 'clasificados por grupo'),
       ...(groups && c.groupAdvanceByGroup ? { groupAdvanceByGroup: c.groupAdvanceByGroup.map((n) => oneOf(n, GROUP_ADVANCE_OPTIONS, 'clasificados por grupo')) } : {}),
       groupPointsWin: int(c.groupPointsWin, -100, 100, 'Los puntos por victoria en grupos'),
