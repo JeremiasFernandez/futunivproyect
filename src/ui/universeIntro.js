@@ -3,6 +3,7 @@
 import { h, replace, toast } from './dom.js';
 import { app } from './app-context.js';
 import { icon } from './icons.js';
+import { celebrate } from './fx.js';
 import { guard } from './actions.js';
 import { loadTemplates } from '../templateCatalog.js';
 import { templateCard, withDownloading } from './templateCards.js';
@@ -24,6 +25,11 @@ const FORMAT_INFO = {
   league: { emoji: '📊', text: 'Todos contra todos. Gana el que suma más puntos.' },
   cup: { emoji: '⚔️', text: 'Eliminación directa. El que pierde, afuera.' },
 };
+
+// Festejo de universo nuevo: recién cuando quedó armado (antes salía al crearlo, con todo por elegir).
+function ready(name, subtitle = 'Tu universo está listo') {
+  celebrate({ kicker: 'Nueva partida', title: name, subtitle, visual: h('div', { class: 'big-ball' }, icon('ball', 76)), sound: 'newgame' });
+}
 
 export function startView() {
   const state = app.session.state, uid = state.meta.id;
@@ -89,7 +95,8 @@ export function startView() {
         result = await app.session.run((s) => { const r = createFriendClubs(s, area.value.split('\n'), pick.format); markIntroDone(s); return r; });
       });
       if (!ok) return;
-      toast(`¡Listo! ${result.count} equipos y ${START_FORMATS[pick.format].label} armadas. Tocá "Empezar" para jugar.`, 'ok');
+      ready(state.meta.name, `${result.count} equipos · ${START_FORMATS[pick.format].label}`);
+      toast(`¡Listo! ${result.count} equipos y ${START_FORMATS[pick.format].label} armadas. Tocá «Iniciar temporada» para jugar.`, 'ok');
       app.go(`#/u/${uid}/season/${result.seasonIds[0]}`);
     }
     replace(body,
@@ -107,10 +114,11 @@ export function startView() {
       h('div', { class: 'start-columns' },
         formatPicker(),
         h('section', { class: 'start-panel start-steps-list' }, h('h2', { class: 'start-panel-title' }, 'Cómo sigue'),
-          h('ol', null, h('li', null, '🛡️ Creá cada club con el botón ', h('b', null, 'Crear club'), '.'), h('li', null, '👟 Sumale al menos un arquero y un jugador de campo.'), h('li', null, '🏁 Entrá a la competición y tocá ', h('b', null, 'Empezar'), '.')),
+          h('ol', null, h('li', null, '🛡️ Creá cada club con el botón ', h('b', null, 'Crear club'), '.'), h('li', null, '👟 Sumale al menos un arquero y un jugador de campo.'), h('li', null, '🏁 Entrá a la competición y tocá ', h('b', null, 'Iniciar temporada'), '.')),
           h('button', { class: 'btn btn-primary btn-xl start-cta', type: 'button', onclick: () => guard(async () => {
             await app.session.run((s) => { ensureDefaultCompetitions(s, pick.format); markIntroDone(s); });
             newClubHint.on = true;
+            ready(state.meta.name);
             app.go(`#/u/${uid}/teams`);
           }) }, icon('plus', 22), 'Empezar a crear clubes'))));
   }
@@ -126,6 +134,7 @@ export function startView() {
         // El universo vacío de la introducción se reemplaza por el de la plantilla.
         await app.closeSession();
         await app.library.remove(uid).catch(() => {});
+        ready(entry.name, item.title);
         app.go(`#/u/${entry.id}/teams`);
       } finally { btn.disabled = false; }
     });
@@ -143,6 +152,7 @@ export function startView() {
         h('ol', null, h('li', null, '🛡️ En ', h('b', null, 'Equipos'), ' creás los clubes.'), h('li', null, '🏆 En ', h('b', null, 'Competiciones'), ' armás ligas y copas con tus reglas.'), h('li', null, '🏁 Elegís los participantes y empezás a jugar.')),
         h('button', { class: 'btn btn-primary btn-xl start-cta', type: 'button', onclick: () => guard(async () => {
           await app.session.run((s) => markIntroDone(s));
+          ready(state.meta.name);
           app.go(`#/u/${uid}/teams`);
         }) }, icon('arrow', 22), 'Entrar al universo')));
   }

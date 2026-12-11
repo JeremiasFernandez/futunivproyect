@@ -1,10 +1,11 @@
 import { prestigeOf,setPrestige } from '../core/prestige.js';
 import { h, openModal, toast, replace } from './dom.js';
 import { app } from './app-context.js';
-import { COACH_STABILITY, MATCH_BALANCE, matchBalance } from '../core/simulation.js';
+import { COACH_STABILITY, MATCH_BALANCE, matchBalance, manualResults } from '../core/simulation.js';
 import { DEPARTURE_RATES, DEPARTURE_MODES, departureRate, departureMode } from '../core/decisions.js';
 import { COACH_CREATION, coachCreation, exPlayerCoaches } from '../core/coachOrigins.js';
 import { coachRetirementOn } from '../core/coachLife.js';
+import { EVENT_FREQUENCIES, eventFrequency, autoEvents } from '../core/universeEvents.js';
 import { sfx } from './sound.js';
 import { icon } from './icons.js';
 import { openCredits } from './credits.js';
@@ -125,6 +126,8 @@ function matchesTab(state) {
       option('Cuánto pesa el nivel en los partidos',
         'Controla todo lo que no es suerte: el ELO de clubes y jugadores, el DT, el ánimo, la edad, los rasgos y la localía. Un favorito claro (300 de ELO más) que juega de local gana más o menos el 55 % de sus partidos en Demasiado, 50 % en Mucho, 45 % en Normal y 43 % en Poco. En 100 % aleatorio todo es suerte y no hay localía. Vale para los partidos que se jueguen desde ahora.',
         select('Cuánto pesa el nivel en los partidos', Object.entries(MATCH_BALANCE), matchBalance(state), (v) => saveUniverse((s) => { s.meta.config.matchBalance = v; })), { wide: true }),
+      option('Cargar resultados a mano', 'Sí: cada partido suma un botón «Cargar resultado» para poner cómo salió de verdad (por ejemplo, si lo jugaste con amigos). Podés elegir los goleadores y, en las copas, los penales. Simular sigue funcionando igual.',
+        select('Cargar resultados a mano', [['no', 'No'], ['yes', 'Sí']], manualResults(state) ? 'yes' : 'no', (v) => saveUniverse((s) => { s.meta.config.manualResults = v === 'yes'; }, { refresh: true }))),
       option('Lesiones', 'Los jugadores pueden lesionarse y perderse fechas. Los más grandes, los calentones y los que recién vuelven se lesionan más. Los jugadores únicos nunca.',
         configToggle(state, 'injuries', 'Lesiones'))),
     group('Federación',
@@ -172,7 +175,11 @@ function clubsTab(state) {
         configToggle(state, 'powers', 'Poderes de dios'))),
     group('Prensa',
       option('Eventos y noticias', 'La Tribuna: resultados, fichajes, figuras, lesiones, tribunas y todo lo que pasa en el universo.',
-        configToggle(state, 'pressEnabled', 'Sistema de eventos y noticias'))),
+        configToggle(state, 'pressEnabled', 'Sistema de eventos y noticias')),
+      option('Eventos de vestuario', 'Cada tanto un jugador plantea algo (una oferta, un aumento, la capitanía, un pibe de las inferiores…) y el club elige entre dos opciones con consecuencias reales. Esperan en el buzón de arriba. Nunca pasan en clubes de un solo jugador.',
+        select('Eventos de vestuario', Object.entries(EVENT_FREQUENCIES), eventFrequency(state), (v) => saveUniverse((s) => { s.meta.config.eventFrequency = v; }, { refresh: true }))),
+      option('Eventos automáticos', 'Sí: el juego elige solo, 50 % y 50 %, y lo anota en el vestuario. No: decidís vos; si no contestás en 3 fechas, el club elige la opción prudente.',
+        select('Eventos automáticos', [['no', 'No'], ['yes', 'Sí']], autoEvents(state) ? 'yes' : 'no', (v) => saveUniverse((s) => { s.meta.config.autoEvents = v === 'yes'; })))),
   ];
 }
 

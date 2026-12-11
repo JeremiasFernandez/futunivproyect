@@ -14,8 +14,27 @@ export const IMPORTANCE = [
   { level: 2, glory: 2, id: 'comun', label: 'Común', text: 'Una copa nacional o una liga de ascenso. Se festeja, pero no es la gloria.', fans: 20, prize: 0.6, mood: 0.75, bond: 0.75, match: 0.9, ecstasy: false },
   { level: 3, glory: 4, id: 'importante', label: 'Importante', text: 'La liga de primera. Ganarla es un gran logro.', fans: 30, prize: 1, mood: 1, bond: 1, match: 1, ecstasy: false },
   { level: 4, glory: 8, id: 'grande', label: 'Grande', text: 'Una copa internacional o un torneo de mucho peso: los hinchas lo recuerdan por años.', fans: 45, prize: 2, mood: 1.3, bond: 1.4, match: 1.15, ecstasy: false },
-  { level: 5, glory: 15, id: 'maxima', label: 'Máxima', text: 'La Libertadores de tu universo: ganarla lleva a la hinchada al Éxtasis.', fans: 65, prize: 4, mood: 1.6, bond: 2, match: 1.3, ecstasy: true },
+  { level: 5, glory: 15, id: 'maxima', label: 'Máxima', text: 'La copa más grande de tu universo: ganarla lleva a la hinchada al Éxtasis.', fans: 65, prize: 4, mood: 1.6, bond: 2, match: 1.3, ecstasy: true },
 ];
+
+// La descripción de cada nivel cambia según sea liga o copa (una liga "Grande" no es "una copa internacional").
+const KIND_TEXT = {
+  league: {
+    1: 'Una liga de verano o una liguita amistosa: alegra, pero nadie la festeja mucho.',
+    2: 'Una liga de ascenso. Se festeja, pero no es la gloria.',
+    3: 'La liga de primera. Ganarla es un gran logro.',
+    4: 'Una liga de mucho peso, como una superliga: los hinchas la recuerdan por años.',
+    5: 'La liga más grande de tu universo: ganarla lleva a la hinchada al Éxtasis.',
+  },
+  cup: {
+    1: 'Un torneo de verano o una copita: alegra, pero nadie lo festeja mucho.',
+    2: 'Una copa nacional. Se festeja, pero no es la gloria.',
+    3: 'Una copa importante. Ganarla es un gran logro.',
+    4: 'Una copa internacional o un torneo de mucho peso: los hinchas lo recuerdan por años.',
+    5: 'La copa más grande de tu universo: ganarla lleva a la hinchada al Éxtasis.',
+  },
+};
+export const importanceText = (level, kind) => (level ? KIND_TEXT[kind === 'league' ? 'league' : 'cup'][level] : null) ?? levelInfo(level).text;
 
 // Si nunca se eligió: las ligas de primera son Importantes; las de ascenso y las copas, Comunes.
 export function defaultImportance(state, comp) {

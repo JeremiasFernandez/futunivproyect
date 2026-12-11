@@ -48,6 +48,7 @@ export function seasonView(seasonId, tab) {
   const comp = state.competitions.get(season.competitionId);
   const matches = seasonMatches(state, season.id);
   const played = matches.filter((m) => m.result).length;
+  const total = expectedMatches(state, season, matches);
   const titles = seasonTitles(season);
 
   const origins = season.qualificationOrigins || [];
@@ -77,7 +78,7 @@ export function seasonView(seasonId, tab) {
       'div',
       { class: 'banner-stats' },
       h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Equipos'), h('span', { class: 'stat-value' }, season.participantIds.length)),
-      season.status !== 'setup' ? h('div', { class: 'stat stat-progress' }, h('span', { class: 'stat-label' }, 'Partidos jugados'), h('span', { class: 'stat-value' }, played, h('small', null, ` de ${matches.length}`)), h('div', { class: 'elo-track' }, h('div', { class: 'elo-fill', style: `--pct:${matches.length ? Math.max(3, Math.round((played / matches.length) * 100)) : 3}%` }))) : null,
+      season.status !== 'setup' ? h('div', { class: 'stat stat-progress' }, h('span', { class: 'stat-label' }, 'Partidos jugados'), h('span', { class: 'stat-value' }, played, h('small', null, ` de ${total}`)), h('div', { class: 'elo-track' }, h('div', { class: 'elo-fill', style: `--pct:${total ? Math.max(3, Math.round((played / total) * 100)) : 3}%` }))) : null,
       titles.map(title => {
         const team = state.teams.get(title.championId);
         return h('div', {class:'stat'}, h('span',{class:'stat-label'},title.tournament || 'Campeón'),
@@ -98,7 +99,7 @@ export function seasonView(seasonId, tab) {
   return universeShell({
     active: 'comps',
     content: [
-      banner, originPanel, slotsPanel,
+      banner, season.status === 'finished' ? waitingPanel(state, comp) : null, originPanel, slotsPanel,
       h('div', { class: 'tabs', role: 'tablist' }, tabs.map(([k, label]) => h('a', { class: `tab${current === k ? ' is-active' : ''}`, role: 'tab', 'aria-selected': current === k, href: `#/u/${uid}/season/${season.id}/${k}` }, label))),
       body,
       season.status==='active' && comp.kind==='league' ? remainingLeaguePanel(state,season,season.participantIds).panel : null,
@@ -522,6 +523,8 @@ function fixtureTab(state, season) {
   const round = summary?.date === sel ? summary.round : null;
   const played = list.filter((match) => match.result).length;
   const controls = canPlay ? h('div', { class: 'actions actions-wrap fixture-actions' }, playDay, list[0].stage === 'knockout' ? roundButton : null) : null;
+  // El resto de la ronda (las otras vueltas). Con una sola vuelta no hay nada más que mostrar.
+  const roundRest = round !== null ? matches.filter((m) => m.stage === 'knockout' && m.round === round && m.matchday !== sel) : [];
   const content = h('div', { class: 'fixture-content', id: `fixture-content-${sel}` },
     host, h('div', { class: 'fixture-games' },
       controls,
@@ -536,8 +539,8 @@ function fixtureTab(state, season) {
         ? emptyState('Fecha de desempate', (cur === null || cur > sel) ? 'La ronda se resolvió sin desempates.' : 'Solo se juega si alguna serie de la ronda termina empatada en el global.', null, 'pitch')
         : emptyState('Todavía no se conocen estos partidos', 'Se definen cuando terminen los cruces anteriores.', null, 'pitch'),
       context?.rows ? h('details', null, h('summary', null, context.tableTitle), context.summary, standingsTable(state, context.rows, {layout:'dynamic', form:context.form, previous:context.previous, routes:context.routes, qualify:context.showZones ? season.config.qualifyCount : 0, secondary:context.showZones && season.config.secondaryEnabled ? season.config.secondaryCount : 0, relegate:context.showZones ? season.config.relegateCount : 0})) : null,
-      round !== null ? h('section', { class: 'fixture-round-summary' }, h('h3', null, `Resultados completos · ${roundInfo(st, round).name}`),
-        h('div', { class: 'matches' }, matches.filter((m) => m.stage === 'knockout' && m.round === round && m.matchday !== sel).map((m) => matchCard(state, season, m)))) : null,
+      roundRest.length ? h('section', { class: 'fixture-round-summary' }, h('h3', null, `Resultados completos · ${roundInfo(st, round).name}`),
+        h('div', { class: 'matches' }, roundRest.map((m) => matchCard(state, season, m)))) : null,
     ));
   return h(
     'section',
@@ -574,4 +577,33 @@ async function changeYear(season) {
     onSubmit: () => app.session.run((s) => setSeasonYear(s, season.id, input.value)),
   });
   if (ok) app.refresh();
+}
+
+// Partidos que tendrá la temporada. En las copas, los cruces de rondas futuras todavía no tienen partidos:
+// se cuentan por sus vueltas (los pases directos no suman). Un desempate extra no se puede saber de antemano.
+function expectedMatches(state, season, matches) {
+  if (season.structure?.kind !== 'knockout') return matches.length;
+  let total = matches.filter((m) => !m.tieId).length;
+  const groups = season.config?.groups > 0;
+  for (const tie of state.ties.values()) {
+    if (tie.seasonId !== season.id) continue;
+    const created = matches.filter((m) => m.tieId === tie.id).length;
+    if (created) total += created;
+    else if (!(tie.bye || (tie.round === 0 && !groups && (!tie.a || !tie.b)))) total += tie.legs ?? 1;
+  }
+  return Math.max(total, matches.length);
+}
+
+// Al terminar una temporada: las otras competiciones que ya tienen su temporada armada y esperan arrancar
+// (por ejemplo, la copa de "Liga y Copa"). Sin esto, nadie avisaba que la copa estaba esperando.
+function waitingPanel(state, comp) {
+  const uid = state.meta.id;
+  const waiting = activeCompetitions(state).filter((c) => c.id !== comp.id)
+    .map((c) => ({ c, s: openSeasonOf(state, c.id) })).filter(({ s }) => s?.status === 'setup');
+  if (!waiting.length) return null;
+  return h('section', { class: 'callout callout-ok waiting-comps', role: 'status' },
+    h('strong', null, waiting.length === 1 ? `🏆 ${waiting[0].c.name} te espera` : '🏆 Hay competiciones esperando'),
+    h('p', null, waiting.length === 1 ? `La ${waiting[0].s.label} está armada y lista para arrancar.` : 'Estas temporadas están armadas y listas para arrancar:'),
+    h('div', { class: 'actions actions-wrap' }, waiting.map(({ c, s }) =>
+      h('a', { class: 'btn btn-small btn-primary', href: `#/u/${uid}/season/${s.id}` }, icon('play', 16), `Ir a ${c.name}`))));
 }

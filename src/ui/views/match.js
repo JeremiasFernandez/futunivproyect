@@ -6,7 +6,8 @@ import { emptyState, crest, link, tierBadge, showElo } from '../components.js';
 import { matchLabel } from '../compParts.js';
 import { icon } from '../icons.js';
 import { currentMatchday } from '../../core/compQueries.js';
-import { simulateMatch } from '../../core/simulation.js';
+import { simulateMatch, manualResults } from '../../core/simulation.js';
+import { openManualResult } from '../manualResult.js';
 import { runBroadcast } from '../broadcast.js';
 import { pinFixtureDate } from '../fixtureDate.js';
 import { statNumber } from '../statsParts.js';
@@ -110,12 +111,17 @@ export function matchView(id) {
       onFinish: () => app.refresh().then(() => document.getElementById('match-heading')?.focus({ preventScroll: true })),
     });
   } }, icon('play', 20), 'Simular partido');
+  const manual = manualResults(state) ? h('button', { class: 'btn btn-lg', type: 'button', onclick: () => {
+    pinFixtureDate(state.meta.id, season.id, match.matchday);
+    openManualResult(id, { onDone: () => app.refresh() });
+  } }, icon('edit', 20), 'Cargar resultado') : null;
   const back = h('a', { class: 'text-link hero-back', href: `#/u/${state.meta.id}/season/${season.id}/fixture`,
     onclick: () => pinFixtureDate(state.meta.id, season.id, match.matchday) }, '‹ Volver al fixture');
   const badges = [derbyBadge(state, match), match.neutral ? h('span', { class: 'chip chip-neutral' }, 'Cancha neutral') : null,
     result ? qualityBadge(state, match, { size: 'md', label: true }) : null,
+    report?.manual ? h('span', { class: 'chip', title: 'El resultado se cargó a mano' }, '✍️ Cargado a mano') : null,
     Number.isFinite(report?.attendance) ? h('span', { class: 'chip hero-crowd' }, '👥 ', statNumber(report.attendance)) : null].filter(Boolean);
-  const actions = canPlay ? h('div', { class: 'match-detail-play' }, play)
+  const actions = canPlay ? h('div', { class: 'match-detail-play' }, play, manual)
     : !result ? h('p', { class: 'muted hero-note' }, 'Disponible cuando sea la fecha actual.')
     : !report ? h('p', { class: 'muted hero-note' }, 'Este resultado se registró sin un informe de simulación.') : null;
   const hero = scoreHero(state, match, { label, compName: [comp?.name, season.label].filter(Boolean).join(' · '), story, host, actions, extras: { back, badges } });

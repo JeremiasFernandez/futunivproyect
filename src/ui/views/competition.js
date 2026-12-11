@@ -1,7 +1,7 @@
 import { yearOf } from '../../core/years.js';
 import { TITLE_MODES, seasonTitles } from '../../core/titles.js';
 import { prestigeOf } from '../../core/prestige.js';
-import { IMPORTANCE, importanceOf, setImportance } from '../../core/importance.js';
+import { IMPORTANCE, importanceOf, setImportance, importanceText } from '../../core/importance.js';
 import { formModal, field } from '../dom.js';
 import { h, confirmDialog } from '../dom.js';
 import { app } from '../app-context.js';
@@ -121,8 +121,8 @@ function importancePicker(state, comp) {
     h('div', { class: 'imp-picker-head' }, h('small', null, 'Importancia'), h('strong', null, imp.label),
       h('div', { class: 'imp-stars-row', role: 'radiogroup', 'aria-label': 'Importancia de la competición' }, IMPORTANCE.map((l) =>
         h('button', { type: 'button', role: 'radio', class: `imp-star${l.level <= imp.level ? ' is-on' : ''}`, 'aria-checked': String(l.level === imp.level),
-          title: `${l.label}: ${l.text}`, disabled: !!comp.archived, onclick: () => set(l.level) }, '★')))),
-    h('p', null, imp.text),
+          title: `${l.label}: ${importanceText(l.level, comp.kind)}`, disabled: !!comp.archived, onclick: () => set(l.level) }, '★')))),
+    h('p', null, importanceText(imp.level, comp.kind)),
     h('dl', { class: 'imp-effects' },
       h('div', null, h('dt', null, 'Festejo del título'), h('dd', null, imp.ecstasy ? 'Éxtasis' : `+${imp.fans} de humor`)),
       h('div', null, h('dt', null, 'Premio'), h('dd', null, `×${imp.prize.toLocaleString('es-AR')}`)),

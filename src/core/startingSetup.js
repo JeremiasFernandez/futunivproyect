@@ -23,6 +23,7 @@ export function startingSetup(raw) {
   for(const person of data.persons){
     if(progressed && person.elo!=null)person.elo=DEFAULT_ELO;
     if(person.initialCoachElo!=null)person.coachElo=person.initialCoachElo;
+    if(person.life) resetLife(person.life);
   }
   data.stints=data.stints.filter(s=>s.toSeq==null && people.has(s.personId) && teamIds.has(s.teamId));
   for(const stint of data.stints){
@@ -44,6 +45,13 @@ export function startingSetup(raw) {
   data.seasons=seasons;
   data.matches=[];data.ties=[];data.transfers=[];
   return data;
+}
+
+// Sin partidos jugados, la vida del jugador arranca de cero: se conservan rasgos, edad, ánimo y vínculos,
+// pero no los partidos, goles, hitos ni lesiones de la partida de la que salió la plantilla.
+function resetLife(life){
+  Object.assign(life,{notes:[],bench:0,apps:0,goals:0,assists:0,titles:0,derbyGoals:0,milestones:[],aged:[],lastSeq:-1});
+  for(const key of ['agedYear','injury','spell','feud','debt']) delete life[key];
 }
 
 export function captureStartingSetup(state) {

@@ -81,7 +81,7 @@ export function teamView(teamId, tab) {
     h('a', { class: `tab${current === 'history' ? ' is-active' : ''}`, role: 'tab', 'aria-selected': String(current === 'history'), href: `#/u/${uid}/team/${team.id}/history` }, 'Historia'),
   );
 
-  return universeShell({ active: 'teams', content: [banner, derbyWeekStrip(state, team), tabs, current === 'summary' ? clubCoaches(state,team) : null, current === 'members' ? membersTab(state, team) :
+  return universeShell({ active: 'teams', content: [banner, derbyWeekStrip(state, team), tabs, current === 'summary' && !team.soloPlayerId ? clubCoaches(state,team) : null, current === 'members' ? membersTab(state, team) :
     current==='derbies'?derbies(state,team):current === 'history' ? [teamCareerPanel(state, team.id), teamYearMatches(state, team)] : [identityPanel(state, team), presidentPanel(state, team), fansPanel(state, team), economyPanel(state, team), summaryTab(state, team)]] });
 }
 

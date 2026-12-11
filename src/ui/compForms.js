@@ -1,5 +1,5 @@
 import { QUALIFICATION_SCOPES } from '../core/qualification.js';
-import { IMPORTANCE, NO_TITLE, importanceOf, setImportance, stars, levelInfo } from '../core/importance.js';
+import { IMPORTANCE, NO_TITLE, importanceOf, setImportance, stars, levelInfo, importanceText } from '../core/importance.js';
 import { TITLE_MODES } from '../core/titles.js';
 import { h, field, formModal, toast } from './dom.js';
 import { app } from './app-context.js';
@@ -460,7 +460,7 @@ export async function openCompetitionForm({ competition = null, kind = null } = 
   const importanceHint = h('span', { class: 'field-hint' });
   const syncImportance = () => {
     const l = levelInfo(Number(importance.value));
-    importanceHint.textContent = l.level ? `${l.text} Define cuánto se festeja un título, el premio y el peso de cada partido.` : `${l.text} El campeón queda en la historia de la copa, pero no suma a su vitrina.`;
+    importanceHint.textContent = l.level ? `${importanceText(l.level, k)} Define cuánto se festeja un título, el premio y el peso de cada partido.` : `${l.text} El campeón queda en la historia de la copa, pero no suma a su vitrina.`;
     cf.setCupLevel?.(l.level);
   };
   importance.addEventListener('change', syncImportance); syncImportance();

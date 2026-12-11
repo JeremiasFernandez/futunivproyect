@@ -32,12 +32,18 @@ export function teamsView() {
     const great=viewState.sort==='level'||viewState.sort==='levels';
     return teams.sort((a,b)=>viewState.sort==='name'?a.name.localeCompare(b.name,'es'):great?greatnessScoreOf(state,b.id)-greatnessScoreOf(state,a.id)||b.elo-a.elo||a.name.localeCompare(b.name,'es'):b.elo-a.elo||a.name.localeCompare(b.name,'es'));
   }
+  // "Jugador único" en vez de "1 jugador · 1 miembro"; los miembros solo se cuentan si hay más que jugadores.
+  function squadLine(t,players,members){
+    if(t.soloPlayerId) return 'Jugador único';
+    const base=`${players} ${players===1?'jugador':'jugadores'}`;
+    return members>players?`${base} · ${members} ${members===1?'miembro':'miembros'}`:base;
+  }
   function card(t,i,compact=false){
     const m=membersOf(state,t.id),players=m.filter(p=>isPlayerRole(p.role)).length,tier=tierOf(state,t.id),great=greatnessOf(state,t.id);
     return h('article',{class:'organized-team'+(compact?' list-team':'') ,draggable:viewState.sort==='folders'?'true':'false',ondragstart:e=>{e.dataTransfer.setData('text/plain',t.id);e.dataTransfer.effectAllowed='copy';}},
       h('a',{class:`card team-card tile glow-${tier||'none'}`,href:`#/u/${uid}/team/${t.id}`,style:`--i:${Math.min(i,14)}`},
         h('div',{class:'tile-top'},tierBadge(tier),draftBadge(state,t.id),t.fans?h('span',{class:'tile-fans',title:'Hinchada '+teamFanLevel(t).label},teamFanLevel(t).emoji):null),crest(state,t,compact?'sm':'lg'),h('h3',{class:'team-card-name'},t.name),
-        h('p',{class:'muted small'},`${players} ${players===1?'jugador':'jugadores'} · ${m.length} ${m.length===1?'miembro':'miembros'}`),eloBar(t.elo,{level:great})),
+        h('p',{class:'muted small'},squadLine(t,players,m.length)),eloBar(t.elo,{level:great})),
       h('div',{class:'club-actions'},favoriteButton(t),viewState.sort==='folders'?h('label',{class:'club-select'},h('input',{type:'checkbox',checked:viewState.selected.has(t.id),onchange:e=>{e.target.checked?viewState.selected.add(t.id):viewState.selected.delete(t.id);draw();}}),'Seleccionar'):null,
         viewState.sort==='folders'
           ? h('button',{type:'button',class:'btn btn-small',onclick:async()=>{

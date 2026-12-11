@@ -7,6 +7,7 @@ import { openSettings } from './settings.js';
 import { pendingRequests } from '../core/decisions.js';
 import { pendingRenewals } from '../core/coaches.js';
 import { veteransWaiting } from '../core/lives.js';
+import { inboxButton } from './inbox.js';
 
 // [clave, nombre, ícono, nombre corto para la barra inferior del celular]
 const NAV = [
@@ -21,7 +22,7 @@ document.addEventListener('pointerdown', (event) => {
 });
 
 function transferNav(uid, active,press=false,requests=0) {
-  const items=press?[['events','Eventos'],['news','Noticias'],['favs','⭐ Favoritos'],['powers','✨ Poderes']]:[['transfers','Transferencias'],['free','Agentes libres'],['coaches','DT'],['requests',requests?`Pedidos (${requests})`:'Pedidos']];
+  const items=press?[['events','Vestuario'],['news','Noticias'],['favs','⭐ Favoritos'],['powers','✨ Poderes']]:[['transfers','Transferencias'],['free','Agentes libres'],['coaches','DT'],['requests',requests?`Pedidos (${requests})`:'Pedidos']];
   const trigger = h('summary', { class: `nav-link${items.some(([key])=>key===active) ? ' is-active' : ''}` },
     icon(press?'list':'transfer', 22), !press && requests ? h('span',{class:'nav-dot',title:`${requests} pedidos pendientes`}) : null, h('span', {class:'lbl-long'}, press?'Eventos':'Transferencias'), h('span',{class:'lbl-short'},press?'Eventos':'Mercado'), icon('chevron', 14));
   const dropdown = h('details', { class: 'nav-transfers', onkeydown: (event) => {
@@ -90,7 +91,7 @@ export function universeShell({ active, content }) {
         { class: 'hud-row' },
         backButton(uid, active), logo({ small: true }),
         h('div', { class: 'hud-universe' }, h('span', { class: 'hud-label' }, 'Universo'), h('strong', { class: 'universe-name' }, session.state.meta.name),h('small', {class:'hud-prestige'},'Federación · '+prestigeOf(session.state).toLocaleString('es-AR')+' %')),
-        h('div', { class: 'hud-right' }, statusEl, settingsButton(), h('a', { class: 'btn btn-small btn-ghost', href: '#/' }, 'Cambiar de universo')),
+        h('div', { class: 'hud-right' }, statusEl, inboxButton(session), settingsButton(), h('a', { class: 'btn btn-small btn-ghost', href: '#/' }, 'Cambiar de universo')),
       ),
     ),
     h('nav', { class: 'nav', 'aria-label': 'Secciones' },

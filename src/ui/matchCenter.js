@@ -174,7 +174,7 @@ export function heroPlayerCard(state, report) {
       personFace(state, p, 'xl'),
       h('div', { class: 'mvp-text' },
         h('strong', { class: 'mvp-name' }, p.name),
-        h('small', null, `${ROLE_SHORT[p.role] ?? ''} · ${side.name}`),
+        h('small', null, state.teams.get(side.teamId)?.soloPlayerId === p.id ? 'Jugador único' : `${ROLE_SHORT[p.role] ?? ''} · ${side.name}`),
         h('div', { class: 'mvp-facts' }, facts.map(([n, l]) => h('span', null, h('b', null, n), h('small', null, l))))),
       ratingBubble(p.rating, { size: 'xl' })));
 }

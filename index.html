@@ -3183,7 +3183,7 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 /* ---------- Sección Plantillas ---------- */
 .tpl-page { max-width: 1180px; }
 .tpl-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-.tpl-github { display: inline-flex; align-items: center; gap: 8px; }
+.tpl-github { display: inline-flex; align-items: center; justify-content: center; padding: 8px 12px; }
 .tpl-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; margin: 6px 0 12px; }
 .tpl-tab { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); color: var(--text-2); font-weight: 700; cursor: pointer; }
 .tpl-tab.is-on { background: var(--yellow); color: #0b1430; border-color: var(--yellow); }
@@ -3243,6 +3243,42 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 .tpl-emblem-text { display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); font-size: 0.7rem; font-weight: 800; color: var(--text-2); }
 .tpl-detail-cover { aspect-ratio: auto; height: clamp(150px, 32vh, 260px); }
 @media (max-width: 600px) { .tpl-tabs { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; } .tpl-tab { justify-content: center; } }
+
+/* Buzón del vestuario */
+.inbox-btn { position: relative; color: var(--text-2); }
+.inbox-btn:hover svg { transform: none; }
+.inbox-btn.has-pending { color: var(--yellow); border-color: var(--yellow); }
+.inbox-count:empty { display: none; }
+.inbox-count { position: absolute; top: -7px; right: -7px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--yellow); color: #0b1430; font-size: .72rem; font-weight: 800; line-height: 19px; text-align: center; box-shadow: 0 0 0 2px #0b1430; }
+.press-choices .btn { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; height: auto; padding-top: 7px; padding-bottom: 7px; text-align: left; }
+.press-choice-hint { font-family: var(--font-body, inherit); font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; font-size: .78rem; opacity: .85; }
+.event-how { margin: 4px 0; font-size: .88rem; color: var(--text-2); }
+
+/* Cargar resultado a mano */
+.manual-result { display: grid; gap: 14px; }
+.mr-score { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.mr-main { gap: 12px; }
+.mr-team { display: flex; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0; font-size: 1.05rem; }
+.mr-team b { overflow-wrap: anywhere; }
+.mr-away { justify-content: flex-end; text-align: right; }
+.mr-num { width: 4.2em; text-align: center; font-size: 1.6rem; font-weight: 800; padding: 6px 4px; }
+.mr-pens .mr-num { font-size: 1.2rem; width: 3.6em; }
+.mr-dash { font-size: 1.6rem; }
+.mr-pens, .mr-scorers { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px 14px; margin: 0; }
+.mr-pens legend, .mr-scorers legend { padding: 0 6px; font-weight: 800; }
+.mr-scorers-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.mr-scorers-col { display: grid; gap: 6px; align-content: start; }
+.mr-scorers-col select { width: 100%; }
+@media (max-width: 560px) {
+  .mr-main { display: grid; grid-template-columns: 1fr auto auto auto 1fr; }
+  .mr-team { flex-direction: column; font-size: .9rem; text-align: center; }
+  .mr-away { flex-direction: column-reverse; text-align: center; }
+  .mr-num { width: 3.2em; font-size: 1.35rem; }
+  .mr-scorers-grid { grid-template-columns: 1fr; }
+}
+
+.waiting-comps { display: grid; gap: 6px; margin: 12px 0; }
+.waiting-comps p { margin: 0; }
 
 </style>
 </head>
@@ -3576,6 +3612,7 @@ const PATHS = {
   back: ['M15 5l-7 7 7 7'],
   pitch: ['M3 5h18v14H3z', 'M12 5v14', 'M12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z'],
   list: ['M8 6h13M8 12h13M8 18h13', 'M3 6h.01M3 12h.01M3 18h.01'],
+  inbox: ['M3 13l3-8h12l3 8', 'M3 13v6h18v-6', 'M3 13h5l1 3h6l1-3h5'],
   star: ['M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6L12 16.8 6.7 19.6l1.1-6L3.4 9.4l6-.8z'],
   edit: ['M4 20h4L19 9l-4-4L4 16v4z', 'M13.5 6.5l4 4'],
   trash: ['M4 7h16M10 11v6M14 11v6', 'M6 7l1 13h10l1-13M9 7V4h6v3'],
@@ -3828,8 +3865,27 @@ const IMPORTANCE = [
   { level: 2, glory: 2, id: 'comun', label: 'Común', text: 'Una copa nacional o una liga de ascenso. Se festeja, pero no es la gloria.', fans: 20, prize: 0.6, mood: 0.75, bond: 0.75, match: 0.9, ecstasy: false },
   { level: 3, glory: 4, id: 'importante', label: 'Importante', text: 'La liga de primera. Ganarla es un gran logro.', fans: 30, prize: 1, mood: 1, bond: 1, match: 1, ecstasy: false },
   { level: 4, glory: 8, id: 'grande', label: 'Grande', text: 'Una copa internacional o un torneo de mucho peso: los hinchas lo recuerdan por años.', fans: 45, prize: 2, mood: 1.3, bond: 1.4, match: 1.15, ecstasy: false },
-  { level: 5, glory: 15, id: 'maxima', label: 'Máxima', text: 'La Libertadores de tu universo: ganarla lleva a la hinchada al Éxtasis.', fans: 65, prize: 4, mood: 1.6, bond: 2, match: 1.3, ecstasy: true },
+  { level: 5, glory: 15, id: 'maxima', label: 'Máxima', text: 'La copa más grande de tu universo: ganarla lleva a la hinchada al Éxtasis.', fans: 65, prize: 4, mood: 1.6, bond: 2, match: 1.3, ecstasy: true },
 ];
+
+// La descripción de cada nivel cambia según sea liga o copa (una liga "Grande" no es "una copa internacional").
+const KIND_TEXT = {
+  league: {
+    1: 'Una liga de verano o una liguita amistosa: alegra, pero nadie la festeja mucho.',
+    2: 'Una liga de ascenso. Se festeja, pero no es la gloria.',
+    3: 'La liga de primera. Ganarla es un gran logro.',
+    4: 'Una liga de mucho peso, como una superliga: los hinchas la recuerdan por años.',
+    5: 'La liga más grande de tu universo: ganarla lleva a la hinchada al Éxtasis.',
+  },
+  cup: {
+    1: 'Un torneo de verano o una copita: alegra, pero nadie lo festeja mucho.',
+    2: 'Una copa nacional. Se festeja, pero no es la gloria.',
+    3: 'Una copa importante. Ganarla es un gran logro.',
+    4: 'Una copa internacional o un torneo de mucho peso: los hinchas lo recuerdan por años.',
+    5: 'La copa más grande de tu universo: ganarla lleva a la hinchada al Éxtasis.',
+  },
+};
+const importanceText = (level, kind) => (level ? KIND_TEXT[kind === 'league' ? 'league' : 'cup'][level] : null) ?? levelInfo(level).text;
 
 // Si nunca se eligió: las ligas de primera son Importantes; las de ascenso y las copas, Comunes.
 function defaultImportance(state, comp) {
@@ -3885,7 +3941,7 @@ function titlesByLevel(state, titles) {
   return [...counts].sort((a, b) => b[0] - a[0]).map(([level, count]) => ({ imp: levelInfo(level), count }));
 }
 
-return { NO_TITLE: NO_TITLE, IMPORTANCE: IMPORTANCE, defaultImportance: defaultImportance, levelInfo: levelInfo, importanceOf: importanceOf, titleImportance: titleImportance, thirdPlaceLevel: thirdPlaceLevel, setImportance: setImportance, stars: stars, gloryOf: gloryOf, titlesByLevel: titlesByLevel };
+return { NO_TITLE: NO_TITLE, IMPORTANCE: IMPORTANCE, importanceText: importanceText, defaultImportance: defaultImportance, levelInfo: levelInfo, importanceOf: importanceOf, titleImportance: titleImportance, thirdPlaceLevel: thirdPlaceLevel, setImportance: setImportance, stars: stars, gloryOf: gloryOf, titlesByLevel: titlesByLevel };
 };
 __defs["core/titles.js"] = function () {
 const { importanceOf, thirdPlaceLevel } = __req("core/importance.js");
@@ -3932,7 +3988,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.22.0';
+const APP_VERSION = '0.23.0';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -10010,6 +10066,7 @@ function startingSetup(raw) {
   for(const person of data.persons){
     if(progressed && person.elo!=null)person.elo=DEFAULT_ELO;
     if(person.initialCoachElo!=null)person.coachElo=person.initialCoachElo;
+    if(person.life) resetLife(person.life);
   }
   data.stints=data.stints.filter(s=>s.toSeq==null && people.has(s.personId) && teamIds.has(s.teamId));
   for(const stint of data.stints){
@@ -10031,6 +10088,13 @@ function startingSetup(raw) {
   data.seasons=seasons;
   data.matches=[];data.ties=[];data.transfers=[];
   return data;
+}
+
+// Sin partidos jugados, la vida del jugador arranca de cero: se conservan rasgos, edad, ánimo y vínculos,
+// pero no los partidos, goles, hitos ni lesiones de la partida de la que salió la plantilla.
+function resetLife(life){
+  Object.assign(life,{notes:[],bench:0,apps:0,goals:0,assists:0,titles:0,derbyGoals:0,milestones:[],aged:[],lastSeq:-1});
+  for(const key of ['agedYear','injury','spell','feud','debt']) delete life[key];
 }
 
 function captureStartingSetup(state) {
@@ -10079,96 +10143,220 @@ const { isPlayerRole,isCoach } = __req("core/constants.js");
 const { movePerson } = __req("core/transfers.js");
 const { updatePerson } = __req("core/people.js");
 const { DomainError } = __req("core/errors.js");
+const { lifeOf, shiftMood, bondIndex } = __req("core/lives.js");
+const { shiftFans } = __req("core/fans.js");
+const { economyEnabled, playerValue, canAfford, bookClub, money } = __req("core/economy.js");
+const { promoteYouth } = __req("core/decisions.js");
 
-const stories=[
- ['market','Dos llamados al representante','quiere escuchar las propuestas que llegaron al club.'],
- ['release','Un lugar en el mercado','pide el pase libre para buscar otro proyecto.'],
- ['position','Una prueba por la banda','quiere probar otra posición en la cancha.'],
- ['captain','¿Quién lleva la cinta?','pide la capitanía antes de la próxima fecha.'],
- ['return','Una puerta que vuelve a abrirse','tiene la oportunidad de volver a un club de su carrera.'],
- ['voice','La voz del vestuario','se ofrece para hablar en nombre del plantel.'],
- ['academy','De la cancha al semillero','propone una jornada con las inferiores.'],
- ['press','La pregunta incómoda','quiere hablar en conferencia sobre el clima del vestuario.'],
- ['fans','Una práctica a puertas abiertas','propone invitar a la hinchada al entrenamiento.'],
- ['derby','Palabra de clásico','quiere enviar un mensaje a la hinchada sobre su clásico rival.']
-];
-const option=(label,action='story',value=null)=>({label,action,value});
-const narrative={
- voice:['Darle la palabra','Elegir una vocería compartida'],academy:['Organizar una clínica','Armar una charla con los juveniles'],
- press:['Convocar a la prensa','Resolverlo en el vestuario'],fans:['Abrir la práctica','Organizar un encuentro después'],
- derby:['Respaldar un mensaje de confianza','Pedirle un saludo al rival']
-};
-function generate(state,desk,rng,key) {
-  const pending=desk.events.filter(e=>!e.answer);
-  if(pending.length>=3) return;
-  const teams=[...state.teams.values()].filter(t=>!t.archived);
-  const recent=desk.events.slice(-3);
-  const shuffled=items=>items.map(item=>({item,n:rng.next()})).sort((a,b)=>a.n-b.n).map(x=>x.item);
-  for(const team of shuffled(teams).sort((a,b)=>recent.filter(e=>e.teamId===a.id).length-recent.filter(e=>e.teamId===b.id).length)){
-    const players=shuffled(membersOf(state,team.id).filter(p=>isPlayerRole(p.role)&&!isCoach(p)&&!pending.some(e=>e.personId===p.id)));
-    for(const p of players){
-      const mobile=!team.soloPlayerId&&!incompleteAfterLeaving(state,p.id);
-      const targets=shuffled(teams.filter(t=>t!==team&&!t.soloPlayerId&&!squadFull(state,t.id))).slice(0,2);
-      const priorClub=(state.index().stintsByPerson.get(p.id)??[]).slice().reverse()
-        .map(st=>state.teams.get(st.teamId)).find(t=>t&&!t.archived&&!t.soloPlayerId&&t.id!==team.id&&!squadFull(state,t.id));
-      const kinds=stories.filter(([k])=> k==='return'?mobile&&priorClub:k==='captain'?team.captainStint!==activeStintOf(state,p.id).id:k==='market'?mobile&&targets.length:k==='release'?mobile:k==='position'?p.role!=='arquero':k==='derby'?team.principalId:true);
-      const [kind,title,lead]=shuffled(kinds).sort((a,b)=>recent.filter(e=>e.kind===a[0]).length-recent.filter(e=>e.kind===b[0]).length)[0];
-      let choices;
-      if(kind==='captain') choices=[option('Entregarle la cinta','captain'),option('Postergar la elección')];
-      else if(kind==='return') choices=[option('Volver a '+priorClub.name,'move',priorClub.id),option('Seguir en '+team.name)];
-      else if(kind==='market') choices=[...targets.map(t=>option('Fichar por '+t.name,'move',t.id)),option('Rechazar las ofertas')];
-      else if(kind==='release') choices=[option('Conceder el pase libre','move'),option('Acordar su continuidad')];
-      else if(kind==='position'){const role=p.role==='delantero'?'mediocampista':'delantero';choices=[option('Probar como '+role,'position',role),option('Mantener su posición')];}
-      else choices=narrative[kind].map(label=>option(label));
-      desk.events.push({key,teamId:team.id,personId:p.id,stintId:activeStintOf(state,p.id).id,kind,title,
-        body:p.name+', de '+team.name+', '+lead,choices,date:Date.now()});return;
+// ---------- Eventos de vestuario ----------
+// Cada tanto, un jugador de un club plantea algo y el club decide entre dos opciones.
+// Toda opción tiene consecuencias reales (pase, capitanía, ánimo, hinchada, plata o un juvenil nuevo)
+// y el botón las anticipa. Los eventos esperan en el buzón; si nadie contesta en 3 fechas, el club
+// elige la opción prudente. Con "Eventos automáticos", el juego elige al instante (50 % y 50 %).
+
+const EVENT_FREQUENCIES = { off: 'Apagados', low: 'Pocos', normal: 'Normal' };
+const eventFrequency = (state) => state.meta.config.eventFrequency ?? 'normal';
+const autoEvents = (state) => state.meta.config.autoEvents === true;
+const eventsEnabled = (state) => state.meta.config.pressEnabled !== false && eventFrequency(state) !== 'off';
+const pendingEvents = (state) => (state.meta.newsroom?.events ?? []).filter((e) => !e.answer);
+
+const MAX_PENDING = 3;   // más que esto en el buzón no se generan
+const PER_SEASON = 2;    // eventos por club en una misma temporada
+const PATIENCE = 3;      // fechas que espera una decisión antes de que el club elija solo
+const KEEP = 150;        // eventos resueltos que se guardan en el archivo
+const GAP = { low: [5, 4], normal: [2, 3] }; // fechas entre eventos: mínimo + al azar
+
+const round = (n) => Math.max(1000, Math.round(n / 1000) * 1000);
+const choice = (label, effects, hint) => ({ label, effects, hint });
+
+// Las opciones de cada evento. La segunda es siempre la prudente: la que elige el club si nadie contesta.
+function buildEvent(state, kind, p, team, extra) {
+  const eco = economyEnabled(state);
+  const value = playerValue(state, p, { team });
+  const life = lifeOf(state, p);
+  const idol = bondIndex(life.bonds[team.id] ?? 0) >= 4;
+  switch (kind) {
+    case 'market': {
+      const fee = eco ? round(value) : 0;
+      return { title: 'Llegó una oferta', body: eco ? `${extra.name} ofrece ${money(fee)} por ${p.name}, de ${team.name}.` : `${extra.name} quiere fichar a ${p.name}, de ${team.name}.`,
+        choices: [choice(`Venderlo a ${extra.name}`, { move: extra.id }, [eco ? `💰 ${money(fee)}` : '👋 se va', idol ? '😠 la hinchada lo quiere' : null]),
+          choice('Rechazar la oferta', { mood: -12 }, ['😤 se enoja'])] };
     }
+    case 'release':
+      return { title: 'Pide el pase libre', body: `${p.name} pide el pase libre para irse de ${team.name}.`,
+        choices: [choice('Darle el pase libre', { move: null }, ['👋 se va gratis', idol ? '😠 la hinchada lo quiere' : null]),
+          choice('Retenerlo', { mood: -18 }, ['😤 ánimo por el piso'])] };
+    case 'return':
+      return { title: 'Quiere volver', body: `${p.name} quiere volver a ${extra.name}, un club de su carrera.`,
+        choices: [choice(`Venderlo a ${extra.name}`, { move: extra.id }, [eco ? `💰 ${money(round(value))}` : '👋 se va', idol ? '😠 la hinchada lo quiere' : null]),
+          choice('Que se quede', { mood: -10 }, ['😤 se enoja'])] };
+    case 'captain':
+      return { title: 'Pide la capitanía', body: `${p.name} pide la cinta de capitán de ${team.name}.`,
+        choices: [choice('Darle la cinta', { captain: true, mood: 12 }, ['©️ capitán', '🙂 contento', extra ? `😤 ${extra.name} la pierde` : null]),
+          choice('Negársela', { mood: -10 }, ['😤 se enoja'])] };
+    case 'raise': {
+      const amount = round(value * 0.08);
+      return { title: 'Pide un aumento', body: `${p.name} pide un aumento de ${money(amount)} para seguir contento en ${team.name}.`,
+        choices: [choice('Pagarle el aumento', { money: -amount, mood: 15 }, [`💸 ${money(amount)}`, '🙂 contento']),
+          choice('Negárselo', { mood: -15 }, ['😤 ánimo por el piso', '🚪 más ganas de irse'])] };
+    }
+    case 'press': {
+      const fine = eco ? round(value * 0.03) : 0;
+      return { title: 'Habló de más', body: `${p.name} criticó al club en la conferencia de prensa y la hinchada de ${team.name} quedó dividida.`,
+        choices: [choice('Bancarlo en público', { mood: 10, fans: -6 }, ['🙂 contento', '😠 hinchada']),
+          choice('Multarlo', { mood: -12, money: fine }, [eco ? `💰 ${money(fine)}` : null, '😤 se enoja'])] };
+    }
+    case 'derby':
+      return { title: 'Mensaje picante', body: `${p.name} quiere mandarle un mensaje picante a ${extra.name} antes del próximo clásico.`,
+        choices: [choice('Respaldarlo', { mood: 6, fans: 8, rivalFans: -6, rivalId: extra.id }, ['📣 hinchada', `😠 ${extra.name}`]),
+          choice('Pedirle calma', { mood: -4 }, ['😐 un poco molesto'])] };
+    case 'practice': {
+      const cost = eco ? round(value * 0.02) : 0;
+      return { title: 'Práctica a puertas abiertas', body: `${p.name} propone abrir el entrenamiento de ${team.name} a la hinchada.`,
+        choices: [choice('Abrir la práctica', { fans: 7, money: -cost }, ['📣 hinchada', eco ? `💸 ${money(cost)}` : null]),
+          choice('Entrenar a puertas cerradas', {}, ['sin cambios'])] };
+    }
+    case 'academy':
+      return { title: 'Un pibe pide pista', body: `${p.name} vio a un pibe de las inferiores de ${team.name} y pide que lo suban a primera.`,
+        choices: [choice('Subirlo al plantel', { youth: true, mood: 5 }, ['🌱 juvenil nuevo']),
+          choice('Que siga en inferiores', {}, ['sin cambios'])] };
   }
+  return null;
 }
 
-function resolveEvent(state,key,index) {
+function generate(state,desk,rng,key,season) {
+  if(pendingEvents(state).length>=MAX_PENDING) return null;
+  const teams=[...state.teams.values()].filter(t=>!t.archived&&!t.soloPlayerId);
+  const recent=desk.events.slice(-4);
+  const busy=t=>desk.events.filter(e=>e.seasonId===season.id&&e.teamId===t.id).length>=PER_SEASON;
+  const eco=economyEnabled(state);
+  const pending=pendingEvents(state);
+  for(const team of rng.shuffle(teams).filter(t=>!busy(t)).sort((a,b)=>recent.filter(e=>e.teamId===a.id).length-recent.filter(e=>e.teamId===b.id).length)){
+    const players=rng.shuffle(membersOf(state,team.id).filter(p=>isPlayerRole(p.role)&&!isCoach(p)&&!pending.some(e=>e.personId===p.id)));
+    for(const p of players){
+      const stint=activeStintOf(state,p.id);
+      if(!stint) continue;
+      const mobile=!incompleteAfterLeaving(state,p.id);
+      const value=playerValue(state,p,{team});
+      const buyer=rng.shuffle(teams.filter(t=>t!==team&&!squadFull(state,t.id)&&canAfford(state,t,value)))[0];
+      const prior=(state.index().stintsByPerson.get(p.id)??[]).slice().reverse()
+        .map(st=>state.teams.get(st.teamId)).find(t=>t&&!t.archived&&!t.soloPlayerId&&t.id!==team.id&&!squadFull(state,t.id)&&canAfford(state,t,value));
+      const rival=team.principalId&&state.teams.get(team.principalId);
+      const captain=state.stints.get(team.captainStint);
+      const options={
+        market:mobile&&buyer,release:mobile,return:mobile&&prior,
+        captain:team.captainStint!==stint.id,raise:eco,press:true,
+        derby:rival&&!rival.archived,practice:true,academy:!squadFull(state,team.id),
+      };
+      const extras={market:buyer,return:prior,derby:rival,captain:captain?.toSeq==null&&captain?state.persons.get(captain.personId):null};
+      const kinds=Object.keys(options).filter(k=>options[k]);
+      const kind=rng.shuffle(kinds).sort((a,b)=>recent.filter(e=>e.kind===a).length-recent.filter(e=>e.kind===b).length)[0];
+      const built=buildEvent(state,kind,p,team,extras[kind]);
+      if(!built) continue;
+      for(const c of built.choices) c.hint=c.hint.filter(Boolean).join(' · ');
+      const event={key,seasonId:season.id,teamId:team.id,personId:p.id,stintId:stint.id,kind,...built,waited:0,date:Date.now()};
+      desk.events.push(event);
+      const resolved=desk.events.filter(e=>e.answer);
+      if(resolved.length>KEEP) desk.events=desk.events.filter(e=>!e.answer||resolved.indexOf(e)>=resolved.length-KEEP);
+      return event;
+    }
+  }
+  return null;
+}
+
+function applyEffects(state,e,picked,person,club){
+  const fx=picked.effects,seq=state.meta.seq??0,changes=[];
+  if('move' in fx){
+    movePerson(state,person.id,fx.move);
+    changes.push(person.name+' dejó '+club.name+'.',fx.move?'Se incorporó a '+state.teams.get(fx.move).name+'.':'Ahora es agente libre.');
+  }
+  if(fx.captain){
+    const previous=state.stints.get(club.captainStint);
+    club.captainStint=e.stintId;state.put('teams',club);
+    changes.push(person.name+' es el nuevo capitán de '+club.name+'.');
+    const former=previous&&previous.toSeq==null&&previous.personId!==person.id?state.persons.get(previous.personId):null;
+    if(former){
+      shiftMood(lifeOf(state,former),-8,seq,'Perdió la capitanía de '+club.name);state.put('persons',former);
+      changes.push(former.name+' perdió la cinta y quedó molesto.');
+    }
+  }
+  if(fx.youth){
+    if(squadFull(state,club.id)) throw new DomainError('El plantel de '+club.name+' ya está completo: no hay lugar para el pibe.');
+    const youth=promoteYouth(state,club,createRng(state.meta.seed+'|vestuario-pibe|'+e.key),seq);
+    changes.push(youth.name+' ('+youth.role+') subió a primera desde las inferiores.');
+  }
+  if(fx.mood){
+    shiftMood(lifeOf(state,person),fx.mood,seq,e.title+': '+picked.label.toLowerCase());state.put('persons',person);
+    changes.push(person.name+(fx.mood>0?' quedó contento.':' quedó molesto.'));
+  }
+  if(fx.fans){
+    shiftFans(state,club,fx.fans,seq,e.title);
+    changes.push('La hinchada de '+club.name+(fx.fans>0?' lo festejó.':' se enojó.'));
+  }
+  if(fx.rivalFans&&fx.rivalId){
+    const rival=state.teams.get(fx.rivalId);
+    if(rival&&!rival.archived){shiftFans(state,rival,fx.rivalFans,seq,'Mensaje picante de '+club.name);changes.push('La hinchada de '+rival.name+' se calentó.');}
+  }
+  if(fx.money&&bookClub(state,club,e.kind==='raise'?'wages':'events',fx.money,e.title)){
+    changes.push(club.name+(fx.money>0?' cobró ':' pagó ')+money(Math.abs(fx.money))+'.');
+  }
+  if(!changes.length) changes.push('Todo siguió igual.');
+  return changes;
+}
+
+// Eventos guardados antes del rediseño: tenían una acción en vez de efectos.
+function applyLegacy(state,e,picked,person,club){
+  if(picked.action==='move') return applyEffects(state,e,{...picked,effects:{move:picked.value}},person,club);
+  if(picked.action==='captain') return applyEffects(state,e,{...picked,effects:{captain:true}},person,club);
+  if(picked.action==='position'){
+    const previous=person.role;
+    updatePerson(state,person.id,{role:picked.value});
+    return [person.name+' pasó de '+previous+' a '+person.role+' en '+club.name+'.'];
+  }
+  return ['Todo siguió igual.'];
+}
+
+// how: null (lo eligió el usuario), 'auto' (eventos automáticos) o 'timeout' (nadie contestó a tiempo).
+function resolveEvent(state,key,index,how=null) {
   const e=newsroom(state).events.find(item=>item.key===key);
   if(!e || e.answer || !e.choices[index]) return;
-  const choice=e.choices[index], person=state.persons.get(e.personId);
+  const picked=e.choices[index], person=state.persons.get(e.personId);
   try {
     if(!person || person.archived || isCoach(person) || activeStintOf(state,e.personId)?.id!==e.stintId)
-      throw new DomainError('La situación del integrante cambió.');
+      throw new DomainError('La situación de '+(person?.name??'el jugador')+' cambió: el evento quedó sin efecto.');
     const club=state.teams.get(e.teamId);
-    let changes=['Respuesta narrativa. Se registró la decisión sin cambios deportivos ni contractuales.'];
-    if(choice.action==='move'){
-      movePerson(state,person.id,choice.value);
-      changes=[person.name+' dejó '+club.name+'.',choice.value?'Se incorporó a '+state.teams.get(choice.value).name+'.':'Ahora es agente libre.'];
-    }
-    if(choice.action==='captain'){
-      const previous=state.stints.get(club.captainStint);
-      changes=[person.name+' recibió la cinta de capitán de '+club.name+'.'];
-      if(previous?.toSeq===null && previous.personId!==person.id) changes.push(state.persons.get(previous.personId).name+' dejó la capitanía.');
-      const team=state.teams.get(e.teamId);team.captainStint=e.stintId;state.put('teams',team);
-    }
-    if(choice.action==='position'){
-      const previous=person.role;
-      updatePerson(state,person.id,{role:choice.value});
-      changes=[person.name+' pasó de '+previous+' a '+person.role+' en '+club.name+'.'];
-      if(club.captainStint===e.stintId) {
-        club.captainStint=activeStintOf(state,person.id).id;state.put('teams',club);
-      }
-    }
-    e.outcome={choice:choice.label,applied:true,changes};
-    e.answer=choice.label;
-    publish(state,'decision/'+key,'Vestuario',e.title,e.body+' La decisión del club fue «'+choice.label+'».',e.teamId);
+    const changes=picked.effects?applyEffects(state,e,picked,person,club):applyLegacy(state,e,picked,person,club);
+    e.outcome={choice:picked.label,applied:true,changes,how};
+    e.answer=picked.label;
+    const who=how==='timeout'?'Pasaron '+PATIENCE+' fechas sin respuesta y el club decidió':'La decisión del club fue';
+    publish(state,'decision/'+key,'Vestuario',e.title,e.body+' '+who+' «'+picked.label+'».',e.teamId,e.personId,{minor:true,quiet:true});
   } catch(error){
     if(!(error instanceof DomainError)) throw error;
     e.answer='Sin efecto. '+error.message;
-    e.outcome={choice:choice.label,applied:false,changes:[error.message]};
+    e.outcome={choice:picked.label,applied:false,changes:[error.message],how};
   }
   state.touchMeta();
   return e.outcome;
 }
 
+// Al completarse cada fecha: vencen las decisiones viejas y, cada tanto, aparece una nueva.
+function eventsAfterDate(state,desk,rng,key,season){
+  for(const e of pendingEvents(state)){
+    e.waited=(e.waited??0)+1;
+    if(e.waited>=PATIENCE) resolveEvent(state,e.key,e.choices.length-1,'timeout'); // la última opción es la prudente
+  }
+  if(!eventsEnabled(state)) return;
+  const [min,spread]=GAP[eventFrequency(state)]??GAP.normal;
+  if(!desk.countdown) desk.countdown=min+rng.int(spread);
+  if(--desk.countdown>0) return;
+  const event=generate(state,desk,rng,key,season);
+  if(event&&autoEvents(state)) resolveEvent(state,event.key,rng.next()<0.5?0:1,'auto');
+}
+
 function coverMatch(state,season,m) {
   if(state.meta.config.pressEnabled===false) return;
   const desk=newsroom(state),h=state.teams.get(m.homeId),a=state.teams.get(m.awayId);
-  const comp=state.competitions.get(season.competitionId).name;
+  const competition=state.competitions.get(season.competitionId),comp=competition.name;
   const score=m.result.home+'–'+m.result.away;
   const line=h.name+' '+score+' '+a.name+'. '+comp+' · '+season.label+' · Fecha '+m.matchday+'.';
   const derby=isPrincipalDerby(state,m);
@@ -10189,20 +10377,19 @@ function coverMatch(state,season,m) {
   for (const title of seasonTitles(season)) {
     if (title.titleScope && title.awardMatchId !== m.id) continue;
     const club=state.teams.get(title.championId);
-    publish(state,'title/'+season.id+(title.titleScope ? '/'+title.titleScope : ''),'Campeones','¡La copa es de '+club.name+'!',club.name+' se consagró en '+comp+' · '+title.label+'.',club.id);
+    const headline=competition.kind==='league'?'¡'+club.name+' campeón de '+comp+'!':'¡La copa es de '+club.name+'!';
+    publish(state,'title/'+season.id+(title.titleScope ? '/'+title.titleScope : ''),'Campeones',headline,club.name+' se consagró en '+comp+' · '+title.label+'.',club.id);
   }
   const key=[season.id,m.stage,m.matchday].join('/');
   if(desk.dates[key]) return;
   const day=[...state.matches.values()].filter(x=>x.seasonId===season.id&&x.stage===m.stage&&x.matchday===m.matchday);
   if(day.some(x=>!x.result)) return;
   desk.dates[key]=true;
-  const rng=createRng(state.meta.seed+'|redacción|'+key);
-  if(!desk.countdown) desk.countdown=1+Math.floor(rng.next()*3);
-  if(--desk.countdown===0) generate(state,desk,rng,key);
+  eventsAfterDate(state,desk,createRng(state.meta.seed+'|redacción|'+key),key,season);
   state.touchMeta();
 }
 
-return { resolveEvent: resolveEvent, coverMatch: coverMatch };
+return { EVENT_FREQUENCIES: EVENT_FREQUENCIES, eventFrequency: eventFrequency, autoEvents: autoEvents, eventsEnabled: eventsEnabled, pendingEvents: pendingEvents, resolveEvent: resolveEvent, coverMatch: coverMatch };
 };
 __defs["core/presidents.js"] = function () {
 const { createRng } = __req("core/prng.js");
@@ -11938,9 +12125,11 @@ function availablePlayers(state, teamId) {
   return healthy;
 }
 
-function makeSide(state, teamId, rng, big = false) {
+function makeSide(state, teamId, rng, big = false, must = []) {
   const team = state.teams.get(teamId);
-  const roster = rng.shuffle(availablePlayers(state, teamId));
+  const shuffled = rng.shuffle(availablePlayers(state, teamId));
+  // Los que tienen que jugar sí o sí (goleadores cargados a mano) van primero en la lista.
+  const roster = [...shuffled.filter((p) => must.includes(p.id)), ...shuffled.filter((p) => !must.includes(p.id))];
   const starters = team.soloPlayerId ? roster : [roster.find((p) => p.role === GOALKEEPER), ...roster.filter((p) => p.role !== GOALKEEPER).slice(0, 10)];
   return {
     teamId, name: team.name, ayudin: team.ayudin === true,
@@ -12092,7 +12281,73 @@ function applyStyles(state, match, sides, balance) {
 
 const COACH_EXTRA = 0.3;
 
-function simulateMatch(state, matchId) {
+// ---------- Resultado cargado a mano ----------
+// forced = { home, away, pens?: { home, away }, scorers?: { home: [id|null…], away: [id|null…] } }
+// El partido se juega igual que uno simulado (tarjetas, tiros, notas, ELO), pero los goles se acomodan
+// al resultado que cargó el usuario y, si los eligió, a sus goleadores.
+const MAX_MANUAL_GOALS = 30;
+const manualResults = (state) => state.meta.config.manualResults === true;
+function checkForced(forced) {
+  const goals = (n) => Number.isInteger(n) && n >= 0 && n <= MAX_MANUAL_GOALS;
+  if (!goals(forced.home) || !goals(forced.away)) throw new DomainError(`Los goles tienen que ser números enteros entre 0 y ${MAX_MANUAL_GOALS}.`, 'BAD_RESULT');
+  if (forced.pens && (!goals(forced.pens.home) || !goals(forced.pens.away) || forced.pens.home === forced.pens.away))
+    throw new DomainError('En los penales tiene que haber un ganador.', 'BAD_RESULT');
+}
+// ¿Este resultado deja el cruce empatado y hay que ir a penales? Sirve para pedir los penales al cargar.
+function manualNeedsPens(state, matchId, home, away) {
+  const match = state.matches.get(matchId);
+  const season = match && getSeason(state, match.seasonId);
+  const decision = season && knockoutDecision(state, season, match);
+  return !!decision && decision.rule !== 'none' && decision.margin + home === away;
+}
+const isGoalOf = (side) => (e) => (e.type === 'goal' || e.type === 'penaltyGoal') && e.teamId === side.teamId;
+const keeperOf = (side) => side.players.find((p) => p.role === GOALKEEPER) ?? side.players[0];
+function forceGoals(rng, side, opponent, target, events, maxMinute, scorers) {
+  const player = (id) => side.players.find((p) => p.id === id);
+  const named = (scorers ?? []).slice(0, target).map((id) => (id && player(id)) || null);
+  const remove = (e) => {
+    events.splice(events.indexOf(e), 1);
+    const shooter = player(e.playerId), keeper = keeperOf(opponent);
+    shooter.goals--; side.stats.goals--;
+    if (e.assistId) player(e.assistId).assists--;
+    keeper.saves++; opponent.stats.saves++;
+    if (e.type === 'penaltyGoal') events.push({ minute: e.minute, type: 'penaltyMiss', teamId: side.teamId, playerId: e.playerId, saved: true, keeperId: keeper.id });
+  };
+  // Fuera los goles después del tiempo pedido y, si hay goleadores elegidos, todos (se vuelven a hacer con ellos).
+  for (const e of events.filter((e) => isGoalOf(side)(e) && (e.minute > maxMinute || named.some(Boolean)))) remove(e);
+  while (side.stats.goals > target) remove(choose(rng, events.filter(isGoalOf(side))));
+  let next = 0;
+  while (side.stats.goals < target) {
+    const wanted = named[next++] ?? null;
+    const field = side.players.filter((p) => p.role !== GOALKEEPER && (p.sentOffAt ?? 99) > 1);
+    const forwards = field.filter((p) => p.role === 'delantero');
+    const shooter = wanted ?? (forwards.length && rng.next() < 0.55 ? choose(rng, forwards) : choose(rng, field.length ? field : side.players));
+    const minute = 1 + rng.int(Math.max(1, Math.min(maxMinute, (shooter.sentOffAt ?? 999) - 1)));
+    const mates = side.players.filter((p) => p !== shooter && p.role !== GOALKEEPER && (p.sentOffAt ?? 999) > minute);
+    const assister = mates.length && rng.next() < 0.7 ? choose(rng, mates) : null;
+    shooter.shots++; shooter.onTarget++; shooter.xg += 0.25; shooter.goals++;
+    side.stats.shots++; side.stats.onTarget++; side.stats.goals++;
+    keeperOf(opponent).facedOnTarget++;
+    if (assister) assister.assists++;
+    events.push({ minute, type: 'goal', teamId: side.teamId, playerId: shooter.id, assistId: assister?.id ?? null });
+  }
+  events.sort((a, b) => a.minute - b.minute);
+}
+function forcedShootout(rng, sides, events, minute, pens) {
+  const scores = [pens.home, pens.away];
+  const rounds = Math.max(5, ...scores);
+  const kicks = scores.map((goals) => rng.shuffle(Array.from({ length: rounds }, (_, i) => i < goals)));
+  const takers = sides.map((side) => rng.shuffle(onPitch(side)));
+  for (let round = 1; round <= rounds; round++) {
+    sides.forEach((side, i) => {
+      const scored = kicks[i][round - 1];
+      events.push({ minute, type: scored ? 'shootoutGoal' : 'shootoutMiss', teamId: side.teamId, playerId: takers[i][(round - 1) % takers[i].length].id, kick: round });
+    });
+  }
+  return { home: pens.home, away: pens.away };
+}
+
+function simulateMatch(state, matchId, { forced = null } = {}) {
   const match = state.matches.get(matchId);
   if (!match) throw new DomainError('El partido no existe.', 'MATCH_NOT_FOUND');
   if (match.result) throw new DomainError('Este partido ya tiene resultado.', 'MATCH_DONE');
@@ -12105,7 +12360,8 @@ function simulateMatch(state, matchId) {
   availablePlayers(state, match.awayId);
   fillVacancies(state);
   const big = bigMatch(state, match, season);
-  const sides = [makeSide(state, match.homeId, rng, big), makeSide(state, match.awayId, rng, big)];
+  if (forced) checkForced(forced);
+  const sides = [makeSide(state, match.homeId, rng, big, forced?.scorers?.home?.filter(Boolean) ?? []), makeSide(state, match.awayId, rng, big, forced?.scorers?.away?.filter(Boolean) ?? [])];
   const [home, away] = sides;
   const balance = BALANCE_WEIGHTS[matchBalance(state)];
   const weights = balance ?? LEGACY;
@@ -12132,13 +12388,20 @@ function simulateMatch(state, matchId) {
       + 0.006 * (averageForm(home) - averageForm(away)) - 0.003 * (home.mufas - away.mufas);
   const events = [];
   playPeriod(rng, sides, strength, events, 1, 90, weights);
-  const regular = { home: home.stats.goals, away: away.stats.goals };
   const decision = knockoutDecision(state, season, match);
+  if (forced) { // el resultado cargado vale a los 90 (si hay prórroga, termina sin goles)
+    forceGoals(rng, home, away, forced.home, events, 90, forced.scorers?.home);
+    forceGoals(rng, away, home, forced.away, events, 90, forced.scorers?.away);
+  }
+  const regular = { home: home.stats.goals, away: away.stats.goals };
   const level = () => decision.margin + home.stats.goals === away.stats.goals;
   const extraTime = decision?.rule === 'extra_pens' && level();
   if (extraTime) playPeriod(rng, sides, strength, events, 91, 30, weights);
+  if (extraTime && forced) for (const [side, rival, target] of [[home, away, forced.home], [away, home, forced.away]]) forceGoals(rng, side, rival, target, events, 90, null);
   const minutes = extraTime ? 120 : 90;
-  const pens = decision && decision.rule !== 'none' && level() ? shootout(rng, sides, events, minutes, weights) : null;
+  const needsPens = decision && decision.rule !== 'none' && level();
+  if (forced && needsPens && !forced.pens) throw new DomainError('El cruce quedó empatado: cargá cómo salieron los penales.', 'BAD_RESULT');
+  const pens = needsPens ? (forced ? forcedShootout(rng, sides, events, minutes, forced.pens) : shootout(rng, sides, events, minutes, weights)) : null;
   home.stats.possession = Math.round(clamp(50 + (strength - 0.5) * 32 + between(rng, -9, 9) + (home.tune?.poss ?? 0) - (away.tune?.poss ?? 0), 25, 75));
   away.stats.possession = 100 - home.stats.possession;
   // Ambas defensas se evalúan contra las ocasiones del rival ya contabilizadas.
@@ -12189,7 +12452,7 @@ function simulateMatch(state, matchId) {
   const rivalry=derbyDelta(base.home,rivalryType(state,match.homeId,match.awayId),home.eloBefore,away.eloBefore);
   const injuries = rollInjuries(state, match, sides);
   for (const side of sides) delete side.tune;
-  recordMatchResult(state,match.id,result,{events,sides,minutes,regular,attendance,coachDepartures:[],rivalry,injuries});
+  recordMatchResult(state,match.id,result,{events,sides,minutes,regular,attendance,coachDepartures:[],rivalry,injuries,...(forced?{manual:true}:{})});
   const deltas={home:rivalry.delta,away:-rivalry.delta};
   for (const [side, opponent, delta] of [[home, away, deltas.home], [away, home, deltas.away]]) {
     side.eloAfter = adjustElo(state, 'team', side.teamId, delta);
@@ -12228,7 +12491,7 @@ function simulateMatchday(state, seasonId, { wholeRound = false } = {}) {
   return played;
 }
 
-return { COACH_STABILITY: COACH_STABILITY, MATCH_BALANCE: MATCH_BALANCE, BALANCE_WEIGHTS: BALANCE_WEIGHTS, matchBalance: matchBalance, MEDIA_RATING_WEIGHT: MEDIA_RATING_WEIGHT, MEDIA_RATING_CAP: MEDIA_RATING_CAP, availablePlayers: availablePlayers, makeSide: makeSide, playPeriod: playPeriod, shootout: shootout, simulateMatch: simulateMatch, simulateMatchday: simulateMatchday };
+return { COACH_STABILITY: COACH_STABILITY, MATCH_BALANCE: MATCH_BALANCE, BALANCE_WEIGHTS: BALANCE_WEIGHTS, matchBalance: matchBalance, MEDIA_RATING_WEIGHT: MEDIA_RATING_WEIGHT, MEDIA_RATING_CAP: MEDIA_RATING_CAP, availablePlayers: availablePlayers, makeSide: makeSide, playPeriod: playPeriod, shootout: shootout, MAX_MANUAL_GOALS: MAX_MANUAL_GOALS, manualResults: manualResults, manualNeedsPens: manualNeedsPens, simulateMatch: simulateMatch, simulateMatchday: simulateMatchday };
 };
 __defs["ui/credits.js"] = function () {
 // Créditos del juego: quién lo hizo y qué se usó. Se abre desde Configuración.
@@ -12265,10 +12528,11 @@ __defs["ui/settings.js"] = function () {
 const { prestigeOf,setPrestige } = __req("core/prestige.js");
 const { h, openModal, toast, replace } = __req("ui/dom.js");
 const { app } = __req("ui/app-context.js");
-const { COACH_STABILITY, MATCH_BALANCE, matchBalance } = __req("core/simulation.js");
+const { COACH_STABILITY, MATCH_BALANCE, matchBalance, manualResults } = __req("core/simulation.js");
 const { DEPARTURE_RATES, DEPARTURE_MODES, departureRate, departureMode } = __req("core/decisions.js");
 const { COACH_CREATION, coachCreation, exPlayerCoaches } = __req("core/coachOrigins.js");
 const { coachRetirementOn } = __req("core/coachLife.js");
+const { EVENT_FREQUENCIES, eventFrequency, autoEvents } = __req("core/universeEvents.js");
 const { sfx } = __req("ui/sound.js");
 const { icon } = __req("ui/icons.js");
 const { openCredits } = __req("ui/credits.js");
@@ -12389,6 +12653,8 @@ function matchesTab(state) {
       option('Cuánto pesa el nivel en los partidos',
         'Controla todo lo que no es suerte: el ELO de clubes y jugadores, el DT, el ánimo, la edad, los rasgos y la localía. Un favorito claro (300 de ELO más) que juega de local gana más o menos el 55 % de sus partidos en Demasiado, 50 % en Mucho, 45 % en Normal y 43 % en Poco. En 100 % aleatorio todo es suerte y no hay localía. Vale para los partidos que se jueguen desde ahora.',
         select('Cuánto pesa el nivel en los partidos', Object.entries(MATCH_BALANCE), matchBalance(state), (v) => saveUniverse((s) => { s.meta.config.matchBalance = v; })), { wide: true }),
+      option('Cargar resultados a mano', 'Sí: cada partido suma un botón «Cargar resultado» para poner cómo salió de verdad (por ejemplo, si lo jugaste con amigos). Podés elegir los goleadores y, en las copas, los penales. Simular sigue funcionando igual.',
+        select('Cargar resultados a mano', [['no', 'No'], ['yes', 'Sí']], manualResults(state) ? 'yes' : 'no', (v) => saveUniverse((s) => { s.meta.config.manualResults = v === 'yes'; }, { refresh: true }))),
       option('Lesiones', 'Los jugadores pueden lesionarse y perderse fechas. Los más grandes, los calentones y los que recién vuelven se lesionan más. Los jugadores únicos nunca.',
         configToggle(state, 'injuries', 'Lesiones'))),
     group('Federación',
@@ -12436,7 +12702,11 @@ function clubsTab(state) {
         configToggle(state, 'powers', 'Poderes de dios'))),
     group('Prensa',
       option('Eventos y noticias', 'La Tribuna: resultados, fichajes, figuras, lesiones, tribunas y todo lo que pasa en el universo.',
-        configToggle(state, 'pressEnabled', 'Sistema de eventos y noticias'))),
+        configToggle(state, 'pressEnabled', 'Sistema de eventos y noticias')),
+      option('Eventos de vestuario', 'Cada tanto un jugador plantea algo (una oferta, un aumento, la capitanía, un pibe de las inferiores…) y el club elige entre dos opciones con consecuencias reales. Esperan en el buzón de arriba. Nunca pasan en clubes de un solo jugador.',
+        select('Eventos de vestuario', Object.entries(EVENT_FREQUENCIES), eventFrequency(state), (v) => saveUniverse((s) => { s.meta.config.eventFrequency = v; }, { refresh: true }))),
+      option('Eventos automáticos', 'Sí: el juego elige solo, 50 % y 50 %, y lo anota en el vestuario. No: decidís vos; si no contestás en 3 fechas, el club elige la opción prudente.',
+        select('Eventos automáticos', [['no', 'No'], ['yes', 'Sí']], autoEvents(state) ? 'yes' : 'no', (v) => saveUniverse((s) => { s.meta.config.autoEvents = v === 'yes'; })))),
   ];
 }
 
@@ -12477,6 +12747,35 @@ function openSettings() {
 
 return { settings: settings, motion: motion, applySettings: applySettings, openSettings: openSettings };
 };
+__defs["ui/inbox.js"] = function () {
+const { h } = __req("ui/dom.js");
+const { icon } = __req("ui/icons.js");
+const { pendingEvents,eventsEnabled } = __req("core/universeEvents.js");
+
+// Buzón del vestuario: el ícono de la barra superior con la cantidad de decisiones pendientes.
+function inboxButton(session){
+  const state=session.state;
+  // Sin eventos posibles (apagados o solo clubes de un jugador) no hay buzón, salvo que quede algo pendiente.
+  const possible=eventsEnabled(state)&&[...state.teams.values()].some(t=>!t.archived&&!t.soloPlayerId);
+  if(!possible&&!pendingEvents(state).length)return null;
+  const el=h('a',{href:'#/u/'+session.id+'/events',class:'icon-btn icon-btn-hud inbox-btn'},icon('inbox',22),h('span',{class:'inbox-count'}));
+  paintInboxButton(el,state);
+  return el;
+}
+function paintInboxButton(el,state){
+  const n=pendingEvents(state).length;
+  const label=n?n+(n===1?' decisión pendiente en el vestuario':' decisiones pendientes en el vestuario'):'Vestuario: no hay decisiones pendientes';
+  el.title=label;el.setAttribute('aria-label',label);
+  el.classList.toggle('has-pending',n>0);
+  el.querySelector('.inbox-count').textContent=n?String(n):'';
+}
+function paintInbox(state){
+  for(const el of document.querySelectorAll('.inbox-btn'))paintInboxButton(el,state);
+}
+
+
+return { inboxButton: inboxButton, paintInbox: paintInbox };
+};
 __defs["ui/shell.js"] = function () {
 const { prestigeOf } = __req("core/prestige.js");
 const { LOGO_SRC } = __req("ui/brand.js");
@@ -12487,6 +12786,7 @@ const { openSettings } = __req("ui/settings.js");
 const { pendingRequests } = __req("core/decisions.js");
 const { pendingRenewals } = __req("core/coaches.js");
 const { veteransWaiting } = __req("core/lives.js");
+const { inboxButton } = __req("ui/inbox.js");
 
 // [clave, nombre, ícono, nombre corto para la barra inferior del celular]
 const NAV = [
@@ -12501,7 +12801,7 @@ document.addEventListener('pointerdown', (event) => {
 });
 
 function transferNav(uid, active,press=false,requests=0) {
-  const items=press?[['events','Eventos'],['news','Noticias'],['favs','⭐ Favoritos'],['powers','✨ Poderes']]:[['transfers','Transferencias'],['free','Agentes libres'],['coaches','DT'],['requests',requests?`Pedidos (${requests})`:'Pedidos']];
+  const items=press?[['events','Vestuario'],['news','Noticias'],['favs','⭐ Favoritos'],['powers','✨ Poderes']]:[['transfers','Transferencias'],['free','Agentes libres'],['coaches','DT'],['requests',requests?`Pedidos (${requests})`:'Pedidos']];
   const trigger = h('summary', { class: `nav-link${items.some(([key])=>key===active) ? ' is-active' : ''}` },
     icon(press?'list':'transfer', 22), !press && requests ? h('span',{class:'nav-dot',title:`${requests} pedidos pendientes`}) : null, h('span', {class:'lbl-long'}, press?'Eventos':'Transferencias'), h('span',{class:'lbl-short'},press?'Eventos':'Mercado'), icon('chevron', 14));
   const dropdown = h('details', { class: 'nav-transfers', onkeydown: (event) => {
@@ -12570,7 +12870,7 @@ function universeShell({ active, content }) {
         { class: 'hud-row' },
         backButton(uid, active), logo({ small: true }),
         h('div', { class: 'hud-universe' }, h('span', { class: 'hud-label' }, 'Universo'), h('strong', { class: 'universe-name' }, session.state.meta.name),h('small', {class:'hud-prestige'},'Federación · '+prestigeOf(session.state).toLocaleString('es-AR')+' %')),
-        h('div', { class: 'hud-right' }, statusEl, settingsButton(), h('a', { class: 'btn btn-small btn-ghost', href: '#/' }, 'Cambiar de universo')),
+        h('div', { class: 'hud-right' }, statusEl, inboxButton(session), settingsButton(), h('a', { class: 'btn btn-small btn-ghost', href: '#/' }, 'Cambiar de universo')),
       ),
     ),
     h('nav', { class: 'nav', 'aria-label': 'Secciones' },
@@ -14360,6 +14660,7 @@ __defs["ui/universeIntro.js"] = function () {
 const { h, replace, toast } = __req("ui/dom.js");
 const { app } = __req("ui/app-context.js");
 const { icon } = __req("ui/icons.js");
+const { celebrate } = __req("ui/fx.js");
 const { guard } = __req("ui/actions.js");
 const { loadTemplates } = __req("templateCatalog.js");
 const { templateCard, withDownloading } = __req("ui/templateCards.js");
@@ -14381,6 +14682,11 @@ const FORMAT_INFO = {
   league: { emoji: '📊', text: 'Todos contra todos. Gana el que suma más puntos.' },
   cup: { emoji: '⚔️', text: 'Eliminación directa. El que pierde, afuera.' },
 };
+
+// Festejo de universo nuevo: recién cuando quedó armado (antes salía al crearlo, con todo por elegir).
+function ready(name, subtitle = 'Tu universo está listo') {
+  celebrate({ kicker: 'Nueva partida', title: name, subtitle, visual: h('div', { class: 'big-ball' }, icon('ball', 76)), sound: 'newgame' });
+}
 
 function startView() {
   const state = app.session.state, uid = state.meta.id;
@@ -14446,7 +14752,8 @@ function startView() {
         result = await app.session.run((s) => { const r = createFriendClubs(s, area.value.split('\n'), pick.format); markIntroDone(s); return r; });
       });
       if (!ok) return;
-      toast(`¡Listo! ${result.count} equipos y ${START_FORMATS[pick.format].label} armadas. Tocá "Empezar" para jugar.`, 'ok');
+      ready(state.meta.name, `${result.count} equipos · ${START_FORMATS[pick.format].label}`);
+      toast(`¡Listo! ${result.count} equipos y ${START_FORMATS[pick.format].label} armadas. Tocá «Iniciar temporada» para jugar.`, 'ok');
       app.go(`#/u/${uid}/season/${result.seasonIds[0]}`);
     }
     replace(body,
@@ -14464,10 +14771,11 @@ function startView() {
       h('div', { class: 'start-columns' },
         formatPicker(),
         h('section', { class: 'start-panel start-steps-list' }, h('h2', { class: 'start-panel-title' }, 'Cómo sigue'),
-          h('ol', null, h('li', null, '🛡️ Creá cada club con el botón ', h('b', null, 'Crear club'), '.'), h('li', null, '👟 Sumale al menos un arquero y un jugador de campo.'), h('li', null, '🏁 Entrá a la competición y tocá ', h('b', null, 'Empezar'), '.')),
+          h('ol', null, h('li', null, '🛡️ Creá cada club con el botón ', h('b', null, 'Crear club'), '.'), h('li', null, '👟 Sumale al menos un arquero y un jugador de campo.'), h('li', null, '🏁 Entrá a la competición y tocá ', h('b', null, 'Iniciar temporada'), '.')),
           h('button', { class: 'btn btn-primary btn-xl start-cta', type: 'button', onclick: () => guard(async () => {
             await app.session.run((s) => { ensureDefaultCompetitions(s, pick.format); markIntroDone(s); });
             newClubHint.on = true;
+            ready(state.meta.name);
             app.go(`#/u/${uid}/teams`);
           }) }, icon('plus', 22), 'Empezar a crear clubes'))));
   }
@@ -14483,6 +14791,7 @@ function startView() {
         // El universo vacío de la introducción se reemplaza por el de la plantilla.
         await app.closeSession();
         await app.library.remove(uid).catch(() => {});
+        ready(entry.name, item.title);
         app.go(`#/u/${entry.id}/teams`);
       } finally { btn.disabled = false; }
     });
@@ -14500,6 +14809,7 @@ function startView() {
         h('ol', null, h('li', null, '🛡️ En ', h('b', null, 'Equipos'), ' creás los clubes.'), h('li', null, '🏆 En ', h('b', null, 'Competiciones'), ' armás ligas y copas con tus reglas.'), h('li', null, '🏁 Elegís los participantes y empezás a jugar.')),
         h('button', { class: 'btn btn-primary btn-xl start-cta', type: 'button', onclick: () => guard(async () => {
           await app.session.run((s) => markIntroDone(s));
+          ready(state.meta.name);
           app.go(`#/u/${uid}/teams`);
         }) }, icon('arrow', 22), 'Entrar al universo')));
   }
@@ -15292,8 +15602,8 @@ async function templatesView() {
   const root = h('div', { class: 'app app-home' }, h('main', { class: 'main saves template-page tpl-page' },
     h('div', { class: 'tpl-top' },
       h('a', { href: '#/', class: 'btn btn-small' }, '‹ Menú principal'),
-      h('a', { href: TEMPLATE_REPO_URL, target: '_blank', rel: 'noopener noreferrer', class: 'btn btn-small tpl-github', title: 'Repositorio de plantillas en GitHub' },
-        githubIcon(16), '¿Querés sumar una plantilla?')),
+      h('a', { href: TEMPLATE_REPO_URL, target: '_blank', rel: 'noopener noreferrer', class: 'btn btn-small tpl-github', title: '¿Querés sumar una plantilla? Repositorio en GitHub', 'aria-label': '¿Querés sumar una plantilla? Repositorio en GitHub' },
+        githubIcon(20))),
     h('h1', { class: 'section-title' }, 'Plantillas de universos'),
     tabsEl,
     h('div', { class: 'tpl-toolbar' }, search, h('label', { class: 'tpl-sort' }, h('span', null, 'Ordenar'), sort)),
@@ -15572,7 +15882,6 @@ const { app } = __req("ui/app-context.js");
 const { logo, settingsButton } = __req("ui/shell.js");
 const { emptyState } = __req("ui/components.js");
 const { guard } = __req("ui/actions.js");
-const { celebrate } = __req("ui/fx.js");
 const { icon } = __req("ui/icons.js");
 const { clearFixtureDates } = __req("ui/fixtureDate.js");
 
@@ -15595,7 +15904,7 @@ async function homeView() {
         e.preventDefault();
         await guard(async () => {
           const entry = await app.library.create(nameInput.value);
-          celebrate({ kicker: 'Nueva partida', title: entry.name, subtitle: 'Tu universo está listo', visual: h('div', { class: 'big-ball' }, icon('ball', 76)), sound: 'newgame' });
+          // El festejo de 'Tu universo está listo' llega cuando se elige cómo armarlo (universeIntro).
           app.go(`#/u/${entry.id}/start`);
         });
       },
@@ -15793,12 +16102,18 @@ function teamsView() {
     const great=viewState.sort==='level'||viewState.sort==='levels';
     return teams.sort((a,b)=>viewState.sort==='name'?a.name.localeCompare(b.name,'es'):great?greatnessScoreOf(state,b.id)-greatnessScoreOf(state,a.id)||b.elo-a.elo||a.name.localeCompare(b.name,'es'):b.elo-a.elo||a.name.localeCompare(b.name,'es'));
   }
+  // "Jugador único" en vez de "1 jugador · 1 miembro"; los miembros solo se cuentan si hay más que jugadores.
+  function squadLine(t,players,members){
+    if(t.soloPlayerId) return 'Jugador único';
+    const base=`${players} ${players===1?'jugador':'jugadores'}`;
+    return members>players?`${base} · ${members} ${members===1?'miembro':'miembros'}`:base;
+  }
   function card(t,i,compact=false){
     const m=membersOf(state,t.id),players=m.filter(p=>isPlayerRole(p.role)).length,tier=tierOf(state,t.id),great=greatnessOf(state,t.id);
     return h('article',{class:'organized-team'+(compact?' list-team':'') ,draggable:viewState.sort==='folders'?'true':'false',ondragstart:e=>{e.dataTransfer.setData('text/plain',t.id);e.dataTransfer.effectAllowed='copy';}},
       h('a',{class:`card team-card tile glow-${tier||'none'}`,href:`#/u/${uid}/team/${t.id}`,style:`--i:${Math.min(i,14)}`},
         h('div',{class:'tile-top'},tierBadge(tier),draftBadge(state,t.id),t.fans?h('span',{class:'tile-fans',title:'Hinchada '+teamFanLevel(t).label},teamFanLevel(t).emoji):null),crest(state,t,compact?'sm':'lg'),h('h3',{class:'team-card-name'},t.name),
-        h('p',{class:'muted small'},`${players} ${players===1?'jugador':'jugadores'} · ${m.length} ${m.length===1?'miembro':'miembros'}`),eloBar(t.elo,{level:great})),
+        h('p',{class:'muted small'},squadLine(t,players,m.length)),eloBar(t.elo,{level:great})),
       h('div',{class:'club-actions'},favoriteButton(t),viewState.sort==='folders'?h('label',{class:'club-select'},h('input',{type:'checkbox',checked:viewState.selected.has(t.id),onchange:e=>{e.target.checked?viewState.selected.add(t.id):viewState.selected.delete(t.id);draw();}}),'Seleccionar'):null,
         viewState.sort==='folders'
           ? h('button',{type:'button',class:'btn btn-small',onclick:async()=>{
@@ -18687,7 +19002,7 @@ function teamView(teamId, tab) {
     h('a', { class: `tab${current === 'history' ? ' is-active' : ''}`, role: 'tab', 'aria-selected': String(current === 'history'), href: `#/u/${uid}/team/${team.id}/history` }, 'Historia'),
   );
 
-  return universeShell({ active: 'teams', content: [banner, derbyWeekStrip(state, team), tabs, current === 'summary' ? clubCoaches(state,team) : null, current === 'members' ? membersTab(state, team) :
+  return universeShell({ active: 'teams', content: [banner, derbyWeekStrip(state, team), tabs, current === 'summary' && !team.soloPlayerId ? clubCoaches(state,team) : null, current === 'members' ? membersTab(state, team) :
     current==='derbies'?derbies(state,team):current === 'history' ? [teamCareerPanel(state, team.id), teamYearMatches(state, team)] : [identityPanel(state, team), presidentPanel(state, team), fansPanel(state, team), economyPanel(state, team), summaryTab(state, team)]] });
 }
 
@@ -19773,6 +20088,8 @@ return { leagueBatchRunning: leagueBatchRunning, runLeagueBatch: runLeagueBatch 
 };
 __defs["ui/pressDesk.js"] = function () {
 const { h,openModal,toast } = __req("ui/dom.js");
+const { eventsEnabled,autoEvents } = __req("core/universeEvents.js");
+const { paintInbox } = __req("ui/inbox.js");
 const { app } = __req("ui/app-context.js");
 const { universeShell } = __req("ui/shell.js");
 const { crest,avatar } = __req("ui/components.js");
@@ -19801,7 +20118,7 @@ function decisions(session,event,after){
       if(currentDesk())await app.refresh();
     }catch(error){toast(error.message,'error');}
     finally{delete buttons.dataset.busy;}
-  }},choice.label)));
+  }},h('span',{class:'press-choice-label'},choice.label),choice.hint?h('small',{class:'press-choice-hint'},choice.hint):null)));
   return buttons;
 }
 function illustration(state,item,size){
@@ -19816,32 +20133,25 @@ function openArticle(state,item){
 
 function watchBulletins(session){
   const state=session.state,desk=state.meta.newsroom;
-  let events=desk?.events.length??0,lastArticle=desk?.articles.at(-1)?.key;
+  let lastArticle=desk?.articles.at(-1)?.key;
   const rail=h('div',{class:'bulletin-rail','aria-label':'Avisos del universo'});
-  const waiting=[],live=new Map(),eventAlerts=new Map(),alerted=new Set();
+  const waiting=[],live=new Map(),alerted=new Set();
   document.body.append(rail);
   function dismiss(el){
-    clearTimeout(live.get(el));live.delete(el);eventAlerts.delete(el);el.remove();pump();
+    clearTimeout(live.get(el));live.delete(el);el.remove();pump();
   }
+  // Solo noticias: las decisiones del vestuario esperan en el buzón y nunca tapan la pantalla.
   function pump(){
     if(bulletinHolds.get(session))return;
-    // En el celular no hay avisos flotantes: tapaban la pantalla. Todo sigue en Eventos y Noticias.
+    // En el celular no hay avisos flotantes: tapaban la pantalla. Todo sigue en Noticias.
     if(isPhone()){waiting.length=0;return;}
-    while(waiting.length && live.size<3){
-      const notice=waiting.shift(),{kind,item}=notice;
-      if(kind==='event'&&item.answer)continue;
-      const el=h('aside',{class:'bulletin '+kind+'-alert','aria-label':kind==='event'?'Nuevo evento':kind==='news'?'Nueva noticia':'Resultado de la decisión'});
-      const finish=result=>{
-        if(result.applied) waiting.unshift({kind:'result',item:{title:'¡Decisión aplicada!',body:result.choice+'. '+result.changes.join(' ')}});
-        else toast(result.changes.join(' '),'error');
-        dismiss(el);
-      };
-      el.append(h('header',null,h('small',null,kind==='event'?'VESTUARIO':kind==='news'?'LA TRIBUNA · '+item.category:'DECISIÓN'),
+    while(waiting.length && live.size<2){
+      const {item}=waiting.shift();
+      const el=h('aside',{class:'bulletin news-alert','aria-label':'Nueva noticia'});
+      el.append(h('header',null,h('small',null,'LA TRIBUNA · '+item.category),
         h('button',{type:'button','aria-label':'Descartar aviso',onclick:()=>dismiss(el)},'×')),
-        h('strong',null,item.title),h('p',null,kind==='news'?item.body.split('. ')[0]:item.body));
-      if(kind==='event')eventAlerts.set(el,item);
-      if(kind==='event')el.append(decisions(session,item,finish));
-      if(kind==='news')el.append(h('button',{class:'read-story',onclick:()=>openArticle(state,item)},'Leer noticia'));
+        h('strong',null,item.title),h('p',null,item.body.split('. ')[0]),
+        h('button',{class:'read-story',onclick:()=>openArticle(state,item)},'Leer noticia'));
       let start;
       el.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')start=[e.clientX,e.clientY];});
       el.addEventListener('pointercancel',()=>{start=null;});
@@ -19850,8 +20160,8 @@ function watchBulletins(session){
         start=null;
       });
       el.dataset.key=item.key??'';
-      if(kind==='result')rail.prepend(el);else rail.append(el);
-      live.set(el,setTimeout(()=>dismiss(el),kind==='event'?15000:5000));
+      rail.append(el);
+      live.set(el,setTimeout(()=>dismiss(el),5000));
     }
     rail.dataset.more=String(Math.max(0,waiting.length+live.size-1));
   }
@@ -19859,7 +20169,7 @@ function watchBulletins(session){
   const off=session.onStatus(status=>{
     if(status!=='saved')return;
     const latest=state.meta.newsroom;if(!latest)return;
-    for(const item of latest.events.slice(events))waiting.push({kind:'event',item});
+    paintInbox(state);
     // Las noticias de partidos quedan en Noticias, pero solo avisan los de 8 o más y los clásicos.
     // Las noticias tienen tope (las viejas se borran): las nuevas son las que vienen después de la última vista.
     const seen=lastArticle===undefined?-1:latest.articles.findIndex(a=>a.key===lastArticle);
@@ -19869,8 +20179,7 @@ function watchBulletins(session){
       if(item.matchId){ if(alerted.has(item.matchId)) continue; alerted.add(item.matchId); } // un solo aviso por partido
       waiting.push({kind:'news',item});
     }
-    events=latest.events.length;lastArticle=latest.articles.at(-1)?.key;pump();
-    for(const [el,item] of eventAlerts)if(item.answer&&!el.querySelector('[data-busy]'))dismiss(el);
+    lastArticle=latest.articles.at(-1)?.key;pump();
   });
   return ()=>{off();bulletinPumps.get(session)?.delete(pump);for(const timer of live.values())clearTimeout(timer);waiting.length=0;rail.remove();};
 }
@@ -19885,17 +20194,23 @@ function eventCard(session,item,expanded=false){
     h('div',{class:'event-byline'},illustration(state,item,'md'),h('div',null,h('small',null,club?.name),heading)),
     h('p',null,item.body),item.answer?h('section',{class:'event-outcome'},
       h('small',null,'DECISIÓN'),h('strong',null,outcome?.choice??item.answer),
+      outcome?.how?h('p',{class:'event-how'},outcome.how==='auto'?'🎲 Lo eligió el juego (eventos automáticos).':'⏳ Nadie contestó en 3 fechas: el club eligió la opción prudente.'):null,
       h('h3',null,outcome?.applied===false?'Acción sin completar':'Consecuencias'),
       h('ul',null,(outcome?.changes??[item.answer.startsWith('Sin efecto.')?item.answer:'Este evento anterior conserva la respuesta original. El detalle de sus efectos no quedó registrado.']).map(line=>h('li',null,line))))
       :decisions(session,item,answerVisible));
   return card;
+}
+function vestuarioLine(state,n){
+  const pending=n===1?'1 decisión pendiente':n+' decisiones pendientes';
+  if(!eventsEnabled(state))return pending+' · los eventos están apagados en Configuración';
+  return pending+' · '+(autoEvents(state)?'el juego elige solo (eventos automáticos)':'si no contestás en 3 fechas, el club elige la opción prudente');
 }
 function pressDesk(page){
   const session=app.session,state=session.state,desk=state.meta.newsroom;
   const news=page==='news',rows=(news?desk?.articles:desk?.events)??[];
   const ordered=rows.slice().reverse();
   const hero=h('header',{class:'press-mast '+(news?'newspaper':'')},h('small',null,state.meta.name),
-    h('h1',null,news?'La Tribuna':'Eventos'),h('p',null,news?'Noticias del universo':ordered.filter(e=>!e.answer).length+' decisiones pendientes'));
+    h('h1',null,news?'La Tribuna':'Vestuario'),h('p',null,news?'Noticias del universo':vestuarioLine(state,ordered.filter(e=>!e.answer).length)));
   function paper(item,lead=false){
     return h('button',{class:'paper-cut'+(lead?' lead-story':''),onclick:()=>openArticle(state,item)},
       h('header',null,h('strong',null,item.category),h('time',null,date(item))),illustration(state,item,lead?'lg':'md'),
@@ -19921,7 +20236,7 @@ function pressDesk(page){
       if(group.length)sections.push(h('h2',{class:'press-section'},resolved?'Archivo de decisiones':'Por resolver'),collection(group,e=>eventCard(session,e)));
     }
   }
-  if(!rows.length)sections.push(h('p',{class:'panel'},news?'Las primeras portadas aparecerán al producirse noticias.':'Las decisiones aparecerán al completar fechas.'));
+  if(!rows.length)sections.push(h('p',{class:'panel'},news?'Las primeras portadas aparecerán al producirse noticias.':'Cada tanto, un jugador te va a plantear algo. Las decisiones aparecen acá a medida que se juegan las fechas.'));
   return universeShell({active:page,content:sections});
 }
 
@@ -19952,7 +20267,10 @@ function counts(state) {
 // Barra "Todas las ligas a la vez": dos botones claros con la cantidad de ligas que afecta cada uno.
 function leagueActions(session) {
   const { live, idle } = counts(session.state);
-  if (!live && !idle && !reports.get(session)) return null;
+  // El resultado del último lote se muestra una sola vez: al volver a la pantalla ya no queda colgado.
+  const last = reports.get(session);
+  reports.delete(session);
+  if (!live && !idle && !last) return null;
   const status = h('div', { class: 'league-report', role: 'status' });
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   const controls = [
@@ -19961,8 +20279,7 @@ function leagueActions(session) {
     h('button', { type: 'button', class: 'btn btn-small', disabled: !idle || leagueBatchRunning(session), onclick: () => execute('start') },
       icon('whistle', 16), 'Arrancar ligas', h('span', { class: 'qa-count' }, plural(idle, 'en espera', 'en espera'))),
   ];
-  function draw() {
-    const report = reports.get(session);
+  function draw(report = reports.get(session)) {
     if (report) status.replaceChildren(h('strong', null, report.message), ...report.pending.map(reason => h('div', null, reason)));
   }
   async function execute(action) {
@@ -19983,7 +20300,7 @@ function leagueActions(session) {
       if (app.session === session) await app.refresh();
     }
   }
-  draw();
+  draw(last);
   return h('section', { class: 'league-tools' },
     h('span', { class: 'qa-label' }, 'Todas las ligas a la vez'),
     h('div', { class: 'qa-buttons' }, controls), status);
@@ -20063,6 +20380,97 @@ function matchRankingPanel(state, entries) {
 
 return { qualityBadge: qualityBadge, qualityPanel: qualityPanel, matchRankingPanel: matchRankingPanel };
 };
+__defs["ui/manualResult.js"] = function () {
+const { h, formModal } = __req("ui/dom.js");
+const { app } = __req("ui/app-context.js");
+const { crest } = __req("ui/components.js");
+const { simulateMatch, manualNeedsPens, availablePlayers, MAX_MANUAL_GOALS } = __req("core/simulation.js");
+
+// Cargar un resultado a mano (opción "Cargar resultados a mano" de Configuración).
+// El partido se juega igual que uno simulado, pero termina como lo cargó el usuario.
+const MAX_SCORER_PICKS = 12; // más goles que esto se reparten solos
+
+const number = (label, value = 0) => h('input', { type: 'number', class: 'mr-num', min: 0, max: MAX_MANUAL_GOALS, step: 1, value, inputmode: 'numeric', 'aria-label': label });
+const read = (input) => (input.value.trim() === '' ? NaN : Number(input.value));
+
+function playersOf(state, team) {
+  try { return availablePlayers(state, team.id); } catch { return []; }
+}
+
+async function openManualResult(matchId, { onDone } = {}) {
+  const session = app.session, state = session.state, match = state.matches.get(matchId);
+  const teams = [match.homeId, match.awayId].map((id) => state.teams.get(id));
+  const goals = teams.map((t) => number(`Goles de ${t.name}`));
+  const pens = teams.map((t) => number(`Penales de ${t.name}`, ''));
+  const pensBox = h('fieldset', { class: 'mr-pens', hidden: true },
+    h('legend', null, 'Penales'),
+    h('p', { class: 'field-hint' }, 'Quedó empatado y el cruce se define por penales. ¿Cómo salieron?'),
+    h('div', { class: 'mr-score' }, h('span', null, teams[0].name), pens[0], h('b', null, '–'), pens[1], h('span', null, teams[1].name)));
+  const scorerCols = teams.map(() => h('div', { class: 'mr-scorers-col' }));
+  const scorersBox = h('fieldset', { class: 'mr-scorers', hidden: true },
+    h('legend', null, 'Goleadores (opcional)'),
+    h('p', { class: 'field-hint' }, 'Si dejás «Al azar», el juego elige quién hizo el gol.'),
+    h('div', { class: 'mr-scorers-grid' }, scorerCols));
+
+  function syncScorers() {
+    let any = false;
+    teams.forEach((team, i) => {
+      const col = scorerCols[i];
+      const kept = [...col.querySelectorAll('select')].map((s) => s.value);
+      const count = Math.min(MAX_SCORER_PICKS, Math.max(0, read(goals[i]) || 0));
+      const roster = team.soloPlayerId ? [] : playersOf(state, team);
+      col.replaceChildren(h('strong', null, team.name));
+      if (!count) return;
+      if (!roster.length) { col.append(h('small', { class: 'muted' }, 'Los goles son de ' + team.name + '.')); return; }
+      any = true;
+      for (let k = 0; k < count; k++) {
+        col.append(h('select', { 'aria-label': `Gol ${k + 1} de ${team.name}` },
+          h('option', { value: '' }, `Gol ${k + 1} · al azar`),
+          roster.map((p) => h('option', { value: p.id, selected: kept[k] === p.id }, p.name))));
+      }
+    });
+    scorersBox.hidden = !any;
+  }
+  function sync() {
+    const [a, b] = goals.map(read);
+    pensBox.hidden = !(Number.isInteger(a) && Number.isInteger(b) && manualNeedsPens(state, matchId, a, b));
+    syncScorers();
+  }
+  goals.forEach((input) => input.addEventListener('input', sync));
+  sync();
+
+  const body = h('div', { class: 'manual-result' },
+    h('p', { class: 'field-hint' }, 'El partido se juega igual que uno simulado (tarjetas, notas, figura), pero termina como lo cargues.'),
+    h('div', { class: 'mr-score mr-main' },
+      h('span', { class: 'mr-team' }, crest(state, teams[0], 'md'), h('b', null, teams[0].name)),
+      goals[0], h('b', { class: 'mr-dash' }, '–'), goals[1],
+      h('span', { class: 'mr-team mr-away' }, h('b', null, teams[1].name), crest(state, teams[1], 'md'))),
+    pensBox, scorersBox);
+
+  const done = await formModal({
+    title: 'Cargar resultado',
+    body,
+    submitLabel: 'Guardar resultado',
+    onSubmit: async () => {
+      const [home, away] = goals.map(read);
+      if (![home, away].every((n) => Number.isInteger(n) && n >= 0 && n <= MAX_MANUAL_GOALS)) throw new Error(`Poné los goles de cada equipo (de 0 a ${MAX_MANUAL_GOALS}).`);
+      const forced = { home, away, scorers: { home: [], away: [] } };
+      scorerCols.forEach((col, i) => { forced.scorers[i ? 'away' : 'home'] = [...col.querySelectorAll('select')].map((s) => s.value || null); });
+      if (!pensBox.hidden) {
+        const [ph, pa] = pens.map(read);
+        if (!Number.isInteger(ph) || !Number.isInteger(pa)) throw new Error('Cargá cómo salieron los penales.');
+        if (ph === pa) throw new Error('En los penales tiene que haber un ganador.');
+        forced.pens = { home: ph, away: pa };
+      }
+      await session.run((s) => simulateMatch(s, matchId, { forced }));
+      return true;
+    },
+  });
+  if (done) await onDone?.();
+}
+
+return { openManualResult: openManualResult };
+};
 __defs["ui/compParts.js"] = function () {
 const { roundInfo } = __req("core/fixtures.js");
 const { derbyBadge } = __req("ui/derbies.js");
@@ -20073,6 +20481,9 @@ const { crest } = __req("ui/components.js");
 const { qualityBadge } = __req("ui/qualityParts.js");
 const { imageOf } = __req("core/selectors.js");
 const { matchesOfTie } = __req("core/compQueries.js");
+const { manualResults } = __req("core/simulation.js");
+const { openManualResult } = __req("ui/manualResult.js");
+const { app } = __req("ui/app-context.js");
 
 // Emblema de una competición: su logo o un ícono según el tipo.
 function compEmblem(state, comp, size = 'md') {
@@ -20095,6 +20506,8 @@ function matchActions(state, match, simulate, label = null) {
   return h('div', { class: 'match-controls' },label?derbyBadge(state,match):null,
     simulate && !match.result ? h('button', { class: 'btn btn-small btn-primary', type: 'button', onclick: (e) => simulate(match, e.currentTarget) },
       icon('play', 16), label ? `Simular ${label.toLowerCase()}` : 'Simular partido') : null,
+    simulate && !match.result && manualResults(state) ? h('button', { class: 'btn btn-small', type: 'button', onclick: () => openManualResult(match.id, { onDone: () => app.refresh() }) },
+      icon('edit', 16), 'Cargar resultado') : null,
     h('a', { class: 'btn btn-small', href: `#/u/${state.meta.id}/match/${match.id}` },
       label ? (match.result ? `${label} · ${match.result.home}–${match.result.away}` : label) : (match.result ? 'Ver partido' : 'Abrir partido')));
 }
@@ -20125,7 +20538,7 @@ function standingsTable(state, rows, { routes = [], qualify = 0, secondary = 0, 
           const arrow = delta ? h('span', {class:'position-arrow ' + (delta > 0 ? 'up' : 'down'),
             role:'img', 'aria-label':description, title:description}, delta > 0 ? '↑' : '↓') : null;
           const champ = championId && r.teamId === championId;
-          const leader = leagueLeader && r.position === 1;
+          const leader = leagueLeader && r.position === 1 && r.played > 0; // antes de jugar no hay líder
           const label = champ ? 'Campeón definitivo' : leader ? 'Líder provisional' : null;
           return h(
             'tr',
@@ -20272,7 +20685,7 @@ return { compEmblem: compEmblem, standingsTable: standingsTable, matchLabel: mat
 };
 __defs["ui/compForms.js"] = function () {
 const { QUALIFICATION_SCOPES } = __req("core/qualification.js");
-const { IMPORTANCE, NO_TITLE, importanceOf, setImportance, stars, levelInfo } = __req("core/importance.js");
+const { IMPORTANCE, NO_TITLE, importanceOf, setImportance, stars, levelInfo, importanceText } = __req("core/importance.js");
 const { TITLE_MODES } = __req("core/titles.js");
 const { h, field, formModal, toast } = __req("ui/dom.js");
 const { app } = __req("ui/app-context.js");
@@ -20733,7 +21146,7 @@ async function openCompetitionForm({ competition = null, kind = null } = {}) {
   const importanceHint = h('span', { class: 'field-hint' });
   const syncImportance = () => {
     const l = levelInfo(Number(importance.value));
-    importanceHint.textContent = l.level ? `${l.text} Define cuánto se festeja un título, el premio y el peso de cada partido.` : `${l.text} El campeón queda en la historia de la copa, pero no suma a su vitrina.`;
+    importanceHint.textContent = l.level ? `${importanceText(l.level, k)} Define cuánto se festeja un título, el premio y el peso de cada partido.` : `${l.text} El campeón queda en la historia de la copa, pero no suma a su vitrina.`;
     cf.setCupLevel?.(l.level);
   };
   importance.addEventListener('change', syncImportance); syncImportance();
@@ -22433,7 +22846,7 @@ __defs["ui/views/competition.js"] = function () {
 const { yearOf } = __req("core/years.js");
 const { TITLE_MODES, seasonTitles } = __req("core/titles.js");
 const { prestigeOf } = __req("core/prestige.js");
-const { IMPORTANCE, importanceOf, setImportance } = __req("core/importance.js");
+const { IMPORTANCE, importanceOf, setImportance, importanceText } = __req("core/importance.js");
 const { formModal, field } = __req("ui/dom.js");
 const { h, confirmDialog } = __req("ui/dom.js");
 const { app } = __req("ui/app-context.js");
@@ -22553,8 +22966,8 @@ function importancePicker(state, comp) {
     h('div', { class: 'imp-picker-head' }, h('small', null, 'Importancia'), h('strong', null, imp.label),
       h('div', { class: 'imp-stars-row', role: 'radiogroup', 'aria-label': 'Importancia de la competición' }, IMPORTANCE.map((l) =>
         h('button', { type: 'button', role: 'radio', class: `imp-star${l.level <= imp.level ? ' is-on' : ''}`, 'aria-checked': String(l.level === imp.level),
-          title: `${l.label}: ${l.text}`, disabled: !!comp.archived, onclick: () => set(l.level) }, '★')))),
-    h('p', null, imp.text),
+          title: `${l.label}: ${importanceText(l.level, comp.kind)}`, disabled: !!comp.archived, onclick: () => set(l.level) }, '★')))),
+    h('p', null, importanceText(imp.level, comp.kind)),
     h('dl', { class: 'imp-effects' },
       h('div', null, h('dt', null, 'Festejo del título'), h('dd', null, imp.ecstasy ? 'Éxtasis' : `+${imp.fans} de humor`)),
       h('div', null, h('dt', null, 'Premio'), h('dd', null, `×${imp.prize.toLocaleString('es-AR')}`)),
@@ -23175,6 +23588,7 @@ function seasonView(seasonId, tab) {
   const comp = state.competitions.get(season.competitionId);
   const matches = seasonMatches(state, season.id);
   const played = matches.filter((m) => m.result).length;
+  const total = expectedMatches(state, season, matches);
   const titles = seasonTitles(season);
 
   const origins = season.qualificationOrigins || [];
@@ -23204,7 +23618,7 @@ function seasonView(seasonId, tab) {
       'div',
       { class: 'banner-stats' },
       h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Equipos'), h('span', { class: 'stat-value' }, season.participantIds.length)),
-      season.status !== 'setup' ? h('div', { class: 'stat stat-progress' }, h('span', { class: 'stat-label' }, 'Partidos jugados'), h('span', { class: 'stat-value' }, played, h('small', null, ` de ${matches.length}`)), h('div', { class: 'elo-track' }, h('div', { class: 'elo-fill', style: `--pct:${matches.length ? Math.max(3, Math.round((played / matches.length) * 100)) : 3}%` }))) : null,
+      season.status !== 'setup' ? h('div', { class: 'stat stat-progress' }, h('span', { class: 'stat-label' }, 'Partidos jugados'), h('span', { class: 'stat-value' }, played, h('small', null, ` de ${total}`)), h('div', { class: 'elo-track' }, h('div', { class: 'elo-fill', style: `--pct:${total ? Math.max(3, Math.round((played / total) * 100)) : 3}%` }))) : null,
       titles.map(title => {
         const team = state.teams.get(title.championId);
         return h('div', {class:'stat'}, h('span',{class:'stat-label'},title.tournament || 'Campeón'),
@@ -23225,7 +23639,7 @@ function seasonView(seasonId, tab) {
   return universeShell({
     active: 'comps',
     content: [
-      banner, originPanel, slotsPanel,
+      banner, season.status === 'finished' ? waitingPanel(state, comp) : null, originPanel, slotsPanel,
       h('div', { class: 'tabs', role: 'tablist' }, tabs.map(([k, label]) => h('a', { class: `tab${current === k ? ' is-active' : ''}`, role: 'tab', 'aria-selected': current === k, href: `#/u/${uid}/season/${season.id}/${k}` }, label))),
       body,
       season.status==='active' && comp.kind==='league' ? remainingLeaguePanel(state,season,season.participantIds).panel : null,
@@ -23649,6 +24063,8 @@ function fixtureTab(state, season) {
   const round = summary?.date === sel ? summary.round : null;
   const played = list.filter((match) => match.result).length;
   const controls = canPlay ? h('div', { class: 'actions actions-wrap fixture-actions' }, playDay, list[0].stage === 'knockout' ? roundButton : null) : null;
+  // El resto de la ronda (las otras vueltas). Con una sola vuelta no hay nada más que mostrar.
+  const roundRest = round !== null ? matches.filter((m) => m.stage === 'knockout' && m.round === round && m.matchday !== sel) : [];
   const content = h('div', { class: 'fixture-content', id: `fixture-content-${sel}` },
     host, h('div', { class: 'fixture-games' },
       controls,
@@ -23663,8 +24079,8 @@ function fixtureTab(state, season) {
         ? emptyState('Fecha de desempate', (cur === null || cur > sel) ? 'La ronda se resolvió sin desempates.' : 'Solo se juega si alguna serie de la ronda termina empatada en el global.', null, 'pitch')
         : emptyState('Todavía no se conocen estos partidos', 'Se definen cuando terminen los cruces anteriores.', null, 'pitch'),
       context?.rows ? h('details', null, h('summary', null, context.tableTitle), context.summary, standingsTable(state, context.rows, {layout:'dynamic', form:context.form, previous:context.previous, routes:context.routes, qualify:context.showZones ? season.config.qualifyCount : 0, secondary:context.showZones && season.config.secondaryEnabled ? season.config.secondaryCount : 0, relegate:context.showZones ? season.config.relegateCount : 0})) : null,
-      round !== null ? h('section', { class: 'fixture-round-summary' }, h('h3', null, `Resultados completos · ${roundInfo(st, round).name}`),
-        h('div', { class: 'matches' }, matches.filter((m) => m.stage === 'knockout' && m.round === round && m.matchday !== sel).map((m) => matchCard(state, season, m)))) : null,
+      roundRest.length ? h('section', { class: 'fixture-round-summary' }, h('h3', null, `Resultados completos · ${roundInfo(st, round).name}`),
+        h('div', { class: 'matches' }, roundRest.map((m) => matchCard(state, season, m)))) : null,
     ));
   return h(
     'section',
@@ -23701,6 +24117,35 @@ async function changeYear(season) {
     onSubmit: () => app.session.run((s) => setSeasonYear(s, season.id, input.value)),
   });
   if (ok) app.refresh();
+}
+
+// Partidos que tendrá la temporada. En las copas, los cruces de rondas futuras todavía no tienen partidos:
+// se cuentan por sus vueltas (los pases directos no suman). Un desempate extra no se puede saber de antemano.
+function expectedMatches(state, season, matches) {
+  if (season.structure?.kind !== 'knockout') return matches.length;
+  let total = matches.filter((m) => !m.tieId).length;
+  const groups = season.config?.groups > 0;
+  for (const tie of state.ties.values()) {
+    if (tie.seasonId !== season.id) continue;
+    const created = matches.filter((m) => m.tieId === tie.id).length;
+    if (created) total += created;
+    else if (!(tie.bye || (tie.round === 0 && !groups && (!tie.a || !tie.b)))) total += tie.legs ?? 1;
+  }
+  return Math.max(total, matches.length);
+}
+
+// Al terminar una temporada: las otras competiciones que ya tienen su temporada armada y esperan arrancar
+// (por ejemplo, la copa de "Liga y Copa"). Sin esto, nadie avisaba que la copa estaba esperando.
+function waitingPanel(state, comp) {
+  const uid = state.meta.id;
+  const waiting = activeCompetitions(state).filter((c) => c.id !== comp.id)
+    .map((c) => ({ c, s: openSeasonOf(state, c.id) })).filter(({ s }) => s?.status === 'setup');
+  if (!waiting.length) return null;
+  return h('section', { class: 'callout callout-ok waiting-comps', role: 'status' },
+    h('strong', null, waiting.length === 1 ? `🏆 ${waiting[0].c.name} te espera` : '🏆 Hay competiciones esperando'),
+    h('p', null, waiting.length === 1 ? `La ${waiting[0].s.label} está armada y lista para arrancar.` : 'Estas temporadas están armadas y listas para arrancar:'),
+    h('div', { class: 'actions actions-wrap' }, waiting.map(({ c, s }) =>
+      h('a', { class: 'btn btn-small btn-primary', href: `#/u/${uid}/season/${s.id}` }, icon('play', 16), `Ir a ${c.name}`))));
 }
 
 return { seasonView: seasonView };
@@ -24022,7 +24467,7 @@ function heroPlayerCard(state, report) {
       personFace(state, p, 'xl'),
       h('div', { class: 'mvp-text' },
         h('strong', { class: 'mvp-name' }, p.name),
-        h('small', null, `${ROLE_SHORT[p.role] ?? ''} · ${side.name}`),
+        h('small', null, state.teams.get(side.teamId)?.soloPlayerId === p.id ? 'Jugador único' : `${ROLE_SHORT[p.role] ?? ''} · ${side.name}`),
         h('div', { class: 'mvp-facts' }, facts.map(([n, l]) => h('span', null, h('b', null, n), h('small', null, l))))),
       ratingBubble(p.rating, { size: 'xl' })));
 }
@@ -24135,7 +24580,8 @@ const { emptyState, crest, link, tierBadge, showElo } = __req("ui/components.js"
 const { matchLabel } = __req("ui/compParts.js");
 const { icon } = __req("ui/icons.js");
 const { currentMatchday } = __req("core/compQueries.js");
-const { simulateMatch } = __req("core/simulation.js");
+const { simulateMatch, manualResults } = __req("core/simulation.js");
+const { openManualResult } = __req("ui/manualResult.js");
 const { runBroadcast } = __req("ui/broadcast.js");
 const { pinFixtureDate } = __req("ui/fixtureDate.js");
 const { statNumber } = __req("ui/statsParts.js");
@@ -24239,12 +24685,17 @@ function matchView(id) {
       onFinish: () => app.refresh().then(() => document.getElementById('match-heading')?.focus({ preventScroll: true })),
     });
   } }, icon('play', 20), 'Simular partido');
+  const manual = manualResults(state) ? h('button', { class: 'btn btn-lg', type: 'button', onclick: () => {
+    pinFixtureDate(state.meta.id, season.id, match.matchday);
+    openManualResult(id, { onDone: () => app.refresh() });
+  } }, icon('edit', 20), 'Cargar resultado') : null;
   const back = h('a', { class: 'text-link hero-back', href: `#/u/${state.meta.id}/season/${season.id}/fixture`,
     onclick: () => pinFixtureDate(state.meta.id, season.id, match.matchday) }, '‹ Volver al fixture');
   const badges = [derbyBadge(state, match), match.neutral ? h('span', { class: 'chip chip-neutral' }, 'Cancha neutral') : null,
     result ? qualityBadge(state, match, { size: 'md', label: true }) : null,
+    report?.manual ? h('span', { class: 'chip', title: 'El resultado se cargó a mano' }, '✍️ Cargado a mano') : null,
     Number.isFinite(report?.attendance) ? h('span', { class: 'chip hero-crowd' }, '👥 ', statNumber(report.attendance)) : null].filter(Boolean);
-  const actions = canPlay ? h('div', { class: 'match-detail-play' }, play)
+  const actions = canPlay ? h('div', { class: 'match-detail-play' }, play, manual)
     : !result ? h('p', { class: 'muted hero-note' }, 'Disponible cuando sea la fecha actual.')
     : !report ? h('p', { class: 'muted hero-note' }, 'Este resultado se registró sin un informe de simulación.') : null;
   const hero = scoreHero(state, match, { label, compName: [comp?.name, season.label].filter(Boolean).join(' · '), story, host, actions, extras: { back, badges } });

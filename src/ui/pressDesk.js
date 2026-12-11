@@ -1,4 +1,6 @@
 import { h,openModal,toast } from './dom.js';
+import { eventsEnabled,autoEvents } from '../core/universeEvents.js';
+import { paintInbox } from './inbox.js';
 import { app } from './app-context.js';
 import { universeShell } from './shell.js';
 import { crest,avatar } from './components.js';
@@ -27,7 +29,7 @@ function decisions(session,event,after){
       if(currentDesk())await app.refresh();
     }catch(error){toast(error.message,'error');}
     finally{delete buttons.dataset.busy;}
-  }},choice.label)));
+  }},h('span',{class:'press-choice-label'},choice.label),choice.hint?h('small',{class:'press-choice-hint'},choice.hint):null)));
   return buttons;
 }
 function illustration(state,item,size){
@@ -42,32 +44,25 @@ function openArticle(state,item){
 
 export function watchBulletins(session){
   const state=session.state,desk=state.meta.newsroom;
-  let events=desk?.events.length??0,lastArticle=desk?.articles.at(-1)?.key;
+  let lastArticle=desk?.articles.at(-1)?.key;
   const rail=h('div',{class:'bulletin-rail','aria-label':'Avisos del universo'});
-  const waiting=[],live=new Map(),eventAlerts=new Map(),alerted=new Set();
+  const waiting=[],live=new Map(),alerted=new Set();
   document.body.append(rail);
   function dismiss(el){
-    clearTimeout(live.get(el));live.delete(el);eventAlerts.delete(el);el.remove();pump();
+    clearTimeout(live.get(el));live.delete(el);el.remove();pump();
   }
+  // Solo noticias: las decisiones del vestuario esperan en el buzón y nunca tapan la pantalla.
   function pump(){
     if(bulletinHolds.get(session))return;
-    // En el celular no hay avisos flotantes: tapaban la pantalla. Todo sigue en Eventos y Noticias.
+    // En el celular no hay avisos flotantes: tapaban la pantalla. Todo sigue en Noticias.
     if(isPhone()){waiting.length=0;return;}
-    while(waiting.length && live.size<3){
-      const notice=waiting.shift(),{kind,item}=notice;
-      if(kind==='event'&&item.answer)continue;
-      const el=h('aside',{class:'bulletin '+kind+'-alert','aria-label':kind==='event'?'Nuevo evento':kind==='news'?'Nueva noticia':'Resultado de la decisión'});
-      const finish=result=>{
-        if(result.applied) waiting.unshift({kind:'result',item:{title:'¡Decisión aplicada!',body:result.choice+'. '+result.changes.join(' ')}});
-        else toast(result.changes.join(' '),'error');
-        dismiss(el);
-      };
-      el.append(h('header',null,h('small',null,kind==='event'?'VESTUARIO':kind==='news'?'LA TRIBUNA · '+item.category:'DECISIÓN'),
+    while(waiting.length && live.size<2){
+      const {item}=waiting.shift();
+      const el=h('aside',{class:'bulletin news-alert','aria-label':'Nueva noticia'});
+      el.append(h('header',null,h('small',null,'LA TRIBUNA · '+item.category),
         h('button',{type:'button','aria-label':'Descartar aviso',onclick:()=>dismiss(el)},'×')),
-        h('strong',null,item.title),h('p',null,kind==='news'?item.body.split('. ')[0]:item.body));
-      if(kind==='event')eventAlerts.set(el,item);
-      if(kind==='event')el.append(decisions(session,item,finish));
-      if(kind==='news')el.append(h('button',{class:'read-story',onclick:()=>openArticle(state,item)},'Leer noticia'));
+        h('strong',null,item.title),h('p',null,item.body.split('. ')[0]),
+        h('button',{class:'read-story',onclick:()=>openArticle(state,item)},'Leer noticia'));
       let start;
       el.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')start=[e.clientX,e.clientY];});
       el.addEventListener('pointercancel',()=>{start=null;});
@@ -76,8 +71,8 @@ export function watchBulletins(session){
         start=null;
       });
       el.dataset.key=item.key??'';
-      if(kind==='result')rail.prepend(el);else rail.append(el);
-      live.set(el,setTimeout(()=>dismiss(el),kind==='event'?15000:5000));
+      rail.append(el);
+      live.set(el,setTimeout(()=>dismiss(el),5000));
     }
     rail.dataset.more=String(Math.max(0,waiting.length+live.size-1));
   }
@@ -85,7 +80,7 @@ export function watchBulletins(session){
   const off=session.onStatus(status=>{
     if(status!=='saved')return;
     const latest=state.meta.newsroom;if(!latest)return;
-    for(const item of latest.events.slice(events))waiting.push({kind:'event',item});
+    paintInbox(state);
     // Las noticias de partidos quedan en Noticias, pero solo avisan los de 8 o más y los clásicos.
     // Las noticias tienen tope (las viejas se borran): las nuevas son las que vienen después de la última vista.
     const seen=lastArticle===undefined?-1:latest.articles.findIndex(a=>a.key===lastArticle);
@@ -95,8 +90,7 @@ export function watchBulletins(session){
       if(item.matchId){ if(alerted.has(item.matchId)) continue; alerted.add(item.matchId); } // un solo aviso por partido
       waiting.push({kind:'news',item});
     }
-    events=latest.events.length;lastArticle=latest.articles.at(-1)?.key;pump();
-    for(const [el,item] of eventAlerts)if(item.answer&&!el.querySelector('[data-busy]'))dismiss(el);
+    lastArticle=latest.articles.at(-1)?.key;pump();
   });
   return ()=>{off();bulletinPumps.get(session)?.delete(pump);for(const timer of live.values())clearTimeout(timer);waiting.length=0;rail.remove();};
 }
@@ -111,17 +105,23 @@ function eventCard(session,item,expanded=false){
     h('div',{class:'event-byline'},illustration(state,item,'md'),h('div',null,h('small',null,club?.name),heading)),
     h('p',null,item.body),item.answer?h('section',{class:'event-outcome'},
       h('small',null,'DECISIÓN'),h('strong',null,outcome?.choice??item.answer),
+      outcome?.how?h('p',{class:'event-how'},outcome.how==='auto'?'🎲 Lo eligió el juego (eventos automáticos).':'⏳ Nadie contestó en 3 fechas: el club eligió la opción prudente.'):null,
       h('h3',null,outcome?.applied===false?'Acción sin completar':'Consecuencias'),
       h('ul',null,(outcome?.changes??[item.answer.startsWith('Sin efecto.')?item.answer:'Este evento anterior conserva la respuesta original. El detalle de sus efectos no quedó registrado.']).map(line=>h('li',null,line))))
       :decisions(session,item,answerVisible));
   return card;
+}
+function vestuarioLine(state,n){
+  const pending=n===1?'1 decisión pendiente':n+' decisiones pendientes';
+  if(!eventsEnabled(state))return pending+' · los eventos están apagados en Configuración';
+  return pending+' · '+(autoEvents(state)?'el juego elige solo (eventos automáticos)':'si no contestás en 3 fechas, el club elige la opción prudente');
 }
 export function pressDesk(page){
   const session=app.session,state=session.state,desk=state.meta.newsroom;
   const news=page==='news',rows=(news?desk?.articles:desk?.events)??[];
   const ordered=rows.slice().reverse();
   const hero=h('header',{class:'press-mast '+(news?'newspaper':'')},h('small',null,state.meta.name),
-    h('h1',null,news?'La Tribuna':'Eventos'),h('p',null,news?'Noticias del universo':ordered.filter(e=>!e.answer).length+' decisiones pendientes'));
+    h('h1',null,news?'La Tribuna':'Vestuario'),h('p',null,news?'Noticias del universo':vestuarioLine(state,ordered.filter(e=>!e.answer).length)));
   function paper(item,lead=false){
     return h('button',{class:'paper-cut'+(lead?' lead-story':''),onclick:()=>openArticle(state,item)},
       h('header',null,h('strong',null,item.category),h('time',null,date(item))),illustration(state,item,lead?'lg':'md'),
@@ -147,6 +147,6 @@ export function pressDesk(page){
       if(group.length)sections.push(h('h2',{class:'press-section'},resolved?'Archivo de decisiones':'Por resolver'),collection(group,e=>eventCard(session,e)));
     }
   }
-  if(!rows.length)sections.push(h('p',{class:'panel'},news?'Las primeras portadas aparecerán al producirse noticias.':'Las decisiones aparecerán al completar fechas.'));
+  if(!rows.length)sections.push(h('p',{class:'panel'},news?'Las primeras portadas aparecerán al producirse noticias.':'Cada tanto, un jugador te va a plantear algo. Las decisiones aparecen acá a medida que se juegan las fechas.'));
   return universeShell({active:page,content:sections});
 }

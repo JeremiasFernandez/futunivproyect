@@ -55,9 +55,11 @@ export function availablePlayers(state, teamId) {
   return healthy;
 }
 
-export function makeSide(state, teamId, rng, big = false) {
+export function makeSide(state, teamId, rng, big = false, must = []) {
   const team = state.teams.get(teamId);
-  const roster = rng.shuffle(availablePlayers(state, teamId));
+  const shuffled = rng.shuffle(availablePlayers(state, teamId));
+  // Los que tienen que jugar sí o sí (goleadores cargados a mano) van primero en la lista.
+  const roster = [...shuffled.filter((p) => must.includes(p.id)), ...shuffled.filter((p) => !must.includes(p.id))];
   const starters = team.soloPlayerId ? roster : [roster.find((p) => p.role === GOALKEEPER), ...roster.filter((p) => p.role !== GOALKEEPER).slice(0, 10)];
   return {
     teamId, name: team.name, ayudin: team.ayudin === true,
@@ -209,7 +211,73 @@ function applyStyles(state, match, sides, balance) {
 
 const COACH_EXTRA = 0.3;
 
-export function simulateMatch(state, matchId) {
+// ---------- Resultado cargado a mano ----------
+// forced = { home, away, pens?: { home, away }, scorers?: { home: [id|null…], away: [id|null…] } }
+// El partido se juega igual que uno simulado (tarjetas, tiros, notas, ELO), pero los goles se acomodan
+// al resultado que cargó el usuario y, si los eligió, a sus goleadores.
+export const MAX_MANUAL_GOALS = 30;
+export const manualResults = (state) => state.meta.config.manualResults === true;
+function checkForced(forced) {
+  const goals = (n) => Number.isInteger(n) && n >= 0 && n <= MAX_MANUAL_GOALS;
+  if (!goals(forced.home) || !goals(forced.away)) throw new DomainError(`Los goles tienen que ser números enteros entre 0 y ${MAX_MANUAL_GOALS}.`, 'BAD_RESULT');
+  if (forced.pens && (!goals(forced.pens.home) || !goals(forced.pens.away) || forced.pens.home === forced.pens.away))
+    throw new DomainError('En los penales tiene que haber un ganador.', 'BAD_RESULT');
+}
+// ¿Este resultado deja el cruce empatado y hay que ir a penales? Sirve para pedir los penales al cargar.
+export function manualNeedsPens(state, matchId, home, away) {
+  const match = state.matches.get(matchId);
+  const season = match && getSeason(state, match.seasonId);
+  const decision = season && knockoutDecision(state, season, match);
+  return !!decision && decision.rule !== 'none' && decision.margin + home === away;
+}
+const isGoalOf = (side) => (e) => (e.type === 'goal' || e.type === 'penaltyGoal') && e.teamId === side.teamId;
+const keeperOf = (side) => side.players.find((p) => p.role === GOALKEEPER) ?? side.players[0];
+function forceGoals(rng, side, opponent, target, events, maxMinute, scorers) {
+  const player = (id) => side.players.find((p) => p.id === id);
+  const named = (scorers ?? []).slice(0, target).map((id) => (id && player(id)) || null);
+  const remove = (e) => {
+    events.splice(events.indexOf(e), 1);
+    const shooter = player(e.playerId), keeper = keeperOf(opponent);
+    shooter.goals--; side.stats.goals--;
+    if (e.assistId) player(e.assistId).assists--;
+    keeper.saves++; opponent.stats.saves++;
+    if (e.type === 'penaltyGoal') events.push({ minute: e.minute, type: 'penaltyMiss', teamId: side.teamId, playerId: e.playerId, saved: true, keeperId: keeper.id });
+  };
+  // Fuera los goles después del tiempo pedido y, si hay goleadores elegidos, todos (se vuelven a hacer con ellos).
+  for (const e of events.filter((e) => isGoalOf(side)(e) && (e.minute > maxMinute || named.some(Boolean)))) remove(e);
+  while (side.stats.goals > target) remove(choose(rng, events.filter(isGoalOf(side))));
+  let next = 0;
+  while (side.stats.goals < target) {
+    const wanted = named[next++] ?? null;
+    const field = side.players.filter((p) => p.role !== GOALKEEPER && (p.sentOffAt ?? 99) > 1);
+    const forwards = field.filter((p) => p.role === 'delantero');
+    const shooter = wanted ?? (forwards.length && rng.next() < 0.55 ? choose(rng, forwards) : choose(rng, field.length ? field : side.players));
+    const minute = 1 + rng.int(Math.max(1, Math.min(maxMinute, (shooter.sentOffAt ?? 999) - 1)));
+    const mates = side.players.filter((p) => p !== shooter && p.role !== GOALKEEPER && (p.sentOffAt ?? 999) > minute);
+    const assister = mates.length && rng.next() < 0.7 ? choose(rng, mates) : null;
+    shooter.shots++; shooter.onTarget++; shooter.xg += 0.25; shooter.goals++;
+    side.stats.shots++; side.stats.onTarget++; side.stats.goals++;
+    keeperOf(opponent).facedOnTarget++;
+    if (assister) assister.assists++;
+    events.push({ minute, type: 'goal', teamId: side.teamId, playerId: shooter.id, assistId: assister?.id ?? null });
+  }
+  events.sort((a, b) => a.minute - b.minute);
+}
+function forcedShootout(rng, sides, events, minute, pens) {
+  const scores = [pens.home, pens.away];
+  const rounds = Math.max(5, ...scores);
+  const kicks = scores.map((goals) => rng.shuffle(Array.from({ length: rounds }, (_, i) => i < goals)));
+  const takers = sides.map((side) => rng.shuffle(onPitch(side)));
+  for (let round = 1; round <= rounds; round++) {
+    sides.forEach((side, i) => {
+      const scored = kicks[i][round - 1];
+      events.push({ minute, type: scored ? 'shootoutGoal' : 'shootoutMiss', teamId: side.teamId, playerId: takers[i][(round - 1) % takers[i].length].id, kick: round });
+    });
+  }
+  return { home: pens.home, away: pens.away };
+}
+
+export function simulateMatch(state, matchId, { forced = null } = {}) {
   const match = state.matches.get(matchId);
   if (!match) throw new DomainError('El partido no existe.', 'MATCH_NOT_FOUND');
   if (match.result) throw new DomainError('Este partido ya tiene resultado.', 'MATCH_DONE');
@@ -222,7 +290,8 @@ export function simulateMatch(state, matchId) {
   availablePlayers(state, match.awayId);
   fillVacancies(state);
   const big = bigMatch(state, match, season);
-  const sides = [makeSide(state, match.homeId, rng, big), makeSide(state, match.awayId, rng, big)];
+  if (forced) checkForced(forced);
+  const sides = [makeSide(state, match.homeId, rng, big, forced?.scorers?.home?.filter(Boolean) ?? []), makeSide(state, match.awayId, rng, big, forced?.scorers?.away?.filter(Boolean) ?? [])];
   const [home, away] = sides;
   const balance = BALANCE_WEIGHTS[matchBalance(state)];
   const weights = balance ?? LEGACY;
@@ -249,13 +318,20 @@ export function simulateMatch(state, matchId) {
       + 0.006 * (averageForm(home) - averageForm(away)) - 0.003 * (home.mufas - away.mufas);
   const events = [];
   playPeriod(rng, sides, strength, events, 1, 90, weights);
-  const regular = { home: home.stats.goals, away: away.stats.goals };
   const decision = knockoutDecision(state, season, match);
+  if (forced) { // el resultado cargado vale a los 90 (si hay prórroga, termina sin goles)
+    forceGoals(rng, home, away, forced.home, events, 90, forced.scorers?.home);
+    forceGoals(rng, away, home, forced.away, events, 90, forced.scorers?.away);
+  }
+  const regular = { home: home.stats.goals, away: away.stats.goals };
   const level = () => decision.margin + home.stats.goals === away.stats.goals;
   const extraTime = decision?.rule === 'extra_pens' && level();
   if (extraTime) playPeriod(rng, sides, strength, events, 91, 30, weights);
+  if (extraTime && forced) for (const [side, rival, target] of [[home, away, forced.home], [away, home, forced.away]]) forceGoals(rng, side, rival, target, events, 90, null);
   const minutes = extraTime ? 120 : 90;
-  const pens = decision && decision.rule !== 'none' && level() ? shootout(rng, sides, events, minutes, weights) : null;
+  const needsPens = decision && decision.rule !== 'none' && level();
+  if (forced && needsPens && !forced.pens) throw new DomainError('El cruce quedó empatado: cargá cómo salieron los penales.', 'BAD_RESULT');
+  const pens = needsPens ? (forced ? forcedShootout(rng, sides, events, minutes, forced.pens) : shootout(rng, sides, events, minutes, weights)) : null;
   home.stats.possession = Math.round(clamp(50 + (strength - 0.5) * 32 + between(rng, -9, 9) + (home.tune?.poss ?? 0) - (away.tune?.poss ?? 0), 25, 75));
   away.stats.possession = 100 - home.stats.possession;
   // Ambas defensas se evalúan contra las ocasiones del rival ya contabilizadas.
@@ -306,7 +382,7 @@ export function simulateMatch(state, matchId) {
   const rivalry=derbyDelta(base.home,rivalryType(state,match.homeId,match.awayId),home.eloBefore,away.eloBefore);
   const injuries = rollInjuries(state, match, sides);
   for (const side of sides) delete side.tune;
-  recordMatchResult(state,match.id,result,{events,sides,minutes,regular,attendance,coachDepartures:[],rivalry,injuries});
+  recordMatchResult(state,match.id,result,{events,sides,minutes,regular,attendance,coachDepartures:[],rivalry,injuries,...(forced?{manual:true}:{})});
   const deltas={home:rivalry.delta,away:-rivalry.delta};
   for (const [side, opponent, delta] of [[home, away, deltas.home], [away, home, deltas.away]]) {
     side.eloAfter = adjustElo(state, 'team', side.teamId, delta);

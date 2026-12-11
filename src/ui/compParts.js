@@ -7,6 +7,9 @@ import { crest } from './components.js';
 import { qualityBadge } from './qualityParts.js';
 import { imageOf } from '../core/selectors.js';
 import { matchesOfTie } from '../core/compQueries.js';
+import { manualResults } from '../core/simulation.js';
+import { openManualResult } from './manualResult.js';
+import { app } from './app-context.js';
 
 // Emblema de una competición: su logo o un ícono según el tipo.
 export function compEmblem(state, comp, size = 'md') {
@@ -29,6 +32,8 @@ function matchActions(state, match, simulate, label = null) {
   return h('div', { class: 'match-controls' },label?derbyBadge(state,match):null,
     simulate && !match.result ? h('button', { class: 'btn btn-small btn-primary', type: 'button', onclick: (e) => simulate(match, e.currentTarget) },
       icon('play', 16), label ? `Simular ${label.toLowerCase()}` : 'Simular partido') : null,
+    simulate && !match.result && manualResults(state) ? h('button', { class: 'btn btn-small', type: 'button', onclick: () => openManualResult(match.id, { onDone: () => app.refresh() }) },
+      icon('edit', 16), 'Cargar resultado') : null,
     h('a', { class: 'btn btn-small', href: `#/u/${state.meta.id}/match/${match.id}` },
       label ? (match.result ? `${label} · ${match.result.home}–${match.result.away}` : label) : (match.result ? 'Ver partido' : 'Abrir partido')));
 }
@@ -59,7 +64,7 @@ export function standingsTable(state, rows, { routes = [], qualify = 0, secondar
           const arrow = delta ? h('span', {class:'position-arrow ' + (delta > 0 ? 'up' : 'down'),
             role:'img', 'aria-label':description, title:description}, delta > 0 ? '↑' : '↓') : null;
           const champ = championId && r.teamId === championId;
-          const leader = leagueLeader && r.position === 1;
+          const leader = leagueLeader && r.position === 1 && r.played > 0; // antes de jugar no hay líder
           const label = champ ? 'Campeón definitivo' : leader ? 'Líder provisional' : null;
           return h(
             'tr',

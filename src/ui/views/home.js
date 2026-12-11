@@ -5,7 +5,6 @@ import { app } from '../app-context.js';
 import { logo, settingsButton } from '../shell.js';
 import { emptyState } from '../components.js';
 import { guard } from '../actions.js';
-import { celebrate } from '../fx.js';
 import { icon } from '../icons.js';
 import { clearFixtureDates } from '../fixtureDate.js';
 
@@ -28,7 +27,7 @@ export async function homeView() {
         e.preventDefault();
         await guard(async () => {
           const entry = await app.library.create(nameInput.value);
-          celebrate({ kicker: 'Nueva partida', title: entry.name, subtitle: 'Tu universo está listo', visual: h('div', { class: 'big-ball' }, icon('ball', 76)), sound: 'newgame' });
+          // El festejo de 'Tu universo está listo' llega cuando se elige cómo armarlo (universeIntro).
           app.go(`#/u/${entry.id}/start`);
         });
       },

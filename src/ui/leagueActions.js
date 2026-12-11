@@ -22,7 +22,10 @@ function counts(state) {
 // Barra "Todas las ligas a la vez": dos botones claros con la cantidad de ligas que afecta cada uno.
 export function leagueActions(session) {
   const { live, idle } = counts(session.state);
-  if (!live && !idle && !reports.get(session)) return null;
+  // El resultado del último lote se muestra una sola vez: al volver a la pantalla ya no queda colgado.
+  const last = reports.get(session);
+  reports.delete(session);
+  if (!live && !idle && !last) return null;
   const status = h('div', { class: 'league-report', role: 'status' });
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   const controls = [
@@ -31,8 +34,7 @@ export function leagueActions(session) {
     h('button', { type: 'button', class: 'btn btn-small', disabled: !idle || leagueBatchRunning(session), onclick: () => execute('start') },
       icon('whistle', 16), 'Arrancar ligas', h('span', { class: 'qa-count' }, plural(idle, 'en espera', 'en espera'))),
   ];
-  function draw() {
-    const report = reports.get(session);
+  function draw(report = reports.get(session)) {
     if (report) status.replaceChildren(h('strong', null, report.message), ...report.pending.map(reason => h('div', null, reason)));
   }
   async function execute(action) {
@@ -53,7 +55,7 @@ export function leagueActions(session) {
       if (app.session === session) await app.refresh();
     }
   }
-  draw();
+  draw(last);
   return h('section', { class: 'league-tools' },
     h('span', { class: 'qa-label' }, 'Todas las ligas a la vez'),
     h('div', { class: 'qa-buttons' }, controls), status);
