@@ -59,7 +59,10 @@ export function createFriendClubs(state, lines, format = 'both') {
     convertSolo(state, team.id);
     return team.id;
   });
-  const seasons = ensureDefaultCompetitions(state, format)
+  const comps = ensureDefaultCompetitions(state, format);
+  // Liga y Copa: la copa se juega cuando termina la liga (calendario del año).
+  if (comps.length === 2 && !comps[1].calendar) { comps[1].calendar = { start: 'after', after: [{ id: comps[0].id, phase: null }] }; state.put('competitions', comps[1]); }
+  const seasons = comps
     .map((comp) => openSeasonOf(state, comp.id) ?? createSeason(state, comp.id, { participantIds: ids }));
   return { count: names.length, seasonIds: seasons.map((s) => s.id) };
 }

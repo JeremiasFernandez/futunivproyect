@@ -65,7 +65,7 @@ export async function openManualResult(matchId, { onDone } = {}) {
     pensBox, scorersBox);
 
   const done = await formModal({
-    title: 'Cargar resultado',
+    title: 'Cargar resultado', wide: true,
     body,
     submitLabel: 'Guardar resultado',
     onSubmit: async () => {

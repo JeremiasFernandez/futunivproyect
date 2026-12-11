@@ -10,7 +10,7 @@ import { importanceOf } from '../core/importance.js';
 
 // Panel "Próxima temporada": muestra la pirámide de ligas, quién sube y quién baja,
 // y deja confirmar todo con un solo botón que siempre queda a mano.
-export function divisionsPanel(session) {
+export function divisionsPanel(session, { adjustOnly = false } = {}) {
   const state = session.state;
   // Orden sugerido: primero las más importantes y, a igual importancia, las más antiguas.
   const leagues = activeCompetitions(state).filter(c => c.kind === 'league')
@@ -198,7 +198,7 @@ export function divisionsPanel(session) {
       confirm.disabled = issues.length > 0;
       const label = rows[0].source?.label ?? 'la temporada';
       replace(root, 
-        head('Próxima temporada', 'Terminó ' + label, btn('Editar pirámide', editLevels)),
+        head('Próxima temporada', 'Terminó ' + label, adjustOnly ? h('a', { class: 'btn btn-small', href: '#/u/' + state.meta.id + '/year' }, '🗓️ Armar el año') : btn('Editar pirámide', editLevels)),
         h('p', { class: 'muted small' }, editing
           ? 'Abrí una división para mover equipos. El resumen de arriba se actualiza solo.'
           : 'Así quedan las divisiones según las tablas finales. Si está bien, confirmá y listo.'),
@@ -222,6 +222,10 @@ export function divisionsPanel(session) {
     if (!preview.rows.length) emptyView();
     else if (preview.pending.length) waitingView(preview.rows);
     else readyView(preview);
+  }
+  if (adjustOnly) {
+    const preview = divisionPreview(state);
+    if (!preview.rows.length || preview.pending.length) return null;
   }
   render();
   if (location.hash.endsWith('/comps/divisiones')) requestAnimationFrame(() => root.scrollIntoView({ block: 'start' }));

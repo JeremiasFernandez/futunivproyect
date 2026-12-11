@@ -13,6 +13,7 @@ import { teamView } from './ui/views/teamProfile.js';
 import { personView } from './ui/views/personProfile.js';
 import { transfersView } from './ui/views/transfers.js';
 import { competitionsView } from './ui/views/competitions.js';
+import { yearBuilderView } from './ui/views/yearBuilder.js';
 import { competitionView } from './ui/views/competition.js';
 import { seasonView } from './ui/views/season.js';
 import { matchView } from './ui/views/match.js';
@@ -47,6 +48,7 @@ function parseRoute() {
     if (section === 'team' && parts[3]) return { name: 'team', uid, id: parts[3], tab: parts[4] };
     if (section === 'person' && parts[3]) return { name: 'person', uid, id: parts[3], tab: parts[4] };
     if (section === 'comps') return { name: 'comps', uid };
+    if (section === 'year') return { name: 'year', uid };
     if (section === 'comp' && parts[3]) return { name: 'comp', uid, id: parts[3], tab: parts[4] };
     if (section === 'stats') return { name: 'stats', uid };
     if (section === 'favs') return { name: 'favs', uid };
@@ -134,6 +136,7 @@ async function render() {
       else if (route.name === 'team') node = teamView(route.id, route.tab);
       else if (route.name === 'person') node = personView(route.id, route.tab);
       else if (route.name === 'comps') node = competitionsView();
+      else if (route.name === 'year') node = yearBuilderView();
       else if (route.name === 'comp') node = competitionView(route.id, route.tab);
       else if (route.name === 'stats') node = universeStatisticsView();
       else if (route.name === 'favs') node = favoritesView();

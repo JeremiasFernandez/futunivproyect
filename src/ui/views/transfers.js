@@ -120,7 +120,7 @@ export function transfersView() {
   return universeShell({
     active: 'transfers',
     content: [
-      h('div', { class: 'page-head' }, h('div', null, h('p', { class: 'kicker' }, 'Mercado de pases'), h('h1', null, 'Transferencias'))),
+      h('div', { class: 'page-head' }, h('div', null, h('p', { class: 'kicker' }, 'Mercado'), h('h1', null, 'Transferencias'))),
       ready
         ? [deal, h('div', { class: 'two-col market' }, h('section', { class: 'panel' }, h('h2', null, '1 · Elegí al jugador'), filter, playerList), h('section', { class: 'panel' }, h('h2', null, '2 · Elegí el destino'), destGrid))]
         : h('section', { class: 'panel' }, emptyState('El mercado todavía no abrió', !teams.length ? 'Necesitás al menos un equipo y un jugador para registrar transferencias.' : 'Todavía no hay jugadores en este universo. Agregalos desde el perfil de un equipo.', null, 'transfer')),

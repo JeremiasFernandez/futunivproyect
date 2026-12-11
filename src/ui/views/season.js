@@ -28,6 +28,7 @@ import { availableLeagueTeams, addRemainingLeagueTeams, setSeasonParticipants, s
 import { simulateMatch, simulateMatchday } from '../../core/simulation.js';
 import { qualifiersPerGroup, roundInfo } from '../../core/fixtures.js';
 import { runBroadcast } from '../broadcast.js';
+import { yearStatus, calendarRule } from '../../core/calendar.js';
 import { quickSimBar } from '../quickSim.js';
 import { labelsOf } from '../teamOrganization.js';
 import { pinnedFixtureDate, pinFixtureDate } from '../fixtureDate.js';
@@ -247,7 +248,7 @@ function setupSection(state, season, comp) {
       'section',
       { class: 'panel' },
       h('div', { class: 'page-head page-head-tight' }, h('h2', null, 'Equipos participantes'), h('p', { class: 'muted' }, counter, ' elegidos')),
-      state.meta.divisions?.some(l=>l.id===comp.id) ? h('a',{class:'btn btn-small',href:'#/u/'+state.meta.id+'/comps/divisiones'},'Revisar sistema de divisiones') : null,
+      state.meta.divisions?.some(l=>l.id===comp.id) ? h('a',{class:'btn btn-small',href:'#/u/'+state.meta.id+'/year'},'Revisar divisiones y calendario') : null,
       notes.length ? h('div', { class: 'note' }, icon('star', 16), h('div', null, h('strong', null, 'Armado según la temporada anterior: '), notes.join(' '), ' Podés ajustarlo.')) : null,
       h('div', { class: 'toolbar picker-tools picker-filters' }, h('label', { class: 'picker-field' }, 'Ordenar', sortSelect), labelSelect ? h('label', { class: 'picker-field' }, 'Etiqueta', labelSelect) : null),
       h('div', { class: 'toolbar picker-tools' }, search, review, h('button', { class: 'btn btn-small', type: 'button', onclick: all }, 'Elegir todos'), h('button', { class: 'btn btn-small', type: 'button', onclick: none }, 'Quitar todos')),
@@ -522,7 +523,12 @@ function fixtureTab(state, season) {
   const summary = viewState.roundSummary.get(season.id);
   const round = summary?.date === sel ? summary.round : null;
   const played = list.filter((match) => match.result).length;
-  const controls = canPlay ? h('div', { class: 'actions actions-wrap fixture-actions' }, playDay, list[0].stage === 'knockout' ? roundButton : null) : null;
+  // "Simular ronda completa" solo cuando la ronda tiene más de una fecha (ida y vuelta, desempate); si no, es lo mismo que la fecha.
+  const knockout = list[0]?.stage === 'knockout';
+  const roundInfoNow = knockout ? st.rounds?.[list[0].round] : null;
+  const longRound = knockout && (new Set(matches.filter((m) => m.stage === 'knockout' && m.round === list[0].round).map((m) => m.matchday)).size > 1 || (roundInfoNow?.legs ?? 1) > 1 || roundInfoNow?.playoff);
+  const toEnd = st.kind === 'knockout' ? h('button', { class: 'btn', type: 'button', title: 'Juega fecha por fecha hasta que termine la copa', onclick: (e) => playToEnd(season.id, e.currentTarget) }, '⏩ Hasta el final') : null;
+  const controls = canPlay ? h('div', { class: 'actions actions-wrap fixture-actions' }, playDay, longRound ? roundButton : null, toEnd) : null;
   // El resto de la ronda (las otras vueltas). Con una sola vuelta no hay nada más que mostrar.
   const roundRest = round !== null ? matches.filter((m) => m.stage === 'knockout' && m.round === round && m.matchday !== sel) : [];
   const content = h('div', { class: 'fixture-content', id: `fixture-content-${sel}` },
@@ -594,16 +600,35 @@ function expectedMatches(state, season, matches) {
   return Math.max(total, matches.length);
 }
 
-// Al terminar una temporada: las otras competiciones que ya tienen su temporada armada y esperan arrancar
-// (por ejemplo, la copa de "Liga y Copa"). Sin esto, nadie avisaba que la copa estaba esperando.
+// Al terminar una temporada: qué sigue. Lo que está en el calendario arranca solo (se muestra el año);
+// lo que está "a mano" y ya quedó armado se avisa con su botón, para que nadie se lo pierda.
 function waitingPanel(state, comp) {
   const uid = state.meta.id;
-  const waiting = activeCompetitions(state).filter((c) => c.id !== comp.id)
+  const year = yearStatus(state);
+  const pending = year.rows.filter((r) => r.comp.id !== comp.id && ['waiting', 'ready', 'active', 'blocked'].includes(r.status));
+  const manual = activeCompetitions(state).filter((c) => c.id !== comp.id && calendarRule(state, c).start === 'manual')
     .map((c) => ({ c, s: openSeasonOf(state, c.id) })).filter(({ s }) => s?.status === 'setup');
-  if (!waiting.length) return null;
+  if (!pending.length && !manual.length) return null;
   return h('section', { class: 'callout callout-ok waiting-comps', role: 'status' },
-    h('strong', null, waiting.length === 1 ? `🏆 ${waiting[0].c.name} te espera` : '🏆 Hay competiciones esperando'),
-    h('p', null, waiting.length === 1 ? `La ${waiting[0].s.label} está armada y lista para arrancar.` : 'Estas temporadas están armadas y listas para arrancar:'),
-    h('div', { class: 'actions actions-wrap' }, waiting.map(({ c, s }) =>
-      h('a', { class: 'btn btn-small btn-primary', href: `#/u/${uid}/season/${s.id}` }, icon('play', 16), `Ir a ${c.name}`))));
+    pending.length ? [h('strong', null, `📅 El Año ${year.year} sigue`),
+      h('p', null, 'Todavía falta: ' + pending.map((r) => r.comp.name).join(', ') + '. Lo que espera arranca solo según el calendario.'),
+      h('div', { class: 'actions actions-wrap' }, h('a', { class: 'btn btn-small btn-primary', href: `#/u/${uid}/comps` }, icon('play', 16), 'Ver el año'))] : null,
+    manual.length ? [h('strong', null, manual.length === 1 ? `🏆 ${manual[0].c.name} te espera` : '🏆 Hay competiciones esperando'),
+      h('div', { class: 'actions actions-wrap' }, manual.map(({ c, s }) =>
+        h('a', { class: 'btn btn-small', href: `#/u/${uid}/season/${s.id}` }, `Ir a ${c.name}`)))] : null);
+}
+
+// Copas: "Hasta el final", como en las ligas. Juega fecha por fecha sin transmisión.
+async function playToEnd(seasonId, button) {
+  button.disabled = true;
+  const session = app.session, hash = location.hash;
+  try {
+    for (let i = 0; i < 200; i++) {
+      const played = await session.run((s) => simulateMatchday(s, seasonId));
+      const s = session.state, fresh = s.seasons.get(seasonId);
+      if (!played.length || fresh?.status !== 'active' || app.session !== session || location.hash !== hash) break;
+      button.textContent = `⏩ Fecha ${currentMatchday(s, fresh) ?? ''}…`;
+    }
+  } catch (error) { toast(error.message || 'No se pudo simular.', 'error'); }
+  if (app.session === session && location.hash === hash) app.refresh();
 }

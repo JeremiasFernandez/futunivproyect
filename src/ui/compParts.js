@@ -95,14 +95,22 @@ export function matchLabel(season, m) {
 export function matchCard(state, season, m, simulate = null, context = null) {
   const label = matchLabel(season, m);
   const r = m.result;
+  // En un cruce ya definido, el partido que lo cerró marca quién pasa (sobre todo si fue por penales).
+  const tie = r && m.tieId ? state.ties.get(m.tieId) : null;
+  const closer = tie?.winnerId && matchesOfTie(state, tie.id).filter((x) => x.result).at(-1)?.id === m.id;
+  const through = closer ? tie.winnerId : null;
+  const pensWinner = r?.pens ? (r.pens.home > r.pens.away ? 'home' : 'away') : null;
   const center = r
-    ? h('div', { class: 'match-score' }, h('span', { class: 'score' }, `${r.home} - ${r.away}`), r.extraTime ? h('small', null, 'Prórroga') : null, r.pens ? h('small', null, `Penales ${r.pens.home}-${r.pens.away}`) : null)
+    ? h('div', { class: 'match-score' }, h('span', { class: 'score' }, `${r.home} - ${r.away}`), r.extraTime ? h('small', null, 'Prórroga') : null,
+      r.pens ? h('small', { class: `pens-line is-${pensWinner}` }, pensWinner === 'home' ? '◀ ' : '', `Penales ${r.pens.home}-${r.pens.away}`, pensWinner === 'away' ? ' ▶' : '') : null)
     : h('div', { class: 'match-score' }, h('span', { class: 'vs' }, 'VS'));
+  const side = (id, where) => h('div', { class: `match-side match-${where}${through === id ? ' is-through' : through ? ' is-out' : ''}` },
+    teamCell(state, id), through === id ? h('span', { class: 'through-badge' }, '✓ Pasa') : null);
   return h(
     'article',
     { class: `match${r ? ' is-done' : ''}` },
     h('div', { class: 'match-meta' }, derbyBadge(state,m),label ? h('span', { class: 'chip' }, label) : null, m.neutral ? h('span', { class: 'chip chip-neutral' }, 'Cancha neutral') : null, h('span', { class: `chip ${r ? 'chip-signing' : 'chip-pending'}` }, r ? 'Finalizado' : 'Pendiente'), r ? qualityBadge(state, m) : null),
-    h('div', { class: 'match-body' }, h('div', { class: 'match-side match-home' }, teamCell(state, m.homeId)), center, h('div', { class: 'match-side match-away' }, teamCell(state, m.awayId))),
+    h('div', { class: 'match-body' }, side(m.homeId, 'home'), center, side(m.awayId, 'away')),
     context?.before ? h('small', {class:'fixture-context'}, context.before.map(row => row.position + '.º · ' + row.points + ' pts').join('   /   '), (r ? context.effect : context.preview) && ' — ' + (r ? context.effect : context.preview)) : null,
     matchActions(state, m, simulate),
   );

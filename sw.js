@@ -1,6 +1,6 @@
 // Service worker de Futuniv: guarda el juego para que abra sin conexión.
 // Subí el número de CACHE cuando publiques una versión nueva.
-const CACHE = 'futuniv-0.23.0';
+const CACHE = 'futuniv-0.24.0';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {

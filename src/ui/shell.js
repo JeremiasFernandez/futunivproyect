@@ -8,11 +8,14 @@ import { pendingRequests } from '../core/decisions.js';
 import { pendingRenewals } from '../core/coaches.js';
 import { veteransWaiting } from '../core/lives.js';
 import { inboxButton } from './inbox.js';
+import { infoTip } from './infoTip.js';
+
+export const FEDERATION_TIP = 'El prestigio de tu federación. Arranca bajo y sube un poco con cada temporada que termina. Cuanto más alto, más altas son las medias de los jugadores: con 1 % el mejor tiene 76; cerca del 100 %, 93.';
 
 // [clave, nombre, ícono, nombre corto para la barra inferior del celular]
 const NAV = [
   ['teams', 'Equipos', 'teams', 'Equipos'],
-  ['comps', 'Competiciones', 'trophy', 'Torneos'],
+  ['comps', 'Torneos', 'trophy', 'Torneos'],
   ['stats', 'Estadísticas', 'chart', 'Estadíst.'],
 ];
 
@@ -22,16 +25,17 @@ document.addEventListener('pointerdown', (event) => {
 });
 
 function transferNav(uid, active,press=false,requests=0) {
-  const items=press?[['events','Vestuario'],['news','Noticias'],['favs','⭐ Favoritos'],['powers','✨ Poderes']]:[['transfers','Transferencias'],['free','Agentes libres'],['coaches','DT'],['requests',requests?`Pedidos (${requests})`:'Pedidos']];
+  // Eventos en dos grupos: lo que pasa en el universo y tus herramientas (antes estaba todo mezclado).
+  const items=press?[['—','Lo que pasa'],['news','📰 Noticias'],['events','🚪 Vestuario'],['—','Tus herramientas'],['favs','⭐ Favoritos'],['powers','✨ Poderes']]:[['transfers','🔁 Transferencias'],['free','🧑 Agentes libres'],['coaches','📋 Directores técnicos'],['requests',requests?`📨 Pedidos (${requests})`:'📨 Pedidos']];
   const trigger = h('summary', { class: `nav-link${items.some(([key])=>key===active) ? ' is-active' : ''}` },
-    icon(press?'list':'transfer', 22), !press && requests ? h('span',{class:'nav-dot',title:`${requests} pedidos pendientes`}) : null, h('span', {class:'lbl-long'}, press?'Eventos':'Transferencias'), h('span',{class:'lbl-short'},press?'Eventos':'Mercado'), icon('chevron', 14));
+    icon(press?'list':'transfer', 22), !press && requests ? h('span',{class:'nav-dot',title:`${requests} pedidos pendientes`}) : null, h('span', {class:'lbl-long'}, press?'Eventos':'Mercado'), h('span',{class:'lbl-short'},press?'Eventos':'Mercado'), icon('chevron', 14));
   const dropdown = h('details', { class: 'nav-transfers', onkeydown: (event) => {
     if (event.key === 'Escape' && dropdown.open) {
       dropdown.open = false;
       trigger.focus();
     }
   } }, trigger, h('div', { class: 'nav-transfers-options' },
-    items.map(([key, label]) =>
+    items.map(([key, label]) => key === '—' ? h('span', { class: 'nav-group' }, label) :
       h('a', { href: `#/u/${uid}/${key}`, 'aria-current': active === key ? 'page' : null, onclick: () => {
         dropdown.open = false;
         trigger.focus();
@@ -79,6 +83,8 @@ export function universeShell({ active, content }) {
   const uid = session.id;
   const statusEl = h('button', { type: 'button', id: 'save-status', onclick: () => session.status === 'error' && session.flush().catch(() => {}) });
   paintStatus(statusEl, session.status);
+  // El menú de secciones queda pegado justo debajo del encabezado (que cambia de alto según la pantalla).
+  requestAnimationFrame(() => { const hud = document.querySelector('.hud'); if (hud) document.documentElement.style.setProperty('--hud-h', hud.offsetHeight + 'px'); });
   return h(
     'div',
     { class: 'app' },
@@ -90,7 +96,7 @@ export function universeShell({ active, content }) {
         'div',
         { class: 'hud-row' },
         backButton(uid, active), logo({ small: true }),
-        h('div', { class: 'hud-universe' }, h('span', { class: 'hud-label' }, 'Universo'), h('strong', { class: 'universe-name' }, session.state.meta.name),h('small', {class:'hud-prestige'},'Federación · '+prestigeOf(session.state).toLocaleString('es-AR')+' %')),
+        h('div', { class: 'hud-universe' }, h('span', { class: 'hud-label' }, 'Universo'), h('strong', { class: 'universe-name' }, session.state.meta.name),h('small', {class:'hud-prestige'},'Federación · '+prestigeOf(session.state).toLocaleString('es-AR')+' %', infoTip(FEDERATION_TIP, 'Qué es la Federación'))),
         h('div', { class: 'hud-right' }, statusEl, inboxButton(session), settingsButton(), h('a', { class: 'btn btn-small btn-ghost', href: '#/' }, 'Cambiar de universo')),
       ),
     ),

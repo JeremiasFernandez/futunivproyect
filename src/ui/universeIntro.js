@@ -149,7 +149,7 @@ export function startView() {
     replace(body,
       header(2, 'Empezás de cero', 'Tu universo arranca vacío. Vos decidís todo: clubes, competiciones y reglas.', chooser),
       h('section', { class: 'start-panel start-steps-list' },
-        h('ol', null, h('li', null, '🛡️ En ', h('b', null, 'Equipos'), ' creás los clubes.'), h('li', null, '🏆 En ', h('b', null, 'Competiciones'), ' armás ligas y copas con tus reglas.'), h('li', null, '🏁 Elegís los participantes y empezás a jugar.')),
+        h('ol', null, h('li', null, '🛡️ En ', h('b', null, 'Equipos'), ' creás los clubes.'), h('li', null, '🏆 En ', h('b', null, 'Torneos'), ' armás ligas y copas con tus reglas.'), h('li', null, '🏁 Elegís los participantes y empezás a jugar.')),
         h('button', { class: 'btn btn-primary btn-xl start-cta', type: 'button', onclick: () => guard(async () => {
           await app.session.run((s) => markIntroDone(s));
           ready(state.meta.name);

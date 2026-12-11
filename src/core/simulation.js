@@ -8,6 +8,7 @@ import { adjustElo, expectedScore, playerEloDelta, soloEloDelta, teamEloDelta } 
 import { DomainError } from './errors.js';
 import { currentMatchday, seasonMatches, seasonStandings } from './compQueries.js';
 import { getSeason, knockoutDecision, recordMatchResult } from './seasons.js';
+import { calendarAfterMatch } from './calendar.js';
 import { membersOf } from './selectors.js';
 import { createRng } from './prng.js';
 import { formFactor, cardFactor, isMufa, bigMatch, lifeOf, isInjured, rollInjuries, agedEloChange } from './lives.js';
@@ -83,6 +84,8 @@ function fieldPlayer(rng, players) {
   return choose(rng, field.length ? field : players);
 }
 
+export const CARD_RATES = { yellow: 0.10, red: 0.0011, booked: 0.4 };
+
 export function playPeriod(rng, sides, strength, events, first, duration, weights = LEGACY) {
   for (let minute = first; minute < first + duration; minute++) {
     for (let i = 0; i < sides.length; i++) {
@@ -94,11 +97,14 @@ export function playPeriod(rng, sides, strength, events, first, duration, weight
         const player = fieldPlayer(rng, players);
         player.fouls++;
         side.stats.fouls++;
-        if (players.length > 1 && rng.next() < 0.013 * player.cards * (side.tune?.cards ?? 1)) {
+        // Tarjetas (V0.24): ~2,5 amarillas y menos de 0,1 rojas por partido. El amonestado se cuida (la segunda cuesta más)
+        // y el jugador único, que juega por todo un equipo, ve muchas menos.
+        const strict = (side.tune?.cards ?? 1) * player.cards * (players.length > 1 ? 1 : 0.35);
+        if (players.length > 1 && rng.next() < CARD_RATES.red * strict) {
           player.red = 'direct';
           player.sentOffAt = minute;
           events.push({ minute, type: 'red', teamId: side.teamId, playerId: player.id });
-        } else if ((player.yellows === 0 || players.length > 1) && rng.next() < 0.19 * player.cards * (side.tune?.cards ?? 1)) {
+        } else if ((player.yellows === 0 || players.length > 1) && rng.next() < CARD_RATES.yellow * strict * (player.yellows ? CARD_RATES.booked : 1)) {
           player.yellows++;
           events.push({ minute, type: 'yellow', teamId: side.teamId, playerId: player.id });
           if (player.yellows === 2) {
@@ -383,6 +389,7 @@ export function simulateMatch(state, matchId, { forced = null } = {}) {
   const injuries = rollInjuries(state, match, sides);
   for (const side of sides) delete side.tune;
   recordMatchResult(state,match.id,result,{events,sides,minutes,regular,attendance,coachDepartures:[],rivalry,injuries,...(forced?{manual:true}:{})});
+  calendarAfterMatch(state,match.seasonId);
   const deltas={home:rivalry.delta,away:-rivalry.delta};
   for (const [side, opponent, delta] of [[home, away, deltas.home], [away, home, deltas.away]]) {
     side.eloAfter = adjustElo(state, 'team', side.teamId, delta);

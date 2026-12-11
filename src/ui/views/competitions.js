@@ -1,7 +1,6 @@
 import { seasonTitles } from '../../core/titles.js';
 import { importanceOf, stars } from '../../core/importance.js';
-import { divisionsPanel } from '../divisionsPanel.js';
-import { leagueActions } from '../leagueActions.js';
+import { yearPanel } from '../yearPanel.js';
 import { h } from '../dom.js';
 import { app } from '../app-context.js';
 import { universeShell } from '../shell.js';
@@ -39,9 +38,8 @@ export function competitionsView() {
   return universeShell({
     active: 'comps',
     content: [
-      h('div', { class: 'page-head' }, h('div', null, h('p', { class: 'kicker' }, 'Torneos de tu universo'), h('h1', null, `Competiciones (${comps.length})`)), comps.length ? h('div', { class: 'actions actions-wrap' }, newButtons()) : null),
-      leagueActions(app.session),
-      divisionsPanel(app.session),
+      h('div', { class: 'page-head' }, h('div', null, h('p', { class: 'kicker' }, 'Ligas y copas de tu universo'), h('h1', null, `Torneos (${comps.length})`)), comps.length ? h('div', { class: 'actions actions-wrap' }, newButtons()) : null),
+      yearPanel(app.session),
       comps.length > 1 ? h('div', { class: 'comp-toolbar' }, sorter,
         h('small', { class: 'muted' }, sort === 'custom' ? 'Usá las flechas de cada competición para acomodarlas.' : 'Elegí "Mi orden" para acomodarlas a mano; las flechas también lo activan.')) : null,
       comps.length

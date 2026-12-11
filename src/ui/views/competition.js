@@ -5,7 +5,8 @@ import { IMPORTANCE, importanceOf, setImportance, importanceText } from '../../c
 import { formModal, field } from '../dom.js';
 import { h, confirmDialog } from '../dom.js';
 import { app } from '../app-context.js';
-import { universeShell } from '../shell.js';
+import { universeShell, FEDERATION_TIP } from '../shell.js';
+import { infoTip } from '../infoTip.js';
 import { emptyState, crest, link } from '../components.js';
 import { compEmblem } from '../compParts.js';
 import { openCompetitionForm } from '../compForms.js';
@@ -124,8 +125,11 @@ function importancePicker(state, comp) {
           title: `${l.label}: ${importanceText(l.level, comp.kind)}`, disabled: !!comp.archived, onclick: () => set(l.level) }, '★')))),
     h('p', null, importanceText(imp.level, comp.kind)),
     h('dl', { class: 'imp-effects' },
-      h('div', null, h('dt', null, 'Festejo del título'), h('dd', null, imp.ecstasy ? 'Éxtasis' : `+${imp.fans} de humor`)),
-      h('div', null, h('dt', null, 'Premio'), h('dd', null, `×${imp.prize.toLocaleString('es-AR')}`)),
-      h('div', null, h('dt', null, 'Cada partido'), h('dd', null, imp.match === 1 ? 'normal' : `×${imp.match.toLocaleString('es-AR')}`)),
-      h('div', null, h('dt', null, 'Federación'), h('dd', null, prestigeOf(state).toLocaleString('es-AR') + ' %'))));
+      h('div', null, h('dt', null, 'Festejo del título', infoTip('Cuánto se alegra la hinchada del campeón: le sube el humor esa cantidad. «Éxtasis» es el festejo máximo, solo para la copa más grande.')),
+        h('dd', null, imp.ecstasy ? 'Éxtasis' : `+${imp.fans} de humor`)),
+      h('div', null, h('dt', null, 'Premio', infoTip('La plata que cobra el campeón, comparada con la de una liga de primera (×1). ×0,6 es un poco más de la mitad; ×2, el doble.')),
+        h('dd', null, `×${imp.prize.toLocaleString('es-AR')}`)),
+      h('div', null, h('dt', null, 'Cada partido', infoTip('Cuánto pesa cada partido en el humor de la hinchada, comparado con uno de liga de primera. Una final internacional mueve más que una copita.')),
+        h('dd', null, imp.match === 1 ? 'normal' : `×${imp.match.toLocaleString('es-AR')}`)),
+      h('div', null, h('dt', null, 'Federación', infoTip(FEDERATION_TIP)), h('dd', null, prestigeOf(state).toLocaleString('es-AR') + ' %'))));
 }
