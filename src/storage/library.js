@@ -249,6 +249,14 @@ export class Library {
     return this.saveCopy(data,cleanUniverseName(name??data.meta.name));
   }
 
+  // Archivo de plantilla de una partida guardada, tal como empezó (sin nada jugado).
+  async templateFile(id) {
+    const file=await this.exportGame(id);
+    const data=startingSetup(file.data.meta.initialSetup ?? unpackData(file.data));
+    validateSnapshot(data);
+    return {format:'Futuniv',version:1,data:packData(data)};
+  }
+
   async useTemplate(file,name) {
     const data=startingSetup(this.unpack(file));
     data.meta.seed=newSeed();

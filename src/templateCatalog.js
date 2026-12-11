@@ -3,7 +3,9 @@
 // Lo que se descarga queda guardado en el dispositivo, así se puede volver a usar sin internet.
 
 export const TEMPLATE_BASE = 'https://raw.githubusercontent.com/JeremiasFernandez/futuniv-plantillas/main/';
+export const TEMPLATE_REPO_URL = 'https://github.com/JeremiasFernandez/futuniv-plantillas';
 export const NEW_TEMPLATE_DAYS = 14;
+const FAVORITES_KEY = 'futuniv-plantillas-favoritas';
 const CATALOG_KEY = 'futuniv-plantillas-catalogo';
 const CACHE_NAME = 'futuniv-plantillas';
 const MAX_BYTES = 40 * 1024 * 1024;
@@ -27,7 +29,8 @@ async function fetchWithTimeout(url, ms) {
 // Acepta solo entradas con lo mínimo; el resto de los datos se muestran si vienen.
 function cleanCatalog(raw) {
   const list = Array.isArray(raw?.templates) ? raw.templates : [];
-  return list.filter((t) => t && typeof t.id === 'string' && typeof t.title === 'string' && typeof t.file === 'string' && !/(^|\/)\.\.(\/|$)|^[a-z]+:/i.test(t.file + (t.image ?? '')));
+  return list.filter((t) => t && typeof t.id === 'string' && typeof t.title === 'string' && typeof t.file === 'string' && !/(^|\/)\.\.(\/|$)|^[a-z]+:/i.test(t.file + (t.image ?? '') + (t.details ?? '')))
+    .map((t) => ({ ...t, tags: Array.isArray(t.tags) ? t.tags.filter((x) => typeof x === 'string').map((x) => x.toLowerCase()) : [] }));
 }
 
 export const isNewTemplate = (t, now = Date.now()) => {
@@ -52,15 +55,20 @@ export async function loadTemplates({ now = Date.now() } = {}) {
     const current = cache ? await cache.match(universeUrl(t)).catch(() => null) : null;
     const older = current || !cache ? null : await cache.match(urlOf(t.file), { ignoreSearch: true }).catch(() => null);
     const saved = !!(current || older);
+    const savedBytes = saved ? Number((current || older).headers.get('content-length')) || (await (current || older).clone().blob()).size : 0;
     if (offline && !saved) continue;
     const cachedImage = t.image && cache ? await cache.match(urlOf(t.image)).catch(() => null) : null;
     const image = cachedImage ? URL.createObjectURL(await cachedImage.blob()) : t.image ? urlOf(t.image) : null;
     items.push({
       ...t,
       image,
+      imagePath: t.image ?? null,
       isNew: isNewTemplate(t, now),
       saved,
+      savedBytes,
       outdated: saved && !current,
+      favorite: isFavorite(t.id),
+      loadDetails: () => loadTemplateDetails(t, { offline }),
       loadUniverse: () => downloadTemplate(t, { offline }),
     });
   }
@@ -82,7 +90,8 @@ export async function downloadTemplate(t, { offline = false } = {}) {
         // Se guarda esta versión y se borran las anteriores de la misma plantilla.
         for (const old of await cache.keys()) if (old.url.split('?')[0] === urlOf(t.file)) await cache.delete(old);
         await cache.put(universeUrl(t), new Response(text, { headers: { 'content-type': 'application/json' } }));
-        if (t.image) await fetch(urlOf(t.image)).then((r) => (r.ok ? cache.put(urlOf(t.image), r) : null)).catch(() => {});
+        const image = t.imagePath ?? t.image;
+        if (image && !/^(blob|data|https?):/.test(image)) await fetch(urlOf(image)).then((r) => (r.ok ? cache.put(urlOf(image), r) : null)).catch(() => {});
       }
       return universe;
     } catch (err) {
@@ -93,6 +102,46 @@ export async function downloadTemplate(t, { offline = false } = {}) {
   const saved = cache ? await cache.match(urlOf(t.file), { ignoreSearch: true }).catch(() => null) : null;
   if (saved) return JSON.parse((await saved.text()).replace(/^﻿/, ''));
   throw new Error('No se pudo descargar la plantilla. Revisá tu conexión e intentá de nuevo.');
+}
+
+// Ficha de la plantilla (competiciones, clubes, escudos). También queda guardada para verla sin internet.
+export async function loadTemplateDetails(t, { offline = false } = {}) {
+  if (!t.details) return null;
+  const url = `${urlOf(t.details)}?v=${encodeURIComponent(t.version ?? '')}`;
+  const cache = await openCache();
+  if (!offline) {
+    try {
+      const res = await fetchWithTimeout(url, 15000);
+      const text = await res.text();
+      if (cache) {
+        for (const old of await cache.keys()) if (old.url.split('?')[0] === urlOf(t.details)) await cache.delete(old);
+        await cache.put(url, new Response(text, { headers: { 'content-type': 'application/json' } }));
+      }
+      return JSON.parse(text);
+    } catch { /* sigue con lo guardado */ }
+  }
+  const saved = cache ? await cache.match(urlOf(t.details), { ignoreSearch: true }).catch(() => null) : null;
+  return saved ? JSON.parse(await saved.text()) : null;
+}
+
+// Borra del dispositivo lo descargado de una plantilla (universo, portada y ficha).
+export async function deleteSavedTemplate(t) {
+  const cache = await openCache();
+  if (!cache) return;
+  const paths = [t.file, t.imagePath ?? t.image, t.details].filter((p) => p && !/^(blob|data|https?):/.test(p)).map(urlOf);
+  for (const req of await cache.keys()) if (paths.includes(req.url.split('?')[0])) await cache.delete(req);
+}
+
+// ---------- Favoritas ----------
+function favoriteIds() {
+  try { return new Set(JSON.parse(storage()?.getItem(FAVORITES_KEY) ?? '[]')); } catch { return new Set(); }
+}
+export const isFavorite = (id) => favoriteIds().has(id);
+export function toggleFavorite(id) {
+  const ids = favoriteIds();
+  if (ids.has(id)) ids.delete(id); else ids.add(id);
+  storage()?.setItem(FAVORITES_KEY, JSON.stringify([...ids]));
+  return ids.has(id);
 }
 
 // "1,2 MB", "850 KB".

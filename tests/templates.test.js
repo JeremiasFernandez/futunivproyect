@@ -92,3 +92,53 @@ test('el universo se exporta como .json común', async () => {
   assert.equal(ext, '.json');
   assert.deepEqual(JSON.parse(await blob.text()), { format: 'Futuniv', version: 1, data: {} });
 });
+
+import { templateDetails, templateStats, cleanTags, sizeOf } from '../src/core/templateDetails.js';
+import { memoryTemplateStore, saveMyTemplate, updateMyTemplate } from '../src/storage/myTemplates.js';
+import { toggleFavorite, isFavorite } from '../src/templateCatalog.js';
+
+const sample = { data: {
+  meta: { name: 'Mi liga' },
+  assets: [{ id: 'a1', dataUrl: 'data:image/png;base64,AAA' }],
+  teams: [{ id: 't1', name: 'Zeta', imageId: 'a1' }, { id: 't2', name: 'Alfa' }, { id: 't3', name: 'Viejo', archived: true }],
+  persons: [{ role: 'arquero' }, { role: 'delantero' }, { role: 'dt' }, { role: 'presidente' }, { role: 'defensor', archived: true }],
+  competitions: [{ id: 'c1', name: 'Copa', kind: 'knockout', importance: 2 }, { id: 'c2', name: 'Liga', kind: 'league', importance: 4, imageId: 'a1' }],
+  seasons: [{ competitionId: 'c2', number: 1, participantIds: ['t1', 't2'] }],
+} };
+
+test('la ficha cuenta lo que importa y ordena competiciones y clubes', () => {
+  assert.deepEqual(templateStats(sample.data), { teams: 2, competitions: 2, players: 2, coaches: 1 });
+  const d = templateDetails(sample.data);
+  assert.deepEqual(d.competitionList.map((c) => [c.name, c.teams, !!c.emblem]), [['Liga', 2, true], ['Copa', 0, false]]);
+  assert.deepEqual(d.clubList.map((c) => c.name), ['Alfa', 'Zeta']);
+});
+
+test('etiquetas libres y tamaños', () => {
+  assert.deepEqual(cleanTags(' Humor , fantasía,humor,, Clubes   Inventados '), ['humor', 'fantasía', 'clubes inventados']);
+  assert.equal(sizeOf(12), 'chico');
+  assert.equal(sizeOf(20), 'mediano');
+  assert.equal(sizeOf(40), 'grande');
+});
+
+test('las plantillas personales se guardan, se editan y se borran', async () => {
+  const store = memoryTemplateStore();
+  const saved = await saveMyTemplate(store, { file: { format: 'Futuniv', version: 1, ...sample }, title: '', sourceName: 'Mi liga', now: 5 });
+  assert.equal(saved.title, 'Mi liga');
+  assert.equal(saved.teams, 2);
+  assert.equal((await store.file(saved.id)).data.meta.name, 'Mi liga');
+  await updateMyTemplate(store, saved.id, { title: 'Otra', description: 'Hola' }, 9);
+  const [again] = await store.list();
+  assert.deepEqual([again.title, again.description, again.updatedAt], ['Otra', 'Hola', 9]);
+  await store.remove(saved.id);
+  assert.equal((await store.list()).length, 0);
+  assert.equal(await store.file(saved.id), null);
+});
+
+test('favoritas', async () => {
+  await withFetch(() => json({}), () => {
+    assert.equal(isFavorite('x'), false);
+    assert.equal(toggleFavorite('x'), true);
+    assert.equal(isFavorite('x'), true);
+    assert.equal(toggleFavorite('x'), false);
+  });
+});

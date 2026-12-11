@@ -3180,6 +3180,69 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 .template-status { color: #6ce7bb; }
 .template-status.is-update { color: var(--yellow); }
 .template-offline { padding: 10px 14px; border-radius: 12px; background: rgba(255, 201, 40, 0.12); border: 1px solid rgba(255, 201, 40, 0.4); color: var(--text-1, #fff); }
+/* ---------- Sección Plantillas ---------- */
+.tpl-page { max-width: 1180px; }
+.tpl-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tpl-github { display: inline-flex; align-items: center; gap: 8px; }
+.tpl-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; margin: 6px 0 12px; }
+.tpl-tab { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); color: var(--text-2); font-weight: 700; cursor: pointer; }
+.tpl-tab.is-on { background: var(--yellow); color: #0b1430; border-color: var(--yellow); }
+.tpl-tab-n { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: rgba(0, 0, 0, 0.25); font-size: 0.75rem; text-align: center; }
+.tpl-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.tpl-toolbar input[type=search] { flex: 1 1 260px; min-width: 0; }
+.tpl-sort { display: inline-flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 0.85rem; }
+.tpl-filters { display: grid; gap: 8px; margin: 12px 0 4px; }
+.tpl-chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tpl-chip-label { color: var(--text-3); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; margin-right: 4px; }
+.tpl-chip { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text-2); font-size: 0.85rem; cursor: pointer; }
+.tpl-chip.is-on { background: rgba(255, 201, 40, 0.18); border-color: var(--yellow); color: var(--yellow); }
+.tpl-clear { margin-left: auto; }
+.tpl-count { color: var(--text-3); font-size: 0.85rem; margin: 6px 0; }
+.tpl-tabhead { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.tpl-tabhead:empty { display: none; }
+.tpl-grid { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 960px) { .tpl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .tpl-grid { grid-template-columns: minmax(0, 1fr); } }
+.tpl-card { display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: rgba(7, 13, 36, 0.9); border: 1px solid var(--line); cursor: pointer; transition: transform 0.15s, border-color 0.15s; }
+.tpl-card:hover, .tpl-card:focus-visible { transform: translateY(-2px); border-color: rgba(255, 201, 40, 0.6); outline: none; }
+.tpl-cover, .tpl-detail-cover { position: relative; aspect-ratio: 16 / 9; background: linear-gradient(135deg, #12204a, #0a1330); display: grid; place-items: center; overflow: hidden; }
+.tpl-cover img, .tpl-detail-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tpl-cover-empty { font-size: 2.6rem; opacity: 0.6; }
+.tpl-badges { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; }
+.tpl-badges .template-new { position: static; }
+.tpl-chip-saved, .tpl-chip-mine { padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; background: rgba(108, 231, 187, 0.92); color: #06281d; }
+.tpl-chip-mine { background: rgba(128, 185, 255, 0.95); color: #071a36; }
+.tpl-star { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(5, 10, 28, 0.7); color: #fff; font-size: 1.2rem; cursor: pointer; }
+.tpl-star.is-on { color: var(--yellow); }
+.tpl-body { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; flex: 1; min-width: 0; }
+.tpl-body h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
+.tpl-desc { margin: 0; color: var(--text-2); font-size: 0.9rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tpl-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tpl-tag { padding: 1px 8px; border-radius: 999px; background: rgba(128, 185, 255, 0.14); color: #a9cdff; font-size: 0.75rem; }
+.tpl-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 6px; }
+.tpl-empty { grid-column: 1 / -1; padding: 28px; text-align: center; color: var(--text-3); border: 1px dashed var(--line); border-radius: 16px; }
+/* Ficha */
+.tpl-detail { display: grid; gap: 16px; }
+.tpl-detail-cover { border-radius: 14px; }
+.tpl-detail-text { margin: 0; color: var(--text-2); line-height: 1.5; }
+.tpl-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.tpl-fact { padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); text-align: center; }
+.tpl-fact strong { display: block; font-size: 1.3rem; color: var(--yellow); }
+.tpl-fact small { color: var(--text-3); }
+.tpl-meta { color: var(--text-3); font-size: 0.85rem; margin: 0; }
+.tpl-fav-btn.is-on { color: var(--yellow); border-color: var(--yellow); }
+.tpl-lists { display: grid; gap: 14px; }
+.tpl-lists h3 { margin: 0 0 8px; }
+.tpl-comp-list, .tpl-club-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tpl-comp-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); }
+.tpl-comp-list small { display: block; color: var(--text-3); }
+.tpl-club-list { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.tpl-club-list li { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.9rem; }
+.tpl-club-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tpl-emblem { flex: none; width: 30px; height: 30px; object-fit: contain; border-radius: 6px; }
+.tpl-emblem-text { display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); font-size: 0.7rem; font-weight: 800; color: var(--text-2); }
+.tpl-detail-cover { aspect-ratio: auto; height: clamp(150px, 32vh, 260px); }
+@media (max-width: 600px) { .tpl-tabs { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; } .tpl-tab { justify-content: center; } }
 
 </style>
 </head>
@@ -3869,7 +3932,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.21.0';
+const APP_VERSION = '0.22.0';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -13950,7 +14013,9 @@ __defs["templateCatalog.js"] = function () {
 // Lo que se descarga queda guardado en el dispositivo, así se puede volver a usar sin internet.
 
 const TEMPLATE_BASE = 'https://raw.githubusercontent.com/JeremiasFernandez/futuniv-plantillas/main/';
+const TEMPLATE_REPO_URL = 'https://github.com/JeremiasFernandez/futuniv-plantillas';
 const NEW_TEMPLATE_DAYS = 14;
+const FAVORITES_KEY = 'futuniv-plantillas-favoritas';
 const CATALOG_KEY = 'futuniv-plantillas-catalogo';
 const CACHE_NAME = 'futuniv-plantillas';
 const MAX_BYTES = 40 * 1024 * 1024;
@@ -13974,7 +14039,8 @@ async function fetchWithTimeout(url, ms) {
 // Acepta solo entradas con lo mínimo; el resto de los datos se muestran si vienen.
 function cleanCatalog(raw) {
   const list = Array.isArray(raw?.templates) ? raw.templates : [];
-  return list.filter((t) => t && typeof t.id === 'string' && typeof t.title === 'string' && typeof t.file === 'string' && !/(^|\/)\.\.(\/|$)|^[a-z]+:/i.test(t.file + (t.image ?? '')));
+  return list.filter((t) => t && typeof t.id === 'string' && typeof t.title === 'string' && typeof t.file === 'string' && !/(^|\/)\.\.(\/|$)|^[a-z]+:/i.test(t.file + (t.image ?? '') + (t.details ?? '')))
+    .map((t) => ({ ...t, tags: Array.isArray(t.tags) ? t.tags.filter((x) => typeof x === 'string').map((x) => x.toLowerCase()) : [] }));
 }
 
 const isNewTemplate = (t, now = Date.now()) => {
@@ -13999,15 +14065,20 @@ async function loadTemplates({ now = Date.now() } = {}) {
     const current = cache ? await cache.match(universeUrl(t)).catch(() => null) : null;
     const older = current || !cache ? null : await cache.match(urlOf(t.file), { ignoreSearch: true }).catch(() => null);
     const saved = !!(current || older);
+    const savedBytes = saved ? Number((current || older).headers.get('content-length')) || (await (current || older).clone().blob()).size : 0;
     if (offline && !saved) continue;
     const cachedImage = t.image && cache ? await cache.match(urlOf(t.image)).catch(() => null) : null;
     const image = cachedImage ? URL.createObjectURL(await cachedImage.blob()) : t.image ? urlOf(t.image) : null;
     items.push({
       ...t,
       image,
+      imagePath: t.image ?? null,
       isNew: isNewTemplate(t, now),
       saved,
+      savedBytes,
       outdated: saved && !current,
+      favorite: isFavorite(t.id),
+      loadDetails: () => loadTemplateDetails(t, { offline }),
       loadUniverse: () => downloadTemplate(t, { offline }),
     });
   }
@@ -14029,7 +14100,8 @@ async function downloadTemplate(t, { offline = false } = {}) {
         // Se guarda esta versión y se borran las anteriores de la misma plantilla.
         for (const old of await cache.keys()) if (old.url.split('?')[0] === urlOf(t.file)) await cache.delete(old);
         await cache.put(universeUrl(t), new Response(text, { headers: { 'content-type': 'application/json' } }));
-        if (t.image) await fetch(urlOf(t.image)).then((r) => (r.ok ? cache.put(urlOf(t.image), r) : null)).catch(() => {});
+        const image = t.imagePath ?? t.image;
+        if (image && !/^(blob|data|https?):/.test(image)) await fetch(urlOf(image)).then((r) => (r.ok ? cache.put(urlOf(image), r) : null)).catch(() => {});
       }
       return universe;
     } catch (err) {
@@ -14042,6 +14114,46 @@ async function downloadTemplate(t, { offline = false } = {}) {
   throw new Error('No se pudo descargar la plantilla. Revisá tu conexión e intentá de nuevo.');
 }
 
+// Ficha de la plantilla (competiciones, clubes, escudos). También queda guardada para verla sin internet.
+async function loadTemplateDetails(t, { offline = false } = {}) {
+  if (!t.details) return null;
+  const url = `${urlOf(t.details)}?v=${encodeURIComponent(t.version ?? '')}`;
+  const cache = await openCache();
+  if (!offline) {
+    try {
+      const res = await fetchWithTimeout(url, 15000);
+      const text = await res.text();
+      if (cache) {
+        for (const old of await cache.keys()) if (old.url.split('?')[0] === urlOf(t.details)) await cache.delete(old);
+        await cache.put(url, new Response(text, { headers: { 'content-type': 'application/json' } }));
+      }
+      return JSON.parse(text);
+    } catch { /* sigue con lo guardado */ }
+  }
+  const saved = cache ? await cache.match(urlOf(t.details), { ignoreSearch: true }).catch(() => null) : null;
+  return saved ? JSON.parse(await saved.text()) : null;
+}
+
+// Borra del dispositivo lo descargado de una plantilla (universo, portada y ficha).
+async function deleteSavedTemplate(t) {
+  const cache = await openCache();
+  if (!cache) return;
+  const paths = [t.file, t.imagePath ?? t.image, t.details].filter((p) => p && !/^(blob|data|https?):/.test(p)).map(urlOf);
+  for (const req of await cache.keys()) if (paths.includes(req.url.split('?')[0])) await cache.delete(req);
+}
+
+// ---------- Favoritas ----------
+function favoriteIds() {
+  try { return new Set(JSON.parse(storage()?.getItem(FAVORITES_KEY) ?? '[]')); } catch { return new Set(); }
+}
+const isFavorite = (id) => favoriteIds().has(id);
+function toggleFavorite(id) {
+  const ids = favoriteIds();
+  if (ids.has(id)) ids.delete(id); else ids.add(id);
+  storage()?.setItem(FAVORITES_KEY, JSON.stringify([...ids]));
+  return ids.has(id);
+}
+
 // "1,2 MB", "850 KB".
 function formatBytes(bytes) {
   const n = Number(bytes) || 0;
@@ -14049,7 +14161,7 @@ function formatBytes(bytes) {
   return `${Math.max(1, Math.round(n / 1024)).toLocaleString('es-AR')} KB`;
 }
 
-return { TEMPLATE_BASE: TEMPLATE_BASE, NEW_TEMPLATE_DAYS: NEW_TEMPLATE_DAYS, isNewTemplate: isNewTemplate, loadTemplates: loadTemplates, downloadTemplate: downloadTemplate, formatBytes: formatBytes };
+return { TEMPLATE_BASE: TEMPLATE_BASE, TEMPLATE_REPO_URL: TEMPLATE_REPO_URL, NEW_TEMPLATE_DAYS: NEW_TEMPLATE_DAYS, isNewTemplate: isNewTemplate, loadTemplates: loadTemplates, downloadTemplate: downloadTemplate, loadTemplateDetails: loadTemplateDetails, deleteSavedTemplate: deleteSavedTemplate, isFavorite: isFavorite, toggleFavorite: toggleFavorite, formatBytes: formatBytes };
 };
 __defs["ui/templateCards.js"] = function () {
 const { h } = __req("ui/dom.js");
@@ -14088,7 +14200,39 @@ async function withDownloading(button, task) {
   try { return await task(); } finally { button.disabled = false; button.textContent = label; }
 }
 
-return { templateCard: templateCard, withDownloading: withDownloading };
+// Tarjeta de la grilla de Plantillas: se toca para ver la ficha; la estrella marca favorita y el botón juega directo.
+function templateTile(item, { onOpen, onUse, onFavorite }) {
+  const facts = [
+    Number.isFinite(item.teams) ? plural(item.teams, 'club', 'clubes') : null,
+    Number.isFinite(item.competitions) ? plural(item.competitions, 'competición', 'competiciones') : null,
+    item.bytes ? formatBytes(item.bytes) : null,
+  ].filter(Boolean);
+  const fav = h('button', { type: 'button', class: `tpl-star${item.favorite ? ' is-on' : ''}`, 'aria-pressed': String(!!item.favorite),
+    'aria-label': item.favorite ? `Quitar ${item.title} de favoritas` : `Agregar ${item.title} a favoritas`, title: 'Favorita' }, item.favorite ? '★' : '☆');
+  fav.addEventListener('click', (e) => { e.stopPropagation(); onFavorite(item, fav); });
+  const play = h('button', { type: 'button', class: 'btn btn-primary btn-small' }, item.saved || item.mine ? 'Jugar' : 'Descargar y jugar');
+  play.addEventListener('click', (e) => { e.stopPropagation(); onUse(item, play); });
+  const more = h('button', { type: 'button', class: 'btn btn-small' }, 'Ver detalles');
+  more.addEventListener('click', (e) => { e.stopPropagation(); onOpen(item); });
+  const card = h('article', { class: 'tpl-card', tabindex: '0', 'aria-label': `${item.title}: ver detalles` },
+    h('div', { class: 'tpl-cover' },
+      item.image ? h('img', { src: item.image, alt: '', loading: 'lazy', onerror: (e) => { e.currentTarget.hidden = true; } }) : h('span', { class: 'tpl-cover-empty', 'aria-hidden': 'true' }, '🏟️'),
+      h('div', { class: 'tpl-badges' }, item.isNew ? h('span', { class: 'template-new' }, 'Nueva') : null,
+        item.mine ? h('span', { class: 'tpl-chip-mine' }, 'Mía') : item.saved ? h('span', { class: 'tpl-chip-saved' }, '✓ Guardada') : null),
+      fav),
+    h('div', { class: 'tpl-body' },
+      h('h2', null, item.title),
+      item.author ? h('small', { class: 'template-author' }, `por ${item.author}`) : null,
+      item.tags?.length ? h('div', { class: 'tpl-tags' }, item.tags.slice(0, 4).map((t) => h('span', { class: 'tpl-tag' }, `#${t}`))) : null,
+      item.description ? h('p', { class: 'tpl-desc' }, item.description) : null,
+      facts.length ? h('p', { class: 'template-facts' }, facts.join(' · ')) : null,
+      h('div', { class: 'tpl-actions' }, play, more)));
+  card.addEventListener('click', () => onOpen(item));
+  card.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === card) { e.preventDefault(); onOpen(item); } });
+  return card;
+}
+
+return { templateCard: templateCard, withDownloading: withDownloading, templateTile: templateTile };
 };
 __defs["core/soloTeams.js"] = function () {
 const { getTeam } = __req("core/teams.js");
@@ -14368,30 +14512,795 @@ function startView() {
 
 return { newClubHint: newClubHint, shouldShowIntro: shouldShowIntro, startView: startView };
 };
-__defs["ui/views/templates.js"] = function () {
-const { h, field, formModal, toast } = __req("ui/dom.js");
-const { app } = __req("ui/app-context.js");
-const { loadTemplates } = __req("templateCatalog.js");
-const { templateCard, withDownloading } = __req("ui/templateCards.js");
+__defs["ui/templateDetail.js"] = function () {
+const { h, openModal } = __req("ui/dom.js");
+const { formatBytes } = __req("templateCatalog.js");
+const { icon } = __req("ui/icons.js");
 
-async function templatesView(catalog = null) {
-  catalog ??= await loadTemplates().catch(() => ({ items: [], offline: true }));
-  const { items, offline } = catalog;
-  async function use(item, button) {
+const plural = (n, one, many) => `${n.toLocaleString('es-AR')} ${n === 1 ? one : many}`;
+const KIND = { league: 'Liga', knockout: 'Copa', recopa: 'Recopa' };
+const dateText = (value) => {
+  const d = new Date(value);
+  return Number.isFinite(d.getTime()) ? d.toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
+};
+const emblemOf = (src, name) => (src
+  ? h('img', { class: 'tpl-emblem', src, alt: '', loading: 'lazy', onerror: (e) => { e.currentTarget.replaceWith(initials(name)); } })
+  : initials(name));
+const initials = (name) => h('span', { class: 'tpl-emblem tpl-emblem-text', 'aria-hidden': 'true' },
+  String(name).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase());
+
+// Ficha con todos los datos de una plantilla y sus acciones.
+// actions: { use, favorite, removeSaved?, edit?, removeMine? } (cada una recibe el botón que la disparó).
+function openTemplateDetail(item, actions) {
+  const facts = [
+    ['Clubes', item.teams], ['Competiciones', item.competitions], ['Jugadores', item.players], ['Directores técnicos', item.coaches],
+  ].filter(([, v]) => Number.isFinite(v)).map(([k, v]) => h('div', { class: 'tpl-fact' }, h('strong', null, v.toLocaleString('es-AR')), h('small', null, k)));
+  const size = item.mine ? item.bytes : item.bytes;
+  const meta = [
+    size ? `Pesa ${formatBytes(size)}` : null,
+    item.mine ? (dateText(item.createdAt) ? `Guardada el ${dateText(item.createdAt)}` : null) : (dateText(item.publishedAt) ? `Publicada el ${dateText(item.publishedAt)}` : null),
+    item.updatedAt && item.updatedAt !== item.publishedAt && !item.mine && dateText(item.updatedAt) ? `Actualizada el ${dateText(item.updatedAt)}` : null,
+    item.mine && item.sourceName ? `Desde la partida «${item.sourceName}»` : null,
+  ].filter(Boolean);
+
+  const lists = h('div', { class: 'tpl-lists' }, h('p', { class: 'muted' }, 'Cargando competiciones y clubes…'));
+  const fill = (details) => {
+    if (!details) { lists.replaceChildren(h('p', { class: 'muted' }, 'La lista de competiciones y clubes se ve con conexión a internet.')); return; }
+    lists.replaceChildren(...[
+      details.competitionList?.length ? h('section', null, h('h3', null, 'Competiciones'),
+        h('ul', { class: 'tpl-comp-list' }, details.competitionList.map((c) => h('li', null, emblemOf(c.emblem, c.name),
+          h('div', null, h('strong', null, c.name), h('small', null, [KIND[c.kind] ?? 'Competición', c.teams ? plural(c.teams, 'equipo', 'equipos') : null, c.importance ? '★'.repeat(c.importance) : null].filter(Boolean).join(' · '))))))) : null,
+      details.clubList?.length ? h('section', null, h('h3', null, `Clubes (${details.clubList.length})`),
+        h('ul', { class: 'tpl-club-list' }, details.clubList.map((c) => h('li', null, emblemOf(c.emblem, c.name), h('span', null, c.name))))) : null].filter(Boolean));
+  };
+  Promise.resolve(item.loadDetails?.()).then(fill, () => fill(null));
+
+  const useBtn = h('button', { type: 'button', class: 'btn btn-primary btn-xl' }, icon('play', 18), item.saved || item.mine ? 'Jugar con esta plantilla' : 'Descargar y jugar');
+  useBtn.addEventListener('click', () => actions.use(item, useBtn, modal));
+  const favBtn = h('button', { type: 'button', class: `btn tpl-fav-btn${item.favorite ? ' is-on' : ''}`, 'aria-pressed': String(!!item.favorite) });
+  const drawFav = () => { favBtn.replaceChildren(item.favorite ? '★ En favoritas' : '☆ Agregar a favoritas'); favBtn.classList.toggle('is-on', !!item.favorite); favBtn.setAttribute('aria-pressed', String(!!item.favorite)); };
+  drawFav();
+  favBtn.addEventListener('click', () => { actions.favorite(item); drawFav(); });
+  const extra = [
+    item.saved && !item.mine && actions.removeSaved ? h('button', { type: 'button', class: 'btn', onclick: (e) => actions.removeSaved(item, e.currentTarget, modal) }, icon('trash', 16), 'Borrar del dispositivo') : null,
+    item.mine && actions.edit ? h('button', { type: 'button', class: 'btn', onclick: () => actions.edit(item, modal) }, '✏️ Editar') : null,
+    item.mine && actions.removeMine ? h('button', { type: 'button', class: 'btn btn-danger', onclick: () => actions.removeMine(item, modal) }, icon('trash', 16), 'Borrar plantilla') : null,
+  ];
+
+  const content = h('div', { class: 'tpl-detail' },
+    h('div', { class: 'tpl-detail-cover' },
+      item.image ? h('img', { src: item.image, alt: '', onerror: (e) => { e.currentTarget.hidden = true; } }) : h('span', { class: 'tpl-cover-empty', 'aria-hidden': 'true' }, '🏟️'),
+      h('div', { class: 'tpl-badges' }, item.isNew ? h('span', { class: 'template-new' }, 'Nueva') : null,
+        item.mine ? h('span', { class: 'tpl-chip-mine' }, 'Mía') : item.saved ? h('span', { class: 'tpl-chip-saved' }, '✓ Guardada') : null)),
+    h('div', { class: 'tpl-detail-body stack' },
+      item.author ? h('small', { class: 'template-author' }, `por ${item.author}`) : null,
+      item.tags?.length ? h('div', { class: 'tpl-tags' }, item.tags.map((t) => h('span', { class: 'tpl-tag' }, `#${t}`))) : null,
+      item.description ? h('p', { class: 'tpl-detail-text' }, item.description) : null,
+      facts.length ? h('div', { class: 'tpl-facts' }, facts) : null,
+      meta.length ? h('p', { class: 'tpl-meta' }, meta.join(' · ')) : null,
+      item.outdated ? h('p', { class: 'template-status is-update' }, 'Hay una versión nueva: se actualiza al jugarla.') : null,
+      h('div', { class: 'actions actions-wrap tpl-detail-actions' }, useBtn, favBtn, ...extra),
+      lists));
+  const modal = openModal({ title: item.title, content, wide: true });
+  return modal;
+}
+
+return { openTemplateDetail: openTemplateDetail };
+};
+__defs["ui/teamOrganization.js"] = function () {
+const { refreshLabelPlaces } = __req("core/labelPlaces.js");
+const { h, field, formModal, confirmDialog } = __req("ui/dom.js");
+const { app } = __req("ui/app-context.js");
+const { newId } = __req("core/ids.js");
+const { updateTeam } = __req("core/teams.js");
+
+const labelsOf = state => state.meta.config.clubLabels ?? [];
+const button = (name, action) => h('button',{type:'button',class:'btn btn-small',onclick:action},name);
+
+function favoriteButton(team) {
+  const toggle = button(team.favorite ? '★ Favorito' : '☆ Favorito', async () => {
+    await app.session.run(state => updateTeam(state,team.id,{favorite:!team.favorite}));
+    await app.refresh();
+  });
+  toggle.setAttribute('aria-pressed',String(!!team.favorite));
+  return toggle;
+}
+
+function labelFields(state,team) {
+  const boxes=labelsOf(state).map(label=>{
+    const input=h('input',{type:'checkbox',value:label.id,checked:team?.labelIds?.includes(label.id)});
+    return {input,node:h('label',{class:'club-label',style:'--tag:'+label.color},input,label.name)};
+  });
+  return {node:boxes.length?h('fieldset',null,h('legend',null,'Etiquetas'),boxes.map(b=>b.node)):null,
+    values:()=>boxes.filter(b=>b.input.checked).map(b=>b.input.value)};
+}
+
+function labelChip(label) {
+  return h('span',{class:'club-label',style:'--tag:'+label.color},label.name);
+}
+
+function manageLabels(state) {
+  async function edit(label) {
+    const name=h('input',{value:label?.name??'',maxlength:60,required:true});
+    const color=h('input',{type:'color',value:label?.color??'#ffc928'});
+    const saved=await formModal({title:label?'Editar etiqueta':'Crear etiqueta',body:[field('Nombre',name),field('Color',color)],onSubmit:()=>app.session.run(s=>{
+      const title=name.value.trim();
+      if (!title) throw new Error('Escribí un nombre.');
+      const labels=labelsOf(s);
+      if(labels.some(l=>l.id!==label?.id && l.name.localeCompare(title,'es',{sensitivity:'base'})===0)) throw new Error('Ya existe una etiqueta con ese nombre.');
+      const row={id:label?.id??newId('tag_'),name:title,color:color.value};
+      s.meta.config.clubLabels=label?labels.map(l=>l.id===label.id?row:l):[...labels,row];
+      s.touchMeta();return row;
+    })});
+    if(saved) await app.refresh();
+  }
+  async function remove(label){
+    if(!await confirmDialog({title:'Eliminar '+label.name,message:['Se quitará esta etiqueta de todos los clubes.'],confirmLabel:'Eliminar',danger:true})) return;
+    await app.session.run(s=>{
+      s.meta.config.clubLabels=labelsOf(s).filter(l=>l.id!==label.id);s.touchMeta();
+      for(const team of s.teams.values()) if(team.labelIds?.includes(label.id)){
+        team.labelIds=team.labelIds.filter(id=>id!==label.id);s.put('teams',team);
+      }
+      refreshLabelPlaces(s);
+    });
+    await app.refresh();
+  }
+  return h('details',{class:'panel label-admin'},h('summary',null,'Administrar etiquetas'),button('Crear etiqueta',()=>edit(null)),
+    labelsOf(state).map(l=>h('div',{class:'actions actions-wrap'},labelChip(l),[...state.teams.values()].filter(t=>!t.archived && t.labelIds?.includes(l.id)).length+' clubes',
+      button('Editar',()=>edit(l)),button('Eliminar',()=>remove(l)))));
+}
+
+
+return { labelsOf: labelsOf, favoriteButton: favoriteButton, labelFields: labelFields, labelChip: labelChip, manageLabels: manageLabels };
+};
+__defs["ui/images.js"] = function () {
+// Reduce las imágenes elegidas por el usuario para que ocupen poco en la base de datos.
+function fileToDataUrl(file, maxSide = 256) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) {
+      reject(new Error('El archivo elegido no es una imagen.'));
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const w0 = img.naturalWidth || img.width;
+      const h0 = img.naturalHeight || img.height;
+      if (!w0 || !h0) {
+        reject(new Error('No se pudo leer la imagen.'));
+        return;
+      }
+      const scale = Math.min(1, maxSide / Math.max(w0, h0));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(w0 * scale));
+      canvas.height = Math.max(1, Math.round(h0 * scale));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      let out = canvas.toDataURL('image/webp', 0.9);
+      if (!out.startsWith('data:image/webp')) out = canvas.toDataURL('image/png');
+      resolve(out);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('No se pudo leer la imagen.'));
+    };
+    img.src = url;
+  });
+}
+
+return { fileToDataUrl: fileToDataUrl };
+};
+__defs["ui/forms.js"] = function () {
+const { shownTeamElo } = __req("core/elo.js");
+const { labelFields } = __req("ui/teamOrganization.js");
+const { isImageURL } = __req("core/assets.js");
+const { automaticArt } = __req("core/identityArt.js");
+const { h, field, formModal, confirmDialog, toast } = __req("ui/dom.js");
+const { app } = __req("ui/app-context.js");
+const { fileToDataUrl } = __req("ui/images.js");
+const { avatar } = __req("ui/components.js");
+const { icon } = __req("ui/icons.js");
+const { ROLES, ROLE_KINDS, ROLE_ORDER, isPlayerRole, DEFAULT_ELO } = __req("core/constants.js");
+const { watchTeam } = __req("ui/actions.js");
+const { DomainError } = __req("core/errors.js");
+const { imageOf } = __req("core/selectors.js");
+const { createTeam, updateTeam } = __req("core/teams.js");
+const { createPerson, createMembersFromLines, MEMBER_COMMANDS, updatePerson } = __req("core/people.js");
+
+// Selector de imagen. getValue(): undefined = sin cambios, null = quitar, string = imagen nueva.
+function imagePicker({ current, previewFor, allowUrl=false }) {
+  let generation=0,pending=false;
+  let value; // undefined | null | string
+  const preview = h('div', { class: 'picker-preview' });
+  const removeBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: () => { generation++;pending=false;urlField.value='';value = null;errorEl.hidden=true; draw(); } }, 'Quitar imagen');
+  const errorEl = h('span', { class: 'field-hint field-hint-error', hidden: true });
+  const input = h('input', {
+    type: 'file',
+    accept: 'image/*',
+    class: 'sr-only',
+    onchange: async () => {
+      const file = input.files[0];
+      input.value = '';
+      if (!file) return;
+      const ticket=++generation;pending=true;
+      try {
+        errorEl.hidden = true;
+        const data=await fileToDataUrl(file);
+        if(ticket!==generation) return;
+        value=data;urlField.value='';
+        draw();
+      } catch (err) {
+        if(ticket!==generation) return;
+        errorEl.textContent = err.message;
+        errorEl.hidden = false;
+      } finally { if(ticket===generation) pending=false; }
+    },
+  });
+  const urlField=h('input',{type:'text',inputmode:'url',placeholder:'https://…',value:isImageURL(current)?current:'','aria-label':'URL de imagen',
+    oninput:()=>{
+      const ticket=++generation, url=urlField.value.trim();
+      pending=false; errorEl.hidden=true;
+      if(!url){value=null;draw();return;}
+      const fail=()=>{if(ticket!==generation)return;pending=false;errorEl.hidden=false;errorEl.textContent='No se pudo visualizar esa imagen. Se conserva la alternativa.';draw();};
+      if(!isImageURL(url)){fail();return;}
+      pending=true;
+      const probe=new Image();probe.referrerPolicy='no-referrer';
+      const timer=setTimeout(()=>{fail();if(ticket===generation) generation++;},10000);
+      probe.onload=()=>{clearTimeout(timer);if(ticket!==generation)return;pending=false;value=url;draw();};
+      probe.onerror=()=>{clearTimeout(timer);fail();};probe.src=url;
+    }});
+  function shown() {
+    return value === undefined ? current : value;
+  }
+  function draw() {
+    const src = shown();
+    preview.replaceChildren(src ? h('img', { src, referrerpolicy:'no-referrer',onerror:()=>preview.replaceChildren(previewFor()),alt: 'Vista previa' }) : previewFor());
+    removeBtn.hidden = !src;
+  }
+  draw();
+  const el = h(
+    'div',
+    { class: 'picker' },
+    preview,
+    h('div', { class: 'picker-actions' }, h('label', { class: 'btn btn-small' }, 'Elegir imagen', input),allowUrl?field('Enlace directo a la imagen',urlField):null, removeBtn, errorEl),
+  );
+  return { el, getValue: () => {if(pending) throw new Error('Esperá a que cargue la vista previa.');return value;} };
+}
+
+// ---------- Equipo ----------
+async function openTeamForm({ team = null } = {}) {
+  const state = app.session.state;
+  const picker = imagePicker({
+    allowUrl:true, current: team ? imageOf(state, team) : null,
+    previewFor: () => team?h('img',{src:automaticArt(team,true),alt:'Escudo automático'}):h('span',null,'Escudo automático'),
+  });
+  const labels=labelFields(state,team);
+  const nameInput = h('input', { type: 'text', value: team ? team.name : '', maxlength: 60, required: true, placeholder: 'Ej.: Racing de Avellaneda' });
+  return formModal({
+    title: team ? 'Editar equipo' : 'Crear club',
+    submitLabel: team ? 'Guardar cambios' : 'Crear equipo',
+    body: [
+      field('Escudo', picker.el), labels.node,
+      field('Nombre', nameInput),
+      h('p', { class: 'note' }, icon('star', 16), team ? ` ELO actual: ${Math.round(shownTeamElo(team.elo))}. Cambia solo con los resultados de los partidos.` : ` Todos los clubes arrancan con ${DEFAULT_ELO} de ELO. Después sube o baja solo, según los resultados.`),
+    ],
+    onSubmit: async () => {
+      const data = { name: nameInput.value, image: picker.getValue(), labelIds:labels.values() };
+      const result = await app.session.run((s) => (team ? updateTeam(s, team.id, data) : createTeam(s, data)));
+      if (team) toast('Equipo actualizado.', 'ok'); // al crear, la celebración ya avisa
+      return result;
+    },
+  });
+}
+
+// ---------- Miembro ----------
+function roleSelect(value, onlyPlayers = false) {
+  const select = h('select', { required: true });
+  for (const [kind, label] of Object.entries(ROLE_KINDS)) {
+    const roles = ROLE_ORDER.filter((r) => ROLES[r].kind === kind && (!onlyPlayers || kind === 'player'));
+    if (!roles.length) continue;
+    select.append(h('optgroup', { label }, roles.map((r) => h('option', { value: r, selected: r === value }, ROLES[r].label))));
+  }
+  return select;
+}
+
+// Crea (teamId) o edita (person) a un miembro. Sin teamId ni person: crea un agente libre.
+async function openPersonForm({ person = null, teamId = null, defaultRole = 'delantero', coachOnly = false } = {}) {
+  const state = app.session.state;
+  const picker = imagePicker({
+    allowUrl:true, current: person ? imageOf(state, person) : null,
+    previewFor: () => person?h('img',{src:automaticArt(person,false),alt:'Retrato automático'}):h('span',null,'Retrato automático'),
+  });
+  const nameInput = h('input', { type: 'text', value: person ? person.name : '', maxlength: 80, required: true, placeholder: 'Nombre y apellido' });
+  const roleInput = roleSelect(person ? person.role : defaultRole);
+  if (coachOnly) roleInput.disabled = true;
+  const initialElo = h('input',{type:'number',min:0,max:10000,step:'0.01',value:DEFAULT_ELO});
+  const coachField = field('ELO inicial del DT',initialElo,'Los clubes nuevos arrancan en 500.');
+  const second=h('select',{'aria-label':'Segundo cargo'},h('option',{value:''},'Sin segundo cargo'),
+    ROLE_ORDER.map(r=>h('option',{value:r,selected:r===person?.secondRole},ROLES[r].label)));
+  const labelInput = h('input', { type: 'text', value: person?.roleLabel || '', maxlength: 60, placeholder: 'Ej.: Preparador físico' });
+  const descInput = h('textarea', { rows: 3, maxlength: 1000, placeholder: 'Opcional' }, person ? person.description : '');
+  const labelField = field('Detalle del rol', labelInput, 'Opcional. Por ejemplo, la especialidad.');
+  const eloNote = h('p',{class:'note'},'La Media depende del rendimiento y del prestigio federativo.');
+  const sync = () => {
+    for(const option of second.options) option.disabled=option.value===roleInput.value || (isPlayerRole(option.value) && isPlayerRole(roleInput.value));
+    if(second.selectedOptions[0]?.disabled) second.value='';
+    coachField.hidden = !!person || (roleInput.value !== 'dt' && second.value !== 'dt');
+    initialElo.disabled = coachField.hidden;
+    labelField.hidden = !ROLES[roleInput.value].allowsLabel;
+    eloNote.hidden = !isPlayerRole(roleInput.value);
+  };
+  roleInput.addEventListener('change', sync);
+  second.addEventListener('change',sync);
+  sync();
+
+  const title = coachOnly ? (teamId ? 'Crear y contratar DT' : 'Crear DT') : person ? `Editar a ${person.name}` : teamId ? 'Nuevo miembro' : 'Nuevo agente libre';
+  return formModal({
+    title,
+    submitLabel: person ? 'Guardar cambios' : 'Agregar',
+    body: [
+      field('Foto', picker.el),
+      field('Nombre', nameInput),
+      field('Rol', roleInput),field('Segundo cargo',second),
+      labelField,
+      eloNote, coachField,
+      field('Descripción', descInput),
+    ],
+    onSubmit: async () => {
+      const data = {
+        name: nameInput.value,
+        role: roleInput.value, secondRole:second.value || null,
+        ...(!coachField.hidden ? {coachElo: initialElo.value} : {}),
+        roleLabel: labelInput.value,
+        description: descInput.value,
+        image: picker.getValue(),
+      };
+      let replaceDT = false;
+      for (;;) {
+        try {
+          const after = watchTeam(person ? null : teamId);
+          const result = await app.session.run((s) => (person ? updatePerson(s, person.id, { ...data, replaceDT }) : createPerson(s, { ...data, teamId, replaceDT })));
+          app.flash([result.id]);
+          toast(person ? 'Cambios guardados.' : 'Miembro agregado.', 'ok');
+          after();
+          return result;
+        } catch (err) {
+          if (err instanceof DomainError && err.code === 'DT_EXISTS' && !coachOnly && !replaceDT) {
+            const ok = await confirmDialog({
+              title: 'El club ya tiene director técnico',
+              message: `${err.details.currentName} es el DT actual. Si seguís, pasa a ser agente libre y ${data.name || 'esta persona'} ocupa su lugar.`,
+              confirmLabel: 'Reemplazar DT',
+              danger: true,
+            });
+            if (!ok) throw new DomainError('No se hicieron cambios.', 'CANCELLED');
+            replaceDT = true;
+            continue;
+          }
+          throw err;
+        }
+      }
+    },
+  });
+}
+
+// ---------- Alta múltiple de jugadores ----------
+async function openBulkForm({ teamId }) {
+  const names = h('textarea', { rows: 8, placeholder: '/a Juan Pérez\n/d Carlos Gómez\n/m Pedro Rodríguez\n/dt Marcelo López' });
+  const role = roleSelect('mediocampista', true);
+  const feedback = h('div', { role: 'status', hidden: true });
+  return formModal({
+    title: 'Agregar varios integrantes',
+    submitLabel: 'Agregar integrantes',
+    keepOpen: (result) => result.errors.length > 0,
+    body: [
+      field('Un integrante por línea', names, 'Podés escribir un nombre solo o usar un comando antes del nombre.'),
+      field('Posición para las líneas sin comando', role),
+      h('details', { class: 'bulk-commands' }, h('summary', null, 'Ver los 12 comandos'),
+        h('dl', null, Object.entries(MEMBER_COMMANDS).map(([command, id]) => h('div', null, h('dt', null, `/${command}`), h('dd', null, ROLES[id].label))))),
+      feedback,
+    ],
+    onSubmit: async () => {
+      if (!names.value.trim()) throw new DomainError('Escribí al menos un nombre.', 'NAME_REQUIRED');
+      const session = app.session;
+      const after = watchTeam(teamId);
+      let result;
+      try {
+        await session.run((s) => { result = createMembersFromLines(s, { teamId, text: names.value, defaultRole: role.value }); });
+      } finally {
+        if (result) {
+          const { created, errors } = result;
+          names.value = errors.map((error) => error.text).join('\n');
+          feedback.hidden = !errors.length;
+          feedback.replaceChildren(h('p', null, `${created.length} agregados · ${errors.length} pendientes de corregir`),
+            h('ul', { class: 'bulk-errors' }, errors.map((error) => h('li', null, `Línea ${error.line} · ${error.message}`))));
+          if (created.length && session === app.session) {
+            app.flash(created.map((p) => p.id));
+            after();
+            app.refresh();
+          }
+        }
+      }
+      if (!result.errors.length) toast(`${result.created.length} integrantes agregados.`, 'ok');
+      return result;
+    },
+  });
+}
+
+// ---------- Elegir destino para mover a una persona ----------
+function openMoveDialog({ person, onChoose }) {
+  const state = app.session.state;
+  const stint = state.index().activeByPerson.get(person.id);
+  const teams = [...state.teams.values()].filter((t) => !t.archived && (!stint || t.id !== stint.teamId)).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const select = h('select', { required: true });
+  select.append(h('option', { value: '', disabled: true, selected: true }, 'Elegí un equipo'));
+  for (const t of teams) select.append(h('option', { value: t.id }, t.name));
+  return formModal({
+    title: stint ? `Transferir a ${person.name}` : `Fichar a ${person.name}`,
+    submitLabel: stint ? 'Transferir' : 'Fichar',
+    body: [field('Equipo de destino', select), !teams.length ? h('p', { class: 'muted' }, 'No hay otros equipos disponibles.') : null],
+    onSubmit: async () => {
+      if (!select.value) throw new DomainError('Elegí el equipo de destino.', 'NO_TEAM');
+      return select.value;
+    },
+  }).then((teamId) => (teamId ? onChoose(teamId) : null));
+}
+
+
+return { imagePicker: imagePicker, openTeamForm: openTeamForm, openPersonForm: openPersonForm, openBulkForm: openBulkForm, openMoveDialog: openMoveDialog };
+};
+__defs["core/templateDetails.js"] = function () {
+// Resumen y ficha de una plantilla a partir de los datos de un universo exportado.
+// Lo usan el comando que publica plantillas y la app (para las plantillas personales).
+
+const PLAYER_ROLES = new Set(['arquero', 'defensor', 'mediocampista', 'delantero']);
+const live = (list) => (Array.isArray(list) ? list.filter((x) => x && !x.archived) : []);
+
+function templateStats(data) {
+  const persons = live(data?.persons);
+  return {
+    teams: live(data?.teams).length,
+    competitions: live(data?.competitions).length,
+    players: persons.filter((p) => PLAYER_ROLES.has(p.role)).length,
+    coaches: persons.filter((p) => p.role === 'dt').length,
+  };
+}
+
+// Tamaño para filtrar: chico (hasta 16 clubes), mediano (17 a 39) o grande (40 o más).
+const SIZE_GROUPS = [
+  { id: 'chico', label: 'Chico', hint: 'hasta 16 clubes', test: (n) => n <= 16 },
+  { id: 'mediano', label: 'Mediano', hint: '17 a 39 clubes', test: (n) => n > 16 && n < 40 },
+  { id: 'grande', label: 'Grande', hint: '40 o más clubes', test: (n) => n >= 40 },
+];
+const sizeOf = (teams) => SIZE_GROUPS.find((g) => g.test(Number(teams) || 0))?.id ?? 'chico';
+
+// Ficha completa: números, competiciones (con cuántos equipos juegan) y clubes, con sus escudos si tienen.
+function templateDetails(data) {
+  const assets = new Map((data?.assets ?? []).map((a) => [a.id, a.dataUrl]));
+  const emblem = (x) => (x?.imageId && assets.get(x.imageId)) || null;
+  const seasons = data?.seasons ?? [];
+  const competitions = live(data?.competitions).map((c) => {
+    const edition = seasons.filter((s) => s.competitionId === c.id).sort((a, b) => (b.number ?? 0) - (a.number ?? 0))[0];
+    return {
+      name: String(c.name ?? ''),
+      kind: c.recopa ? 'recopa' : c.kind,
+      importance: Number(c.importance) || null,
+      teams: edition?.participantIds?.length ?? 0,
+      emblem: emblem(c),
+    };
+  }).sort((a, b) => (b.importance ?? 0) - (a.importance ?? 0) || a.name.localeCompare(b.name, 'es'));
+  const clubs = live(data?.teams).map((t) => ({ name: String(t.name ?? ''), emblem: emblem(t) }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  return { ...templateStats(data), competitionList: competitions, clubList: clubs };
+}
+
+// Escudo de la competición más importante, para usar de portada cuando no hay una.
+function mainEmblem(data) {
+  return templateDetails(data).competitionList.find((c) => c.emblem)?.emblem ?? null;
+}
+
+// Etiquetas libres: en minúscula, sin espacios de más, sin repetir.
+function cleanTags(list) {
+  const raw = Array.isArray(list) ? list : String(list ?? '').split(',');
+  const out = [];
+  for (const t of raw) {
+    const tag = String(t).trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 24);
+    if (tag && !out.includes(tag)) out.push(tag);
+  }
+  return out.slice(0, 8);
+}
+
+return { templateStats: templateStats, SIZE_GROUPS: SIZE_GROUPS, sizeOf: sizeOf, templateDetails: templateDetails, mainEmblem: mainEmblem, cleanTags: cleanTags };
+};
+__defs["storage/myTemplates.js"] = function () {
+// Plantillas personales: universos propios guardados en este dispositivo para empezar partidas nuevas.
+// Se guardan en dos almacenes: la ficha (liviana, para listar) y el archivo del universo (para usarla).
+const { templateDetails } = __req("core/templateDetails.js");
+
+const DB = 'futuniv-mis-plantillas';
+const newId = () => 'mine_' + Math.random().toString(36).slice(2, 10);
+
+// Backend en memoria para tests o navegadores sin IndexedDB.
+function memoryTemplateStore() {
+  const meta = new Map(), files = new Map();
+  return {
+    async list() { return [...meta.values()].map((m) => structuredClone(m)); },
+    async get(id) { return meta.has(id) ? structuredClone(meta.get(id)) : null; },
+    async file(id) { return files.has(id) ? structuredClone(files.get(id)) : null; },
+    async put(m, f) { meta.set(m.id, structuredClone(m)); if (f) files.set(m.id, structuredClone(f)); },
+    async remove(id) { meta.delete(id); files.delete(id); },
+  };
+}
+
+function idbTemplateStore() {
+  let dbp = null;
+  const open = () => (dbp ??= new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB, 1);
+    req.onupgradeneeded = () => { req.result.createObjectStore('meta', { keyPath: 'id' }); req.result.createObjectStore('files'); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  }));
+  const tx = async (stores, mode, fn) => {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const t = db.transaction(stores, mode);
+      let out;
+      Promise.resolve(fn(t)).then((v) => { out = v; });
+      t.oncomplete = () => resolve(out);
+      t.onerror = () => reject(t.error);
+      t.onabort = () => reject(t.error);
+    });
+  };
+  const req = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+  return {
+    list: () => tx(['meta'], 'readonly', (t) => req(t.objectStore('meta').getAll())),
+    get: (id) => tx(['meta'], 'readonly', (t) => req(t.objectStore('meta').get(id))).then((v) => v ?? null),
+    file: (id) => tx(['files'], 'readonly', (t) => req(t.objectStore('files').get(id))).then((v) => v ?? null),
+    put: (m, f) => tx(['meta', 'files'], 'readwrite', (t) => { t.objectStore('meta').put(m); if (f) t.objectStore('files').put(f, m.id); }),
+    remove: (id) => tx(['meta', 'files'], 'readwrite', (t) => { t.objectStore('meta').delete(id); t.objectStore('files').delete(id); }),
+  };
+}
+
+let defaultStore = null;
+const templateStore = () => (defaultStore ??= typeof indexedDB === 'undefined' ? memoryTemplateStore() : idbTemplateStore());
+
+// Guarda una plantilla nueva a partir del archivo de un universo ({ format, version, data }).
+async function saveMyTemplate(store, { file, title, description = '', image = null, sourceName = null, now = Date.now() }) {
+  const details = templateDetails(file.data);
+  const meta = {
+    id: newId(),
+    title: (title || sourceName || 'Mi plantilla').trim().slice(0, 60),
+    description: description.trim().slice(0, 400),
+    image,
+    sourceName,
+    createdAt: now,
+    updatedAt: now,
+    bytes: JSON.stringify(file).length,
+    details,
+    teams: details.teams, competitions: details.competitions, players: details.players, coaches: details.coaches,
+  };
+  await store.put(meta, file);
+  return meta;
+}
+
+async function updateMyTemplate(store, id, { title, description, image }, now = Date.now()) {
+  const meta = await store.get(id);
+  if (!meta) throw new Error('No se encontró la plantilla.');
+  if (title !== undefined) meta.title = title.trim().slice(0, 60) || meta.title;
+  if (description !== undefined) meta.description = description.trim().slice(0, 400);
+  if (image !== undefined) meta.image = image;
+  meta.updatedAt = now;
+  await store.put(meta);
+  return meta;
+}
+
+return { memoryTemplateStore: memoryTemplateStore, templateStore: templateStore, saveMyTemplate: saveMyTemplate, updateMyTemplate: updateMyTemplate };
+};
+__defs["ui/views/templates.js"] = function () {
+const { h, field, formModal, toast, confirmDialog } = __req("ui/dom.js");
+const { app } = __req("ui/app-context.js");
+const { loadTemplates, deleteSavedTemplate, toggleFavorite, isFavorite, formatBytes, TEMPLATE_REPO_URL } = __req("templateCatalog.js");
+const { templateTile, withDownloading } = __req("ui/templateCards.js");
+const { openTemplateDetail } = __req("ui/templateDetail.js");
+const { imagePicker } = __req("ui/forms.js");
+const { templateStore, saveMyTemplate, updateMyTemplate } = __req("storage/myTemplates.js");
+const { SIZE_GROUPS, sizeOf } = __req("core/templateDetails.js");
+
+const TABS = [
+  { id: 'explore', label: 'Explorar' },
+  { id: 'saved', label: 'Guardadas' },
+  { id: 'favorites', label: '★ Favoritas' },
+  { id: 'mine', label: 'Mis plantillas' },
+];
+const SORTS = [
+  { id: 'new', label: 'Más nuevas' },
+  { id: 'updated', label: 'Actualizadas hace poco' },
+  { id: 'name', label: 'Nombre (A-Z)' },
+];
+const time = (v) => (typeof v === 'number' ? v : Date.parse(v ?? '') || 0);
+const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+const GITHUB_PATH = 'M12 .5a11.5 11.5 0 00-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 015.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0012 .5z';
+function githubIcon(size = 18) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('width', String(size)); svg.setAttribute('height', String(size)); svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', GITHUB_PATH); path.setAttribute('fill', 'currentColor');
+  svg.append(path);
+  return svg;
+}
+
+async function templatesView() {
+  const store = templateStore();
+  const ui = { tab: 'explore', query: '', sort: 'new', tags: new Set(), size: null };
+  let catalog = { items: [], offline: false };
+  let mine = [];
+
+  const toMine = (m) => ({
+    ...m, mine: true, key: 'mine:' + m.id, saved: true, isNew: false, tags: [], favorite: isFavorite('mine:' + m.id),
+    image: m.image ?? m.details?.competitionList?.find((c) => c.emblem)?.emblem ?? null,
+    publishedAt: m.createdAt,
+    loadUniverse: async () => { const f = await store.file(m.id); if (!f) throw new Error('No se encontró el archivo de la plantilla.'); return f; },
+    loadDetails: async () => m.details,
+  });
+  async function refresh() {
+    [catalog, mine] = await Promise.all([
+      loadTemplates().catch(() => ({ items: [], offline: true })),
+      store.list().then((list) => list.map(toMine)).catch(() => []),
+    ]);
+    for (const t of catalog.items) t.key = t.id;
+    draw();
+  }
+
+  const listFor = (tab) => (tab === 'explore' ? catalog.items
+    : tab === 'saved' ? catalog.items.filter((t) => t.saved)
+      : tab === 'favorites' ? [...catalog.items, ...mine].filter((t) => t.favorite)
+        : mine);
+
+  function filtered() {
+    const q = norm(ui.query.trim());
+    let list = listFor(ui.tab).filter((t) => (!q || norm(`${t.title} ${t.description ?? ''} ${(t.tags ?? []).join(' ')}`).includes(q))
+      && [...ui.tags].every((tag) => t.tags?.includes(tag))
+      && (!ui.size || sizeOf(t.teams) === ui.size));
+    const by = { new: (a, b) => time(b.publishedAt) - time(a.publishedAt), updated: (a, b) => time(b.updatedAt) - time(a.updatedAt), name: (a, b) => a.title.localeCompare(b.title, 'es') };
+    return list.sort(by[ui.sort]);
+  }
+
+  // ---------- Acciones ----------
+  async function use(item, button, detailModal = null) {
     let universe;
     try { universe = await withDownloading(button, () => item.loadUniverse()); }
     catch (err) { toast(err.message || 'No se pudo descargar la plantilla.', 'error'); return; }
+    detailModal?.close();
     const name = h('input', { type: 'text', maxlength: 60, required: true, value: item.title });
-    const entry = await formModal({ title: 'Usar plantilla', submitLabel: 'Crear partida',
+    const entry = await formModal({ title: 'Nueva partida', submitLabel: 'Crear partida',
       body: field('Nombre de la nueva partida', name), onSubmit: async () => app.library.useTemplate(universe, name.value) });
     if (entry) app.go('#/u/' + entry.id + '/teams');
+    else if (!item.mine && !item.saved) refresh(); // quedó guardada aunque no se haya creado la partida
   }
-  return h('div', { class: 'app app-home' }, h('main', { class: 'main saves template-page' },
-    h('a', { href: '#/', class: 'btn btn-small' }, '‹ Menú principal'),
+  function favorite(item) {
+    item.favorite = toggleFavorite(item.key);
+    draw();
+  }
+  async function removeSaved(item, _btn, modal) {
+    const ok = await confirmDialog({ title: 'Borrar del dispositivo', message: `«${item.title}» se borra de este dispositivo. La podés volver a descargar cuando quieras. Las partidas que ya creaste con ella no se tocan.`, confirmLabel: 'Borrar', danger: true });
+    if (!ok) return;
+    await deleteSavedTemplate(item);
+    modal?.close();
+    toast('Plantilla borrada del dispositivo.', 'ok');
+    refresh();
+  }
+  async function removeMine(item, modal) {
+    const ok = await confirmDialog({ title: 'Borrar plantilla', message: `«${item.title}» se borra para siempre de este dispositivo. Las partidas que ya creaste con ella no se tocan.`, confirmLabel: 'Borrar', danger: true });
+    if (!ok) return;
+    await store.remove(item.id);
+    if (item.favorite) toggleFavorite(item.key);
+    modal?.close();
+    toast('Plantilla borrada.', 'ok');
+    refresh();
+  }
+  async function editMine(item, modal) {
+    const title = h('input', { type: 'text', maxlength: 60, required: true, value: item.title });
+    const description = h('textarea', { rows: 3, maxlength: 400 }, item.description ?? '');
+    const picker = imagePicker({ current: item.image, previewFor: () => h('span', { class: 'tpl-cover-empty' }, '🏟️') });
+    const saved = await formModal({ title: 'Editar plantilla', submitLabel: 'Guardar',
+      body: [field('Nombre', title), field('Descripción', description), field('Portada', picker.el)],
+      onSubmit: async () => updateMyTemplate(store, item.id, { title: title.value, description: description.value, image: picker.getValue() }) });
+    if (saved) { modal?.close(); toast('Plantilla actualizada.', 'ok'); refresh(); }
+  }
+  async function createMine() {
+    const games = await app.library.list();
+    if (!games.length) { toast('Primero creá una partida: las plantillas personales salen de tus partidas.'); return; }
+    const source = h('select', { 'aria-label': 'Partida' }, games.map((g) => h('option', { value: g.id }, g.name)));
+    const title = h('input', { type: 'text', maxlength: 60, placeholder: 'Si lo dejás vacío, usa el nombre de la partida' });
+    const description = h('textarea', { rows: 3, maxlength: 400, placeholder: 'De qué se trata (opcional)' });
+    const picker = imagePicker({ current: null, previewFor: () => h('span', { class: 'tpl-cover-empty' }, '🏟️') });
+    const saved = await formModal({ title: 'Nueva plantilla personal', submitLabel: 'Guardar plantilla',
+      body: [
+        h('p', { class: 'muted' }, 'Se guarda la partida tal como empezó, sin nada jugado. Queda solo en este dispositivo.'),
+        field('Partida', source), field('Nombre', title), field('Descripción', description),
+        field('Portada (opcional)', picker.el, 'Si no elegís una, se usa el escudo de la competición más importante.'),
+      ],
+      onSubmit: async () => {
+        const game = games.find((g) => g.id === source.value);
+        const file = await app.library.templateFile(game.id);
+        return saveMyTemplate(store, { file, title: title.value, description: description.value, image: picker.getValue() ?? null, sourceName: game.name });
+      } });
+    if (saved) { toast('Plantilla guardada en Mis plantillas.', 'ok'); ui.tab = 'mine'; refresh(); }
+  }
+  const open = (item) => openTemplateDetail(item, { use, favorite, removeSaved, edit: editMine, removeMine });
+
+  // ---------- Pantalla ----------
+  const tabsEl = h('div', { class: 'tpl-tabs', role: 'tablist', 'aria-label': 'Secciones de plantillas' });
+  const search = h('input', { type: 'search', placeholder: 'Buscar por nombre…', 'aria-label': 'Buscar plantillas', value: ui.query });
+  search.addEventListener('input', () => { ui.query = search.value; drawResults(); });
+  const sort = h('select', { 'aria-label': 'Ordenar' }, SORTS.map((s) => h('option', { value: s.id }, s.label)));
+  sort.addEventListener('change', () => { ui.sort = sort.value; drawResults(); });
+  const chips = h('div', { class: 'tpl-filters' });
+  const notice = h('div');
+  const head = h('div', { class: 'tpl-tabhead' });
+  const count = h('p', { class: 'tpl-count', 'aria-live': 'polite' });
+  const grid = h('div', { class: 'tpl-grid' });
+
+  function chip(label, on, toggle, title = null) {
+    return h('button', { type: 'button', class: `tpl-chip${on ? ' is-on' : ''}`, 'aria-pressed': String(on), title, onclick: () => { toggle(); drawResults(); } }, label);
+  }
+  function drawTabs() {
+    tabsEl.replaceChildren(...TABS.map((t) => {
+      const n = listFor(t.id).length;
+      return h('button', { type: 'button', role: 'tab', class: `tpl-tab${ui.tab === t.id ? ' is-on' : ''}`, 'aria-selected': String(ui.tab === t.id),
+        onclick: () => { ui.tab = t.id; ui.tags.clear(); draw(); } }, t.label, n ? h('span', { class: 'tpl-tab-n' }, String(n)) : null);
+    }));
+  }
+  function drawResults() {
+    const base = listFor(ui.tab);
+    const tags = [...new Set(base.flatMap((t) => t.tags ?? []))].sort((a, b) => a.localeCompare(b, 'es'));
+    for (const t of [...ui.tags]) if (!tags.includes(t)) ui.tags.delete(t);
+    const active = ui.query || ui.tags.size || ui.size;
+    chips.replaceChildren(...[
+      tags.length ? h('div', { class: 'tpl-chip-row' }, h('span', { class: 'tpl-chip-label' }, 'Etiquetas'),
+        tags.map((t) => chip(`#${t}`, ui.tags.has(t), () => (ui.tags.has(t) ? ui.tags.delete(t) : ui.tags.add(t))))) : null,
+      h('div', { class: 'tpl-chip-row' }, h('span', { class: 'tpl-chip-label' }, 'Tamaño'),
+        SIZE_GROUPS.map((g) => chip(g.label, ui.size === g.id, () => { ui.size = ui.size === g.id ? null : g.id; }, g.hint)),
+        active ? h('button', { type: 'button', class: 'btn btn-small tpl-clear', onclick: () => { ui.query = ''; search.value = ''; ui.tags.clear(); ui.size = null; drawResults(); } }, 'Limpiar filtros') : null)].filter(Boolean));
+    const list = filtered();
+    count.textContent = base.length ? (list.length === base.length ? `${list.length} ${list.length === 1 ? 'plantilla' : 'plantillas'}` : `${list.length} de ${base.length} plantillas`) : '';
+    grid.replaceChildren(...(list.length ? list.map((item) => templateTile(item, { onOpen: open, onUse: use, onFavorite: favorite }))
+      : [emptyFor(base.length > 0)]));
+  }
+  function emptyFor(filteredOut) {
+    if (filteredOut) return h('p', { class: 'tpl-empty' }, 'Ninguna plantilla coincide con la búsqueda o los filtros.');
+    const text = {
+      explore: catalog.offline ? 'Sin conexión. Conectate a internet para ver y descargar plantillas.' : 'Todavía no hay plantillas disponibles.',
+      saved: 'Todavía no descargaste ninguna plantilla. Las que bajes quedan acá para usarlas sin internet.',
+      favorites: 'Tocá la ☆ de una plantilla para tenerla a mano acá.',
+      mine: 'Guardá una de tus partidas como plantilla para empezar otras desde ese mismo punto.',
+    }[ui.tab];
+    return h('p', { class: 'tpl-empty' }, text);
+  }
+  function draw() {
+    drawTabs();
+    notice.replaceChildren(catalog.offline && (ui.tab === 'explore' || ui.tab === 'saved')
+      ? h('p', { class: 'template-offline' }, 'Sin conexión: te mostramos las plantillas que ya tenés guardadas.') : '');
+    const used = ui.tab === 'saved' ? catalog.items.filter((t) => t.saved).reduce((a, t) => a + (t.savedBytes || t.bytes || 0), 0) : 0;
+    head.replaceChildren(
+      ui.tab === 'saved' && used ? h('p', { class: 'tpl-meta' }, `Ocupan ${formatBytes(used)} en este dispositivo. Abrí una para borrarla.`) : '',
+      ui.tab === 'mine' ? h('button', { type: 'button', class: 'btn btn-primary', onclick: createMine }, '＋ Crear desde una partida') : '');
+    drawResults();
+  }
+
+  const root = h('div', { class: 'app app-home' }, h('main', { class: 'main saves template-page tpl-page' },
+    h('div', { class: 'tpl-top' },
+      h('a', { href: '#/', class: 'btn btn-small' }, '‹ Menú principal'),
+      h('a', { href: TEMPLATE_REPO_URL, target: '_blank', rel: 'noopener noreferrer', class: 'btn btn-small tpl-github', title: 'Repositorio de plantillas en GitHub' },
+        githubIcon(16), '¿Querés sumar una plantilla?')),
     h('h1', { class: 'section-title' }, 'Plantillas de universos'),
-    offline ? h('p', { class: 'template-offline' }, items.length ? 'Sin conexión: te mostramos las plantillas que ya tenés guardadas.' : 'Sin conexión. Conectate a internet para ver y descargar plantillas.') : null,
-    items.length ? h('div', { class: 'grid grid-universes' }, items.map((item) => templateCard(item, use)))
-      : offline ? null : h('p', { class: 'empty' }, 'Todavía no hay plantillas disponibles')));
+    tabsEl,
+    h('div', { class: 'tpl-toolbar' }, search, h('label', { class: 'tpl-sort' }, h('span', null, 'Ordenar'), sort)),
+    chips, notice, head, count, grid));
+  draw();
+  refresh();
+  return root;
 }
 
 return { templatesView: templatesView };
@@ -14848,367 +15757,6 @@ async function deleteUniverse(entry) {
 }
 
 return { homeView: homeView };
-};
-__defs["ui/teamOrganization.js"] = function () {
-const { refreshLabelPlaces } = __req("core/labelPlaces.js");
-const { h, field, formModal, confirmDialog } = __req("ui/dom.js");
-const { app } = __req("ui/app-context.js");
-const { newId } = __req("core/ids.js");
-const { updateTeam } = __req("core/teams.js");
-
-const labelsOf = state => state.meta.config.clubLabels ?? [];
-const button = (name, action) => h('button',{type:'button',class:'btn btn-small',onclick:action},name);
-
-function favoriteButton(team) {
-  const toggle = button(team.favorite ? '★ Favorito' : '☆ Favorito', async () => {
-    await app.session.run(state => updateTeam(state,team.id,{favorite:!team.favorite}));
-    await app.refresh();
-  });
-  toggle.setAttribute('aria-pressed',String(!!team.favorite));
-  return toggle;
-}
-
-function labelFields(state,team) {
-  const boxes=labelsOf(state).map(label=>{
-    const input=h('input',{type:'checkbox',value:label.id,checked:team?.labelIds?.includes(label.id)});
-    return {input,node:h('label',{class:'club-label',style:'--tag:'+label.color},input,label.name)};
-  });
-  return {node:boxes.length?h('fieldset',null,h('legend',null,'Etiquetas'),boxes.map(b=>b.node)):null,
-    values:()=>boxes.filter(b=>b.input.checked).map(b=>b.input.value)};
-}
-
-function labelChip(label) {
-  return h('span',{class:'club-label',style:'--tag:'+label.color},label.name);
-}
-
-function manageLabels(state) {
-  async function edit(label) {
-    const name=h('input',{value:label?.name??'',maxlength:60,required:true});
-    const color=h('input',{type:'color',value:label?.color??'#ffc928'});
-    const saved=await formModal({title:label?'Editar etiqueta':'Crear etiqueta',body:[field('Nombre',name),field('Color',color)],onSubmit:()=>app.session.run(s=>{
-      const title=name.value.trim();
-      if (!title) throw new Error('Escribí un nombre.');
-      const labels=labelsOf(s);
-      if(labels.some(l=>l.id!==label?.id && l.name.localeCompare(title,'es',{sensitivity:'base'})===0)) throw new Error('Ya existe una etiqueta con ese nombre.');
-      const row={id:label?.id??newId('tag_'),name:title,color:color.value};
-      s.meta.config.clubLabels=label?labels.map(l=>l.id===label.id?row:l):[...labels,row];
-      s.touchMeta();return row;
-    })});
-    if(saved) await app.refresh();
-  }
-  async function remove(label){
-    if(!await confirmDialog({title:'Eliminar '+label.name,message:['Se quitará esta etiqueta de todos los clubes.'],confirmLabel:'Eliminar',danger:true})) return;
-    await app.session.run(s=>{
-      s.meta.config.clubLabels=labelsOf(s).filter(l=>l.id!==label.id);s.touchMeta();
-      for(const team of s.teams.values()) if(team.labelIds?.includes(label.id)){
-        team.labelIds=team.labelIds.filter(id=>id!==label.id);s.put('teams',team);
-      }
-      refreshLabelPlaces(s);
-    });
-    await app.refresh();
-  }
-  return h('details',{class:'panel label-admin'},h('summary',null,'Administrar etiquetas'),button('Crear etiqueta',()=>edit(null)),
-    labelsOf(state).map(l=>h('div',{class:'actions actions-wrap'},labelChip(l),[...state.teams.values()].filter(t=>!t.archived && t.labelIds?.includes(l.id)).length+' clubes',
-      button('Editar',()=>edit(l)),button('Eliminar',()=>remove(l)))));
-}
-
-
-return { labelsOf: labelsOf, favoriteButton: favoriteButton, labelFields: labelFields, labelChip: labelChip, manageLabels: manageLabels };
-};
-__defs["ui/images.js"] = function () {
-// Reduce las imágenes elegidas por el usuario para que ocupen poco en la base de datos.
-function fileToDataUrl(file, maxSide = 256) {
-  return new Promise((resolve, reject) => {
-    if (!file || !file.type.startsWith('image/')) {
-      reject(new Error('El archivo elegido no es una imagen.'));
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      const w0 = img.naturalWidth || img.width;
-      const h0 = img.naturalHeight || img.height;
-      if (!w0 || !h0) {
-        reject(new Error('No se pudo leer la imagen.'));
-        return;
-      }
-      const scale = Math.min(1, maxSide / Math.max(w0, h0));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(w0 * scale));
-      canvas.height = Math.max(1, Math.round(h0 * scale));
-      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-      let out = canvas.toDataURL('image/webp', 0.9);
-      if (!out.startsWith('data:image/webp')) out = canvas.toDataURL('image/png');
-      resolve(out);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('No se pudo leer la imagen.'));
-    };
-    img.src = url;
-  });
-}
-
-return { fileToDataUrl: fileToDataUrl };
-};
-__defs["ui/forms.js"] = function () {
-const { shownTeamElo } = __req("core/elo.js");
-const { labelFields } = __req("ui/teamOrganization.js");
-const { isImageURL } = __req("core/assets.js");
-const { automaticArt } = __req("core/identityArt.js");
-const { h, field, formModal, confirmDialog, toast } = __req("ui/dom.js");
-const { app } = __req("ui/app-context.js");
-const { fileToDataUrl } = __req("ui/images.js");
-const { avatar } = __req("ui/components.js");
-const { icon } = __req("ui/icons.js");
-const { ROLES, ROLE_KINDS, ROLE_ORDER, isPlayerRole, DEFAULT_ELO } = __req("core/constants.js");
-const { watchTeam } = __req("ui/actions.js");
-const { DomainError } = __req("core/errors.js");
-const { imageOf } = __req("core/selectors.js");
-const { createTeam, updateTeam } = __req("core/teams.js");
-const { createPerson, createMembersFromLines, MEMBER_COMMANDS, updatePerson } = __req("core/people.js");
-
-// Selector de imagen. getValue(): undefined = sin cambios, null = quitar, string = imagen nueva.
-function imagePicker({ current, previewFor, allowUrl=false }) {
-  let generation=0,pending=false;
-  let value; // undefined | null | string
-  const preview = h('div', { class: 'picker-preview' });
-  const removeBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: () => { generation++;pending=false;urlField.value='';value = null;errorEl.hidden=true; draw(); } }, 'Quitar imagen');
-  const errorEl = h('span', { class: 'field-hint field-hint-error', hidden: true });
-  const input = h('input', {
-    type: 'file',
-    accept: 'image/*',
-    class: 'sr-only',
-    onchange: async () => {
-      const file = input.files[0];
-      input.value = '';
-      if (!file) return;
-      const ticket=++generation;pending=true;
-      try {
-        errorEl.hidden = true;
-        const data=await fileToDataUrl(file);
-        if(ticket!==generation) return;
-        value=data;urlField.value='';
-        draw();
-      } catch (err) {
-        if(ticket!==generation) return;
-        errorEl.textContent = err.message;
-        errorEl.hidden = false;
-      } finally { if(ticket===generation) pending=false; }
-    },
-  });
-  const urlField=h('input',{type:'text',inputmode:'url',placeholder:'https://…',value:isImageURL(current)?current:'','aria-label':'URL de imagen',
-    oninput:()=>{
-      const ticket=++generation, url=urlField.value.trim();
-      pending=false; errorEl.hidden=true;
-      if(!url){value=null;draw();return;}
-      const fail=()=>{if(ticket!==generation)return;pending=false;errorEl.hidden=false;errorEl.textContent='No se pudo visualizar esa imagen. Se conserva la alternativa.';draw();};
-      if(!isImageURL(url)){fail();return;}
-      pending=true;
-      const probe=new Image();probe.referrerPolicy='no-referrer';
-      const timer=setTimeout(()=>{fail();if(ticket===generation) generation++;},10000);
-      probe.onload=()=>{clearTimeout(timer);if(ticket!==generation)return;pending=false;value=url;draw();};
-      probe.onerror=()=>{clearTimeout(timer);fail();};probe.src=url;
-    }});
-  function shown() {
-    return value === undefined ? current : value;
-  }
-  function draw() {
-    const src = shown();
-    preview.replaceChildren(src ? h('img', { src, referrerpolicy:'no-referrer',onerror:()=>preview.replaceChildren(previewFor()),alt: 'Vista previa' }) : previewFor());
-    removeBtn.hidden = !src;
-  }
-  draw();
-  const el = h(
-    'div',
-    { class: 'picker' },
-    preview,
-    h('div', { class: 'picker-actions' }, h('label', { class: 'btn btn-small' }, 'Elegir imagen', input),allowUrl?field('Enlace directo a la imagen',urlField):null, removeBtn, errorEl),
-  );
-  return { el, getValue: () => {if(pending) throw new Error('Esperá a que cargue la vista previa.');return value;} };
-}
-
-// ---------- Equipo ----------
-async function openTeamForm({ team = null } = {}) {
-  const state = app.session.state;
-  const picker = imagePicker({
-    allowUrl:true, current: team ? imageOf(state, team) : null,
-    previewFor: () => team?h('img',{src:automaticArt(team,true),alt:'Escudo automático'}):h('span',null,'Escudo automático'),
-  });
-  const labels=labelFields(state,team);
-  const nameInput = h('input', { type: 'text', value: team ? team.name : '', maxlength: 60, required: true, placeholder: 'Ej.: Racing de Avellaneda' });
-  return formModal({
-    title: team ? 'Editar equipo' : 'Crear club',
-    submitLabel: team ? 'Guardar cambios' : 'Crear equipo',
-    body: [
-      field('Escudo', picker.el), labels.node,
-      field('Nombre', nameInput),
-      h('p', { class: 'note' }, icon('star', 16), team ? ` ELO actual: ${Math.round(shownTeamElo(team.elo))}. Cambia solo con los resultados de los partidos.` : ` Todos los clubes arrancan con ${DEFAULT_ELO} de ELO. Después sube o baja solo, según los resultados.`),
-    ],
-    onSubmit: async () => {
-      const data = { name: nameInput.value, image: picker.getValue(), labelIds:labels.values() };
-      const result = await app.session.run((s) => (team ? updateTeam(s, team.id, data) : createTeam(s, data)));
-      if (team) toast('Equipo actualizado.', 'ok'); // al crear, la celebración ya avisa
-      return result;
-    },
-  });
-}
-
-// ---------- Miembro ----------
-function roleSelect(value, onlyPlayers = false) {
-  const select = h('select', { required: true });
-  for (const [kind, label] of Object.entries(ROLE_KINDS)) {
-    const roles = ROLE_ORDER.filter((r) => ROLES[r].kind === kind && (!onlyPlayers || kind === 'player'));
-    if (!roles.length) continue;
-    select.append(h('optgroup', { label }, roles.map((r) => h('option', { value: r, selected: r === value }, ROLES[r].label))));
-  }
-  return select;
-}
-
-// Crea (teamId) o edita (person) a un miembro. Sin teamId ni person: crea un agente libre.
-async function openPersonForm({ person = null, teamId = null, defaultRole = 'delantero', coachOnly = false } = {}) {
-  const state = app.session.state;
-  const picker = imagePicker({
-    allowUrl:true, current: person ? imageOf(state, person) : null,
-    previewFor: () => person?h('img',{src:automaticArt(person,false),alt:'Retrato automático'}):h('span',null,'Retrato automático'),
-  });
-  const nameInput = h('input', { type: 'text', value: person ? person.name : '', maxlength: 80, required: true, placeholder: 'Nombre y apellido' });
-  const roleInput = roleSelect(person ? person.role : defaultRole);
-  if (coachOnly) roleInput.disabled = true;
-  const initialElo = h('input',{type:'number',min:0,max:10000,step:'0.01',value:DEFAULT_ELO});
-  const coachField = field('ELO inicial del DT',initialElo,'Los clubes nuevos arrancan en 500.');
-  const second=h('select',{'aria-label':'Segundo cargo'},h('option',{value:''},'Sin segundo cargo'),
-    ROLE_ORDER.map(r=>h('option',{value:r,selected:r===person?.secondRole},ROLES[r].label)));
-  const labelInput = h('input', { type: 'text', value: person?.roleLabel || '', maxlength: 60, placeholder: 'Ej.: Preparador físico' });
-  const descInput = h('textarea', { rows: 3, maxlength: 1000, placeholder: 'Opcional' }, person ? person.description : '');
-  const labelField = field('Detalle del rol', labelInput, 'Opcional. Por ejemplo, la especialidad.');
-  const eloNote = h('p',{class:'note'},'La Media depende del rendimiento y del prestigio federativo.');
-  const sync = () => {
-    for(const option of second.options) option.disabled=option.value===roleInput.value || (isPlayerRole(option.value) && isPlayerRole(roleInput.value));
-    if(second.selectedOptions[0]?.disabled) second.value='';
-    coachField.hidden = !!person || (roleInput.value !== 'dt' && second.value !== 'dt');
-    initialElo.disabled = coachField.hidden;
-    labelField.hidden = !ROLES[roleInput.value].allowsLabel;
-    eloNote.hidden = !isPlayerRole(roleInput.value);
-  };
-  roleInput.addEventListener('change', sync);
-  second.addEventListener('change',sync);
-  sync();
-
-  const title = coachOnly ? (teamId ? 'Crear y contratar DT' : 'Crear DT') : person ? `Editar a ${person.name}` : teamId ? 'Nuevo miembro' : 'Nuevo agente libre';
-  return formModal({
-    title,
-    submitLabel: person ? 'Guardar cambios' : 'Agregar',
-    body: [
-      field('Foto', picker.el),
-      field('Nombre', nameInput),
-      field('Rol', roleInput),field('Segundo cargo',second),
-      labelField,
-      eloNote, coachField,
-      field('Descripción', descInput),
-    ],
-    onSubmit: async () => {
-      const data = {
-        name: nameInput.value,
-        role: roleInput.value, secondRole:second.value || null,
-        ...(!coachField.hidden ? {coachElo: initialElo.value} : {}),
-        roleLabel: labelInput.value,
-        description: descInput.value,
-        image: picker.getValue(),
-      };
-      let replaceDT = false;
-      for (;;) {
-        try {
-          const after = watchTeam(person ? null : teamId);
-          const result = await app.session.run((s) => (person ? updatePerson(s, person.id, { ...data, replaceDT }) : createPerson(s, { ...data, teamId, replaceDT })));
-          app.flash([result.id]);
-          toast(person ? 'Cambios guardados.' : 'Miembro agregado.', 'ok');
-          after();
-          return result;
-        } catch (err) {
-          if (err instanceof DomainError && err.code === 'DT_EXISTS' && !coachOnly && !replaceDT) {
-            const ok = await confirmDialog({
-              title: 'El club ya tiene director técnico',
-              message: `${err.details.currentName} es el DT actual. Si seguís, pasa a ser agente libre y ${data.name || 'esta persona'} ocupa su lugar.`,
-              confirmLabel: 'Reemplazar DT',
-              danger: true,
-            });
-            if (!ok) throw new DomainError('No se hicieron cambios.', 'CANCELLED');
-            replaceDT = true;
-            continue;
-          }
-          throw err;
-        }
-      }
-    },
-  });
-}
-
-// ---------- Alta múltiple de jugadores ----------
-async function openBulkForm({ teamId }) {
-  const names = h('textarea', { rows: 8, placeholder: '/a Juan Pérez\n/d Carlos Gómez\n/m Pedro Rodríguez\n/dt Marcelo López' });
-  const role = roleSelect('mediocampista', true);
-  const feedback = h('div', { role: 'status', hidden: true });
-  return formModal({
-    title: 'Agregar varios integrantes',
-    submitLabel: 'Agregar integrantes',
-    keepOpen: (result) => result.errors.length > 0,
-    body: [
-      field('Un integrante por línea', names, 'Podés escribir un nombre solo o usar un comando antes del nombre.'),
-      field('Posición para las líneas sin comando', role),
-      h('details', { class: 'bulk-commands' }, h('summary', null, 'Ver los 12 comandos'),
-        h('dl', null, Object.entries(MEMBER_COMMANDS).map(([command, id]) => h('div', null, h('dt', null, `/${command}`), h('dd', null, ROLES[id].label))))),
-      feedback,
-    ],
-    onSubmit: async () => {
-      if (!names.value.trim()) throw new DomainError('Escribí al menos un nombre.', 'NAME_REQUIRED');
-      const session = app.session;
-      const after = watchTeam(teamId);
-      let result;
-      try {
-        await session.run((s) => { result = createMembersFromLines(s, { teamId, text: names.value, defaultRole: role.value }); });
-      } finally {
-        if (result) {
-          const { created, errors } = result;
-          names.value = errors.map((error) => error.text).join('\n');
-          feedback.hidden = !errors.length;
-          feedback.replaceChildren(h('p', null, `${created.length} agregados · ${errors.length} pendientes de corregir`),
-            h('ul', { class: 'bulk-errors' }, errors.map((error) => h('li', null, `Línea ${error.line} · ${error.message}`))));
-          if (created.length && session === app.session) {
-            app.flash(created.map((p) => p.id));
-            after();
-            app.refresh();
-          }
-        }
-      }
-      if (!result.errors.length) toast(`${result.created.length} integrantes agregados.`, 'ok');
-      return result;
-    },
-  });
-}
-
-// ---------- Elegir destino para mover a una persona ----------
-function openMoveDialog({ person, onChoose }) {
-  const state = app.session.state;
-  const stint = state.index().activeByPerson.get(person.id);
-  const teams = [...state.teams.values()].filter((t) => !t.archived && (!stint || t.id !== stint.teamId)).sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  const select = h('select', { required: true });
-  select.append(h('option', { value: '', disabled: true, selected: true }, 'Elegí un equipo'));
-  for (const t of teams) select.append(h('option', { value: t.id }, t.name));
-  return formModal({
-    title: stint ? `Transferir a ${person.name}` : `Fichar a ${person.name}`,
-    submitLabel: stint ? 'Transferir' : 'Fichar',
-    body: [field('Equipo de destino', select), !teams.length ? h('p', { class: 'muted' }, 'No hay otros equipos disponibles.') : null],
-    onSubmit: async () => {
-      if (!select.value) throw new DomainError('Elegí el equipo de destino.', 'NO_TEAM');
-      return select.value;
-    },
-  }).then((teamId) => (teamId ? onChoose(teamId) : null));
-}
-
-
-return { imagePicker: imagePicker, openTeamForm: openTeamForm, openPersonForm: openPersonForm, openBulkForm: openBulkForm, openMoveDialog: openMoveDialog };
 };
 __defs["ui/views/teams.js"] = function () {
 const { teamFanLevel } = __req("core/fans.js");
@@ -24468,6 +25016,14 @@ class Library {
     data.meta.config.retirement??=true;
     validateSnapshot(data);
     return this.saveCopy(data,cleanUniverseName(name??data.meta.name));
+  }
+
+  // Archivo de plantilla de una partida guardada, tal como empezó (sin nada jugado).
+  async templateFile(id) {
+    const file=await this.exportGame(id);
+    const data=startingSetup(file.data.meta.initialSetup ?? unpackData(file.data));
+    validateSnapshot(data);
+    return {format:'Futuniv',version:1,data:packData(data)};
   }
 
   async useTemplate(file,name) {

@@ -5,6 +5,7 @@
 // Opciones:
 //   --id slug          identificador fijo (por defecto sale del título). Con un id que ya existe, actualiza esa plantilla.
 //   --autor nombre     por defecto "Futuniv".
+//   --etiquetas a,b    etiquetas libres separadas por coma (al actualizar, si no se pasan, quedan las de antes).
 //   --repo carpeta     carpeta del repositorio de plantillas (por defecto ../futuniv-plantillas, al lado de la app).
 //   --sin-subir        deja los cambios listos pero no hace commit ni push.
 // Acepta el .json exportado desde la app o un .tuligaza viejo (comprimido).
@@ -14,6 +15,7 @@ import { gunzipSync } from 'node:zlib';
 import { basename, extname, join, resolve, dirname } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { templateStats, templateDetails, cleanTags } from '../src/core/templateDetails.js';
 
 const IMAGE_TYPES = ['.webp', '.png', '.jpg', '.jpeg', '.avif'];
 
@@ -30,9 +32,9 @@ export function readUniverse(path) {
 }
 
 // Arma la entrada del catálogo y el texto del archivo. No toca el disco.
-export function buildEntry(universe, { id, title, description, author = 'Futuniv', image = null, previous = null, now = new Date() }) {
+export function buildEntry(universe, { id, title, description, author = 'Futuniv', image = null, tags = null, previous = null, now = new Date() }) {
   const text = JSON.stringify(universe);
-  const count = (list) => (Array.isArray(list) ? list.length : list && typeof list === 'object' ? Object.keys(list).length : 0);
+  const stats = templateStats(universe.data);
   const entry = {
     id,
     title: title ?? previous?.title,
@@ -40,15 +42,18 @@ export function buildEntry(universe, { id, title, description, author = 'Futuniv
     author: author ?? previous?.author ?? 'Futuniv',
     file: `${id}.json`,
     image: image ?? previous?.image ?? null,
-    teams: count(universe.data.teams),
-    competitions: count(universe.data.competitions),
+    tags: tags ? cleanTags(tags) : previous?.tags ?? [],
+    ...stats,
+    details: `fichas/${id}.json`,
     bytes: Buffer.byteLength(text),
     version: createHash('sha256').update(text).digest('hex').slice(0, 12),
     publishedAt: previous?.publishedAt ?? now.toISOString(),
     updatedAt: now.toISOString(),
   };
+  // Si el universo no cambió (solo los datos de la ficha), no cuenta como actualización.
+  if (previous?.version === entry.version && previous.updatedAt) entry.updatedAt = previous.updatedAt;
   if (!entry.title) throw new Error('Falta el título (--titulo).');
-  return { entry, text };
+  return { entry, text, details: JSON.stringify(templateDetails(universe.data)) };
 }
 
 function parseArgs(argv) {
@@ -81,8 +86,10 @@ export function publish(args, { log = console.log } = {}) {
     mkdirSync(join(repo, 'portadas'), { recursive: true });
     copyFileSync(resolve(args.imagen), join(repo, image));
   } else if (!previous) log('Aviso: la plantilla no tiene portada (--imagen).');
-  const { entry, text } = buildEntry(universe, { id, title: args.titulo, description: args.descripcion, author: args.autor, image, previous });
+  const { entry, text, details } = buildEntry(universe, { id, title: args.titulo, description: args.descripcion, author: args.autor, image, tags: args.etiquetas, previous });
   writeFileSync(join(repo, entry.file), text);
+  mkdirSync(join(repo, 'fichas'), { recursive: true });
+  writeFileSync(join(repo, entry.details), details);
   catalog.templates = previous ? catalog.templates.map((t) => (t.id === id ? entry : t)) : [entry, ...catalog.templates];
   writeFileSync(catalogPath, JSON.stringify(catalog, null, 2) + '\n');
   log(`${previous ? 'Actualizada' : 'Agregada'}: ${entry.title} · ${entry.teams} clubes · ${entry.competitions} competiciones · ${(entry.bytes / 1048576).toFixed(1)} MB`);
