@@ -80,7 +80,7 @@ function moreDialog() {
     wide: true,
     content: h('div', { class: 'more-grid' },
       tile('📚', 'Plantillas', 'Arrancá un universo armado: ligas, clubes y jugadores listos para jugar.', { href: '#/plantillas', onclick: () => modal.close() }, 'a'),
-      tile('📂', 'Importar universo', 'Abrí un archivo .tuligaza (o .json) que exportaste antes o que te pasaron.', { onclick: () => file.click() }),
+      tile('📂', 'Importar universo', 'Abrí un archivo .json que exportaste antes o que te pasaron.', { onclick: () => file.click() }),
       tile('🌱', 'Importar seed', 'Pegá un código para crear un universo compartido.', { onclick: () => { modal.close(); importSeedDialog(); } }),
       tile('🛟', 'Backups', 'Recuperá copias de seguridad de tus universos.', { onclick: () => { modal.close(); guard(backupsDialog); } }),
       file),

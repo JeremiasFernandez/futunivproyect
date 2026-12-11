@@ -3156,3 +3156,12 @@ th[aria-sort='descending'] .ch-sort { color: var(--yellow); }
 .ch-eras { min-width: 0; }
 .points-frame { position: relative; }
 .points-yaxis { position: absolute; left: 1px; top: 1px; pointer-events: none; }
+/* Plantillas descargables */
+.template-cover { position: relative; }
+.template-cover img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.template-new { position: absolute; top: 10px; left: 10px; padding: 3px 10px; border-radius: 999px; background: var(--yellow); color: #0b1430; font-weight: 800; font-size: 0.75rem; letter-spacing: 1px; text-transform: uppercase; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+.template-author { color: var(--text-3); margin-top: -6px; }
+.template-facts { color: var(--text-2); font-size: 0.85rem; font-weight: 600; }
+.template-status { color: #6ce7bb; }
+.template-status.is-update { color: var(--yellow); }
+.template-offline { padding: 10px 14px; border-radius: 12px; background: rgba(255, 201, 40, 0.12); border: 1px solid rgba(255, 201, 40, 0.4); color: var(--text-1, #fff); }

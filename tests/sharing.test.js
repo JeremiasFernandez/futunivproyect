@@ -7,7 +7,6 @@ import {simulateMatchday} from '../src/core/simulation.js';
 import {saveDivisions} from '../src/core/divisions.js';
 import {updateTeam} from '../src/core/teams.js';
 import {encodeSeed} from '../src/storage/seeds.js';
-import {loadTemplates} from '../src/templateCatalog.js';
 
 test('Seed completa, backup y JSON recuperan todos los registros en copias independientes',async()=>{
   const {session,entry,library}=await newSession();
@@ -50,7 +49,6 @@ test('Seed inicial conserva la configuración previa y una plantilla admite dos 
   const initial=await library.importSeed(await library.shareSeed(entry.id,'initial'));
   const original=await library.exportGame(entry.id);
   const a=await library.useTemplate(original,'Primera copia'),b=await library.useTemplate(original,'Segunda copia');
-  assert.ok((await loadTemplates()).some(item=>item.title==='Horóscopo'));
   assert.notEqual((await library.backend.loadMeta(a.id)).seed,(await library.backend.loadMeta(b.id)).seed);
   assert.equal((await library.backend.loadMeta(initial.id)).seed,s.meta.seed);
   for(const e of [initial,a,b]){

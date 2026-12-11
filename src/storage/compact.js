@@ -120,13 +120,11 @@ export async function gunzipJson(box) {
   return JSON.parse(await gunzipText(box.gz));
 }
 
-// Archivo de universo para descargar: comprimido (.tuligaza) si se puede, JSON si no.
+// Archivo de universo para descargar: un JSON común, que se abre con cualquier editor.
 export async function gameFileBlob(file) {
-  const text = JSON.stringify(file);
-  return canGzip() ? { blob: new Blob([await gzipBytes(text)], { type: 'application/gzip' }), ext: '.tuligaza' }
-    : { blob: new Blob([text], { type: 'application/json' }), ext: '.json' };
+  return { blob: new Blob([JSON.stringify(file)], { type: 'application/json' }), ext: '.json' };
 }
-// Lee un archivo elegido por el usuario: acepta el comprimido nuevo y el JSON de siempre.
+// Lee un archivo elegido por el usuario: el JSON de siempre o un .tuligaza comprimido de versiones anteriores.
 export async function readGameFile(blob) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   return JSON.parse(isGzip(bytes) ? await gunzipText(bytes) : new TextDecoder().decode(bytes));

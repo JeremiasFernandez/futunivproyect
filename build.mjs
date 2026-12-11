@@ -1,4 +1,3 @@
-import { templateSources } from './src/templateCatalog.js';
 // Junta todos los módulos ES de src/ en un único index.html en la raíz del proyecto (sin dependencias).
 // Uso: node build.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -23,17 +22,6 @@ function resolveId(from, spec) {
 function transform(id) {
   if (modules.has(id)) return;
   let code = readFileSync(join(src, id), 'utf8');
-  if (id === 'templateCatalog.js') {
-    const catalog = templateSources.map(({title,description,image,file})=>{
-      const mime = {'.png':'png','.jpg':'jpeg','.jpeg':'jpeg','.webp':'webp','.svg':'svg+xml','.avif':'avif'}[extname(image).toLowerCase()];
-      if (!mime || !title?.trim() || !description?.trim()) throw new Error('Ficha de plantilla incompleta: '+file);
-      const cover = readFileSync(join(src,'templates',image)).toString('base64');
-      const universe = JSON.parse(readFileSync(join(src,'templates',file),'utf8').replace(/^\uFEFF/,''));
-      if(universe.format!=='TuLigaza'||universe.version!==1||!universe.data?.meta) throw new Error('Exportación inválida: '+file);
-      return {title,description,image:'data:image/'+mime+';base64,'+cover,universe};
-    });
-    code='export async function loadTemplates() { return '+JSON.stringify(catalog)+'; }';
-  }
   modules.set(id, null); // marca de "en proceso" (evita ciclos infinitos)
 
   code = code.replace(IMPORT_RE, (_, clause, spec) => {

@@ -3,7 +3,7 @@ import { gameFileBlob, readGameFile } from '../storage/compact.js';
 import { app } from './app-context.js';
 import { guard } from './actions.js';
 
-// Descarga el universo comprimido (.tuligaza). Si el navegador no puede comprimir, baja el JSON de siempre.
+// Descarga el universo como un archivo .json.
 export async function downloadGame(file,name) {
   const {blob,ext}=await gameFileBlob(file);
   const url=URL.createObjectURL(blob);

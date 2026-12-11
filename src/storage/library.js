@@ -203,11 +203,11 @@ export class Library {
     await this.settled(id);
     const data=await this.backend.loadUniverse(id);
     if(!data) throw new Error('No se encontró la partida.');
-    return {format:'TuLigaza',version:1,data:packData(data)};
+    return {format:'Futuniv',version:1,data:packData(data)};
   }
 
   unpack(file) {
-    if(file?.format!=='TuLigaza' || file.version!==1 || !file.data?.meta) throw new Error('Archivo de universo inválido.');
+    if(!['Futuniv','TuLigaza'].includes(file?.format) || file.version!==1 || !file.data?.meta) throw new Error('Archivo de universo inválido.');
     const {data}=migrate(unpackData(structuredClone(file.data)));
     validateSnapshot(data);
     if(data.meta.initialSetup)validateSnapshot(data.meta.initialSetup);

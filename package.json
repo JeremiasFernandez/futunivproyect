@@ -1,10 +1,11 @@
 {
   "name": "tuligaza-chiqui-t-simulator",
-  "version": "0.20.1",
+  "version": "0.21.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "plantilla": "node scripts/publicar-plantilla.mjs"
   }
 }

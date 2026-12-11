@@ -5,6 +5,7 @@ import { app } from './app-context.js';
 import { icon } from './icons.js';
 import { guard } from './actions.js';
 import { loadTemplates } from '../templateCatalog.js';
+import { templateCard, withDownloading } from './templateCards.js';
 import { START_FORMATS, MIN_FRIENDS, createFriendClubs, ensureDefaultCompetitions, markIntroDone, needsIntro, readFriendNames } from '../core/universeStart.js';
 
 // Pista que se muestra en "Equipos" después de elegir "Clubes": señala el botón de crear club.
@@ -116,11 +117,12 @@ export function startView() {
 
   async function templates() {
     replace(body, header(2, 'Elegí una plantilla', 'Cada plantilla trae ligas, clubes y jugadores cargados.', chooser), h('p', { class: 'start-status' }, 'Cargando plantillas…'));
-    const list = await loadTemplates().catch(() => []);
+    const { items: list, offline } = await loadTemplates().catch(() => ({ items: [], offline: true }));
     const use = (item, btn) => guard(async () => {
+      const universe = await withDownloading(btn, () => item.loadUniverse());
       btn.disabled = true;
       try {
-        const entry = await app.library.useTemplate(item.universe ?? await item.loadUniverse(), state.meta.name);
+        const entry = await app.library.useTemplate(universe, state.meta.name);
         // El universo vacío de la introducción se reemplaza por el de la plantilla.
         await app.closeSession();
         await app.library.remove(uid).catch(() => {});
@@ -129,12 +131,9 @@ export function startView() {
     });
     replace(body,
       header(2, 'Elegí una plantilla', 'Cada plantilla trae ligas, clubes y jugadores cargados. Tu universo va a usar el nombre que elegiste.', chooser),
-      list.length ? h('div', { class: 'start-templates' }, list.map((item) => {
-        const btn = h('button', { class: 'btn btn-primary', type: 'button' }, icon('play', 18), 'Usar esta');
-        btn.addEventListener('click', () => use(item, btn));
-        return h('article', { class: 'start-template' }, h('img', { src: item.image, alt: '', loading: 'lazy' }),
-          h('div', { class: 'stack' }, h('h2', null, item.title), h('p', null, item.description), btn));
-      })) : h('section', { class: 'start-panel' }, h('p', null, 'Todavía no hay plantillas disponibles. Elegí otra opción para empezar.')));
+      offline && list.length ? h('p', { class: 'template-offline' }, 'Sin conexión: te mostramos las plantillas que ya tenés guardadas.') : null,
+      list.length ? h('div', { class: 'start-templates' }, list.map((item) => templateCard(item, use, { className: 'start-template' })))
+        : h('section', { class: 'start-panel' }, h('p', null, offline ? 'Sin conexión. Conectate a internet para descargar una plantilla, o elegí otra opción para empezar.' : 'Todavía no hay plantillas disponibles. Elegí otra opción para empezar.')));
   }
 
   function custom() {

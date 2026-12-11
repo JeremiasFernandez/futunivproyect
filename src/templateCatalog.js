@@ -1,26 +1,103 @@
-// Each entry names an exported universe JSON and cover image relative to src/templates/.
-// build.mjs embeds both files in index.html so the shipped catalog works offline.
-export const templateSources = [{
-  title: 'Horóscopo',
-  description: 'Doce signos se disputan la Liga Zodiacal y la Copa Horoscopo. Bob Marley dirige, Adele juega de delantera y Michael Jackson defiende.',
-  image: 'liga-zodiacal.webp',
-  file: 'Horoscopo.json',
-}, {
-  title: 'AFA soñada',
-  description: '¿Cómo sería el fútbol argentino con una Primera de 20 equipos? Jugá fecha a fecha, peleá el ascenso desde la B y descubrí quién se gana un lugar en la Libertadores.',
-  image: 'superliga-argentina.webp',
-  file: 'afa-sonada.json',
-}, {
-  title: 'UniChamp Universe',
-  description: 'Cuarenta clubes inventados, de los Electro Gatitos al Banco Central, pelean la UniChamp League, sobreviven en la B Universal y buscan la corona en el Campeón de Campeones, la SuperCopa y la Copa Todos.',
-  image: 'unichamp.webp',
-  file: 'unichamp.json',
-}];
-export async function loadTemplates() {
-  return templateSources.map(item=>({...item,image:'templates/'+item.image,
-    loadUniverse:async()=>{
-      const response=await fetch('templates/'+item.file);
-      if(!response.ok)throw new Error('No se pudo cargar la plantilla.');
-      return response.json();
-    }}));
+// Plantillas descargables. El catálogo y los universos se publican aparte de la app (ver scripts/publicar-plantilla.mjs)
+// y se bajan desde adentro del juego: la persona nunca sale de la app ni ve de dónde vienen.
+// Lo que se descarga queda guardado en el dispositivo, así se puede volver a usar sin internet.
+
+export const TEMPLATE_BASE = 'https://raw.githubusercontent.com/JeremiasFernandez/futuniv-plantillas/main/';
+export const NEW_TEMPLATE_DAYS = 14;
+const CATALOG_KEY = 'futuniv-plantillas-catalogo';
+const CACHE_NAME = 'futuniv-plantillas';
+const MAX_BYTES = 40 * 1024 * 1024;
+
+const urlOf = (path) => TEMPLATE_BASE + path;
+const universeUrl = (t) => `${urlOf(t.file)}?v=${encodeURIComponent(t.version ?? '')}`;
+const hasCache = () => typeof caches !== 'undefined';
+const openCache = () => (hasCache() ? caches.open(CACHE_NAME).catch(() => null) : Promise.resolve(null));
+const storage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
+
+async function fetchWithTimeout(url, ms) {
+  const ctrl = typeof AbortController === 'undefined' ? null : new AbortController();
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
+  try {
+    const res = await fetch(url, { cache: 'no-store', signal: ctrl?.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res;
+  } finally { if (timer) clearTimeout(timer); }
+}
+
+// Acepta solo entradas con lo mínimo; el resto de los datos se muestran si vienen.
+function cleanCatalog(raw) {
+  const list = Array.isArray(raw?.templates) ? raw.templates : [];
+  return list.filter((t) => t && typeof t.id === 'string' && typeof t.title === 'string' && typeof t.file === 'string' && !/(^|\/)\.\.(\/|$)|^[a-z]+:/i.test(t.file + (t.image ?? '')));
+}
+
+export const isNewTemplate = (t, now = Date.now()) => {
+  const at = Date.parse(t.publishedAt ?? '');
+  return Number.isFinite(at) && now - at < NEW_TEMPLATE_DAYS * 86400000 && now >= at;
+};
+
+// Devuelve { items, offline }. Sin conexión se usa el último catálogo conocido y solo se ofrecen las guardadas.
+export async function loadTemplates({ now = Date.now() } = {}) {
+  let catalog = null;
+  let offline = false;
+  try {
+    catalog = cleanCatalog(await (await fetchWithTimeout(urlOf('catalogo.json'), 8000)).json());
+    storage()?.setItem(CATALOG_KEY, JSON.stringify({ templates: catalog }));
+  } catch {
+    offline = true;
+    try { catalog = cleanCatalog(JSON.parse(storage()?.getItem(CATALOG_KEY) ?? 'null')); } catch { catalog = []; }
+  }
+  const cache = await openCache();
+  const items = [];
+  for (const t of catalog) {
+    const current = cache ? await cache.match(universeUrl(t)).catch(() => null) : null;
+    const older = current || !cache ? null : await cache.match(urlOf(t.file), { ignoreSearch: true }).catch(() => null);
+    const saved = !!(current || older);
+    if (offline && !saved) continue;
+    const cachedImage = t.image && cache ? await cache.match(urlOf(t.image)).catch(() => null) : null;
+    const image = cachedImage ? URL.createObjectURL(await cachedImage.blob()) : t.image ? urlOf(t.image) : null;
+    items.push({
+      ...t,
+      image,
+      isNew: isNewTemplate(t, now),
+      saved,
+      outdated: saved && !current,
+      loadUniverse: () => downloadTemplate(t, { offline }),
+    });
+  }
+  return { items, offline };
+}
+
+// Baja (o lee de lo guardado) el universo de una plantilla.
+export async function downloadTemplate(t, { offline = false } = {}) {
+  const cache = await openCache();
+  if (!offline) {
+    try {
+      const res = await fetchWithTimeout(universeUrl(t), 60000);
+      const size = Number(res.headers.get('content-length')) || 0;
+      if (size > MAX_BYTES) throw new Error('La plantilla es demasiado grande.');
+      const text = await res.text();
+      if (text.length > MAX_BYTES) throw new Error('La plantilla es demasiado grande.');
+      const universe = JSON.parse(text.replace(/^﻿/, ''));
+      if (cache) {
+        // Se guarda esta versión y se borran las anteriores de la misma plantilla.
+        for (const old of await cache.keys()) if (old.url.split('?')[0] === urlOf(t.file)) await cache.delete(old);
+        await cache.put(universeUrl(t), new Response(text, { headers: { 'content-type': 'application/json' } }));
+        if (t.image) await fetch(urlOf(t.image)).then((r) => (r.ok ? cache.put(urlOf(t.image), r) : null)).catch(() => {});
+      }
+      return universe;
+    } catch (err) {
+      if (err?.message === 'La plantilla es demasiado grande.') throw err;
+      // Si falló la red pero hay una copia guardada, se usa esa.
+    }
+  }
+  const saved = cache ? await cache.match(urlOf(t.file), { ignoreSearch: true }).catch(() => null) : null;
+  if (saved) return JSON.parse((await saved.text()).replace(/^﻿/, ''));
+  throw new Error('No se pudo descargar la plantilla. Revisá tu conexión e intentá de nuevo.');
+}
+
+// "1,2 MB", "850 KB".
+export function formatBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n >= 1024 * 1024) return `${(n / 1024 / 1024).toLocaleString('es-AR', { maximumFractionDigits: 1 })} MB`;
+  return `${Math.max(1, Math.round(n / 1024)).toLocaleString('es-AR')} KB`;
 }

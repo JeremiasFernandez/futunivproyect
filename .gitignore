@@ -3,7 +3,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 
-# Material personal o que no se publica (plantillas oficiales y contenido de Horóscopo)
+# Material personal que no se publica (las plantillas ahora viven en el repositorio futuniv-plantillas)
 src/templates/afa-sonada.json
 src/templates/Horoscopo.json
 src/templates/superliga-argentina.webp
