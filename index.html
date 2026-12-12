@@ -3651,6 +3651,24 @@ main > p.muted + .section-title { margin-top: 18px; }
 .tour-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 [data-motion='off'] .tour-ring { animation: none; }
 
+/* ---------- Misiones del recorrido (modo clubes) ---------- */
+.tour-missions { position: fixed; right: 16px; bottom: 16px; z-index: 55; width: min(320px, calc(100vw - 32px)); background: linear-gradient(170deg, var(--night-3), var(--night-2)); border: 1px solid rgba(255, 255, 255, .22); border-left: 4px solid var(--yellow); border-radius: 10px; padding: 12px 14px; box-shadow: 0 14px 34px rgba(0, 0, 0, .5); color: var(--text); animation: fade .25s both; }
+.tour-missions[hidden] { display: none; }
+.tour-missions.is-complete { border-left-color: #4ade80; }
+.tour-missions-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.tour-missions-title { font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--yellow); }
+.tour-missions.is-complete .tour-missions-title { color: #4ade80; }
+.tour-missions-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tour-mission { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; font-size: .9rem; }
+.tour-mission small { display: block; color: rgba(243, 246, 255, .65); font-size: .78rem; margin-top: 2px; }
+.tour-check { width: 20px; height: 20px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); display: grid; place-items: center; font-size: .75rem; font-weight: 800; line-height: 1; }
+.tour-mission.is-done .tour-check { background: #4ade80; border-color: #4ade80; color: #0b1a10; }
+.tour-mission.is-done .tour-mission-text { text-decoration: line-through; text-decoration-color: rgba(74, 222, 128, .7); color: rgba(243, 246, 255, .75); }
+.tour-mission.just-done .tour-check { animation: tour-tick .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes tour-tick { from { transform: scale(.3); } to { transform: scale(1); } }
+@media (max-width: 720px) { .tour-missions { left: 10px; right: 10px; width: auto; bottom: 76px; } }
+[data-motion='off'] .tour-mission.just-done .tour-check { animation: none; }
+
 </style>
 </head>
 <body>
@@ -4544,7 +4562,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.25.7';
+const APP_VERSION = '0.25.8';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -16675,11 +16693,14 @@ __defs["ui/tour.js"] = function () {
 // Recorrido de bienvenida: se ofrece al terminar de armar un universo y enseña lo mínimo,
 // jugar una fecha. Torneos → una competición → Fixture → Simular. Lo demás se descubre jugando.
 // Es interactivo: oscurece la pantalla, deja tocar solo lo que pide el paso y siempre se puede saltar.
+// En «Clubes con planteles» arranca antes con misiones (crear los clubes y sus planteles) y, al cumplirlas, sigue igual.
 const { h, toast } = __req("ui/dom.js");
+const { activeTeams, completeness } = __req("core/selectors.js");
+const { sfx } = __req("ui/sound.js");
 const { app } = __req("ui/app-context.js");
 const { openSeasonOf, seasonMatches } = __req("core/compQueries.js");
-const { calendarRule, startNewYear, yearStatus } = __req("core/calendar.js");
-const { createSeason, startSeason } = __req("core/seasons.js");
+const { calendarRule, startNewYear, startTriggered, yearStatus } = __req("core/calendar.js");
+const { createSeason, setSeasonParticipants, startSeason } = __req("core/seasons.js");
 
 const SEEN_KEY = 'futuniv-tour-v1';
 const STEPS = ['comps', 'comp', 'fixture', 'sim'];
@@ -16701,7 +16722,8 @@ function route() {
 }
 
 // Pregunta al terminar de armar el universo. La primera vez, la opción marcada es «Sí»; después, «No».
-function offerTour() {
+// clubs: el universo todavía no tiene clubes; primero vienen las misiones de armarlos.
+function offerTour({ clubs = false } = {}) {
   if (tour || document.querySelector('.tour-offer')) return;
   const first = !seen();
   markSeen();
@@ -16710,7 +16732,8 @@ function offerTour() {
     document.removeEventListener('keydown', onKey, true);
     box.classList.add('is-leaving');
     setTimeout(() => box.remove(), 180);
-    if (start) startTour();
+    if (start && clubs) startMissions();
+    else if (start) startTour();
     else if (previous?.isConnected) previous.focus();
   };
   const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(false); } };
@@ -16721,7 +16744,9 @@ function offerTour() {
       h('p', { class: 'tour-kicker' }, 'Bienvenido a Futuniv'),
       h('h2', { id: 'tour-offer-title' }, '¿De qué se trata?'),
       h('p', null, 'En Futuniv simulás un mundo de fútbol y seguís las historias de sus clubes, jugadores y técnicos: fichajes, rachas, campeonatos y dramas.'),
-      h('p', { class: 'tour-question' }, '¿Querés que te mostremos cómo se juega una fecha? Son cuatro toques.'),
+      h('p', { class: 'tour-question' }, clubs
+        ? '¿Querés que te guiemos? Primero armás tus clubes y después jugás tu primera fecha.'
+        : '¿Querés que te mostremos cómo se juega una fecha? Son cuatro toques.'),
       h('div', { class: 'tour-actions' }, no, yes)));
   document.body.append(box);
   document.addEventListener('keydown', onKey, true);
@@ -16851,13 +16876,26 @@ async function goToCompetition(compId) {
   paint();
   const session = app.session;
   const active = () => { const s = openSeasonOf(session.state, compId); return s?.status === 'active' ? s : null; };
+  // La primera temporada de una competición nueva no trae equipos (se eligen a mano al prepararla):
+  // el recorrido anota a todos los clubes, como hace «Entre amigos».
+  const fill = (s, season) => {
+    if (season?.status !== 'setup' || season.participantIds.length) return;
+    setSeasonParticipants(s, season.id, activeTeams(s).map((t) => t.id));
+    delete season.calendarBlocked;
+    s.put('seasons', season);
+  };
   try {
     if (!active() && yearStatus(session.state).fresh && calendarRule(session.state, session.state.competitions.get(compId)).start !== 'manual') {
-      await session.run((s) => startNewYear(s));
+      await session.run((s) => {
+        startNewYear(s);
+        for (const c of s.competitions.values()) if (!c.archived) fill(s, openSeasonOf(s, c.id));
+        startTriggered(s);
+      });
     }
     if (!active()) {
       await session.run((s) => {
         const open = openSeasonOf(s, compId) ?? createSeason(s, compId);
+        fill(s, open);
         if (open.status === 'setup') startSeason(s, open.id);
       });
     }
@@ -16970,7 +17008,84 @@ function finish() {
   done.focus();
 }
 
-return { offerTour: offerTour, startTour: startTour, stopTour: stopTour };
+// ---------- Misiones (modo «Clubes con planteles») ----------
+// Un cuadrito fijo que no frena nada: se tilda solo a medida que armás los clubes. Sobrevive a recargar la página.
+const MISSIONS_KEY = 'futuniv-missions-v1';
+let missions = null;
+
+const storedMissions = () => { try { return localStorage.getItem(MISSIONS_KEY); } catch { return null; } };
+const storeMissions = (uid) => { try { if (uid) localStorage.setItem(MISSIONS_KEY, uid); else localStorage.removeItem(MISSIONS_KEY); } catch { /* sin almacenamiento */ } };
+
+function startMissions() {
+  const r = route();
+  if (!r) return;
+  storeMissions(r.uid);
+  watchMissions();
+}
+
+function stopMissions() {
+  storeMissions(null);
+  if (!missions) return;
+  clearInterval(missions.timer);
+  missions.panel.remove();
+  missions = null;
+}
+
+function missionState(state) {
+  const teams = activeTeams(state);
+  const ready = teams.filter((t) => completeness(state, t.id).complete).length;
+  return [
+    { text: 'Creá 2 clubes o más', note: `${Math.min(teams.length, 2)} de 2`, done: teams.length >= 2 },
+    { text: 'Ponele a cada club un arquero y otro jugador en otra posición', note: teams.length ? `${ready} de ${teams.length} clubes listos` : 'Primero creá los clubes', done: teams.length >= 2 && ready === teams.length },
+  ];
+}
+
+function watchMissions() {
+  if (missions) return;
+  const list = h('ul', { class: 'tour-missions-list' });
+  const title = h('strong', { class: 'tour-missions-title' }, 'Misiones');
+  const panel = h('aside', { class: 'tour-missions', 'aria-live': 'polite', hidden: true },
+    h('div', { class: 'tour-missions-top' }, title, h('button', { class: 'tour-skip', type: 'button', onclick: stopMissions }, 'Saltar')),
+    list);
+  document.body.append(panel);
+  missions = { panel, list, title, sig: '', doneAt: 0, timer: setInterval(tickMissions, 600) };
+  tickMissions();
+}
+
+function tickMissions() {
+  if (!missions) return;
+  const r = route();
+  const uid = storedMissions();
+  if (!uid) return stopMissions();
+  const here = r && r.uid === uid && app.session?.state.meta.id === uid && r.section !== 'start';
+  missions.panel.hidden = !here || !!tour;
+  if (!here) return;
+  const items = missionState(app.session.state);
+  const all = items.every((m) => m.done);
+  const sig = items.map((m) => `${m.done}|${m.note}`).join(';');
+  if (sig !== missions.sig) {
+    const before = missions.sig ? missions.sig.split(';').map((x) => x.startsWith('true')) : [];
+    missions.sig = sig;
+    missions.list.replaceChildren(...items.map((m, i) => h('li', { class: `tour-mission${m.done ? ' is-done' : ''}${m.done && before[i] === false ? ' just-done' : ''}` },
+      h('span', { class: 'tour-check', 'aria-hidden': 'true' }, m.done ? '✓' : ''),
+      h('span', null, h('span', { class: 'tour-mission-text' }, m.text), h('small', null, m.done ? '¡Hecho!' : m.note)))));
+    const ticked = items.some((m, i) => m.done && before[i] === false);
+    if (ticked) sfx.play(all ? 'achievement' : 'confirm');
+    missions.title.textContent = all ? '¡Misiones cumplidas!' : 'Misiones';
+    missions.panel.classList.toggle('is-complete', all);
+  }
+  if (!all) { missions.doneAt = 0; return; }
+  // Cumplidas: se ven los dos tildes un momento y sigue la parte de los campeonatos (cuando no hay una ventana abierta).
+  if (!missions.doneAt) missions.doneAt = performance.now();
+  if (performance.now() - missions.doneAt < 1800 || document.querySelector('.modal-backdrop, .celebrate')) return;
+  stopMissions();
+  toast('¡Clubes listos! Ahora, a jugar tu primera fecha.', 'ok');
+  startTour();
+}
+
+if (typeof window !== 'undefined' && storedMissions()) setTimeout(watchMissions, 0);
+
+return { offerTour: offerTour, startTour: startTour, stopTour: stopTour, startMissions: startMissions };
 };
 __defs["templateCatalog.js"] = function () {
 // Plantillas descargables. El catálogo y los universos se publican aparte de la app (ver scripts/publicar-plantilla.mjs)
@@ -17353,9 +17468,10 @@ const FORMAT_INFO = {
 };
 
 // Festejo de universo nuevo: recién cuando quedó armado (antes salía al crearlo, con todo por elegir).
-// Con «tour», al cerrarse el festejo se ofrece el recorrido (solo donde ya hay partidos para jugar).
+// Con «tour», al cerrarse el festejo se ofrece el recorrido (amigos y plantillas; en clubes, empezando por las misiones).
+// tour: true, o { clubs: true } para empezar por las misiones de armar los clubes.
 function ready(name, subtitle = 'Tu universo está listo', tour = false) {
-  celebrate({ kicker: 'Nueva partida', title: name, subtitle, visual: h('div', { class: 'big-ball' }, icon('ball', 76)), sound: 'newgame', onClosed: tour ? offerTour : undefined });
+  celebrate({ kicker: 'Nueva partida', title: name, subtitle, visual: h('div', { class: 'big-ball' }, icon('ball', 76)), sound: 'newgame', onClosed: tour ? () => offerTour(tour === true ? {} : tour) : undefined });
 }
 
 function startView() {
@@ -17445,7 +17561,7 @@ function startView() {
           h('button', { class: 'btn btn-primary btn-xl start-cta', type: 'button', onclick: () => guard(async () => {
             await app.session.run((s) => { ensureDefaultCompetitions(s, pick.format); markIntroDone(s); });
             newClubHint.on = true;
-            ready(state.meta.name);
+            ready(state.meta.name, undefined, { clubs: true });
             app.go(`#/u/${uid}/teams`);
           }) }, icon('plus', 22), 'Empezar a crear clubes'))));
   }

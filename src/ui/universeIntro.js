@@ -28,9 +28,10 @@ const FORMAT_INFO = {
 };
 
 // Festejo de universo nuevo: recién cuando quedó armado (antes salía al crearlo, con todo por elegir).
-// Con «tour», al cerrarse el festejo se ofrece el recorrido (solo donde ya hay partidos para jugar).
+// Con «tour», al cerrarse el festejo se ofrece el recorrido (amigos y plantillas; en clubes, empezando por las misiones).
+// tour: true, o { clubs: true } para empezar por las misiones de armar los clubes.
 function ready(name, subtitle = 'Tu universo está listo', tour = false) {
-  celebrate({ kicker: 'Nueva partida', title: name, subtitle, visual: h('div', { class: 'big-ball' }, icon('ball', 76)), sound: 'newgame', onClosed: tour ? offerTour : undefined });
+  celebrate({ kicker: 'Nueva partida', title: name, subtitle, visual: h('div', { class: 'big-ball' }, icon('ball', 76)), sound: 'newgame', onClosed: tour ? () => offerTour(tour === true ? {} : tour) : undefined });
 }
 
 export function startView() {
@@ -120,7 +121,7 @@ export function startView() {
           h('button', { class: 'btn btn-primary btn-xl start-cta', type: 'button', onclick: () => guard(async () => {
             await app.session.run((s) => { ensureDefaultCompetitions(s, pick.format); markIntroDone(s); });
             newClubHint.on = true;
-            ready(state.meta.name);
+            ready(state.meta.name, undefined, { clubs: true });
             app.go(`#/u/${uid}/teams`);
           }) }, icon('plus', 22), 'Empezar a crear clubes'))));
   }
