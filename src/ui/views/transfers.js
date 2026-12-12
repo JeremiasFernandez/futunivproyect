@@ -4,7 +4,7 @@ import { valueText } from '../economyParts.js';
 import { economyEnabled, economyOf, playerValue, canAfford, money } from '../../core/economy.js';
 import { h, replace } from '../dom.js';
 import { app } from '../app-context.js';
-import { universeShell } from '../shell.js';
+import { universeShell, transferTabs } from '../shell.js';
 import { emptyState, personLink, teamLink, crest, avatar, posClass, showElo } from '../components.js';
 import { moveWithChecks } from '../actions.js';
 import { icon } from '../icons.js';
@@ -120,6 +120,7 @@ export function transfersView() {
   return universeShell({
     active: 'transfers',
     content: [
+      transferTabs(state.meta.id, 'transfers'),
       h('div', { class: 'page-head' }, h('div', null, h('p', { class: 'kicker' }, 'Mercado'), h('h1', null, 'Transferencias'))),
       ready
         ? [deal, h('div', { class: 'two-col market' }, h('section', { class: 'panel' }, h('h2', null, '1 · Elegí al jugador'), filter, playerList), h('section', { class: 'panel' }, h('h2', null, '2 · Elegí el destino'), destGrid))]

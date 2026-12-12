@@ -3595,3 +3595,10 @@ main > p.muted + .section-title { margin-top: 18px; }
 .vc-key { width: 10px; height: 10px; border-radius: 50%; background: var(--sky); display: inline-block; }
 .vc-table { margin-top: 6px; font-size: .85rem; }
 .vc-table summary { cursor: pointer; color: var(--text-2); }
+/* Flechitas de los rumores (hacia el club) y pestañas del mercado */
+.rumor-chevrons polyline { fill: none; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.rumor-chevrons.lv-2 polyline { stroke: var(--sky); }
+.rumor-chevrons.lv-3 polyline { stroke: var(--orange); }
+.rumor-chevrons.lv-4 polyline { stroke: var(--yellow); filter: drop-shadow(0 0 3px rgba(255, 201, 40, .7)); }
+.market-tabs { margin: 0 0 14px; }
+.rumor-swatch-arrows { width: 44px; height: 14px; }

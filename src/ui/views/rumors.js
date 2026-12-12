@@ -1,6 +1,6 @@
 import { h } from '../dom.js';
 import { app } from '../app-context.js';
-import { universeShell } from '../shell.js';
+import { universeShell, transferTabs } from '../shell.js';
 import { emptyState, crest, avatar, personLink, teamLink, roleLabel } from '../components.js';
 import { infoTip } from '../infoTip.js';
 import { allRumors, liveRumors, marketTick, RUMOR_LEVELS } from '../../core/rumors.js';
@@ -46,11 +46,11 @@ const ago = (state, t) => {
 // La "constelación": la persona en el centro y los clubes alrededor, unidos por líneas.
 function constellation(state, g) {
   const n = g.list.length;
-  const W = 260, H = n <= 2 ? 96 : 190, cx = n === 1 ? W * 0.32 : W / 2, cy = H / 2;
+  const W = 260, H = n <= 2 ? 96 : 190, cx = n === 1 ? W * 0.2 : W / 2, cy = H / 2;
   const spots = g.list.map((r, i) => {
     // 1 o 2 clubes: en línea a los costados. Más: en ronda alrededor.
     const a = n === 1 ? 0 : n === 2 ? i * Math.PI : -Math.PI / 2 + (i * 2 * Math.PI) / n;
-    const rx = n === 1 ? W * 0.36 : 95, ry = n <= 2 ? 0 : 66;
+    const rx = n === 1 ? W * 0.6 : 100, ry = n <= 2 ? 0 : 66;
     return { r, x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry };
   });
   const svg = document.createElementNS(SVG, 'svg');
@@ -61,7 +61,9 @@ function constellation(state, g) {
     const line = document.createElementNS(SVG, 'line');
     for (const [k, v] of Object.entries({ x1: cx, y1: cy, x2: s.x, y2: s.y })) line.setAttribute(k, v);
     line.setAttribute('class', `rumor-line lv-${s.r.kind === 'noise' ? 'noise' : s.r.level}`);
-    svg.append(line);
+    // Del nivel 2 en adelante, solo flechitas hacia el club (tantas como el nivel). El nivel 1 y el humo, punteados.
+    if (s.r.kind !== 'noise' && s.r.level >= 2) svg.append(chevrons(cx, cy, s.x, s.y, s.r.level));
+    else svg.append(line);
   }
   const person = state.persons.get(g.personId);
   return h('div', { class: 'rumor-map', style: `aspect-ratio:${W}/${H}` }, svg,
@@ -71,6 +73,26 @@ function constellation(state, g) {
       return h('div', { class: `rumor-node rumor-club lv-${s.r.level}`, style: `left:${(s.x / W) * 100}%;top:${(s.y / H) * 100}%`,
         title: `${t?.name ?? ''} · ${RUMOR_LEVELS[s.r.level].label}` }, t ? crest(state, t, 'sm') : null, h('b', { class: 'rumor-lv' }, s.r.level));
     }));
+}
+
+function chevrons(x1, y1, x2, y2, count) {
+  const g = document.createElementNS(SVG, 'g');
+  g.setAttribute('class', `rumor-chevrons lv-${count}`);
+  const ang = Math.atan2(y2 - y1, x2 - x1);
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  const size = 11, gap = 17;
+  // Centradas en el tramo libre de la línea (entre el avatar y el escudo).
+  const mid = len / 2, start = mid - ((count - 1) * gap) / 2;
+  for (let i = 0; i < count; i++) {
+    const d = start + i * gap;
+    const px = x1 + Math.cos(ang) * d, py = y1 + Math.sin(ang) * d;
+    const pts = [[-size / 2, -size], [size / 2, 0], [-size / 2, size]].map(([u, v]) =>
+      `${(px + u * Math.cos(ang) - v * Math.sin(ang)).toFixed(1)},${(py + u * Math.sin(ang) + v * Math.cos(ang)).toFixed(1)}`).join(' ');
+    const c = document.createElementNS(SVG, 'polyline');
+    c.setAttribute('points', pts);
+    g.append(c);
+  }
+  return g;
 }
 
 function detail(state, g) {
@@ -102,9 +124,19 @@ function card(state, g) {
     open ? detail(state, g) : null);
 }
 
+// Muestra chiquita de las flechitas para la leyenda.
+function chevronSample(level) {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '-8 -12 76 24');
+  svg.setAttribute('class', 'rumor-swatch-arrows');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.append(chevrons(0, 0, 60, 0, level));
+  return svg;
+}
+
 function legend() {
   return h('div', { class: 'rumor-legend' }, [1, 2, 3, 4].map((l) =>
-    h('span', null, h('i', { class: `rumor-swatch lv-${l}` }), `${l} · ${RUMOR_LEVELS[l].label}`)),
+    h('span', null, l === 1 ? h('i', { class: 'rumor-swatch lv-1' }) : chevronSample(l), `${l} · ${RUMOR_LEVELS[l].label}`)),
   h('span', null, h('i', { class: 'rumor-swatch lv-noise' }), 'Humo (puede no ser nada)'));
 }
 
@@ -133,14 +165,14 @@ function recent(state) {
 
 export function rumorsView() {
   const state = app.session.state;
-  const head = h('div', { class: 'page-head' }, h('div', null, h('p', { class: 'kicker' }, 'Mercado'),
+  const head = h('div', { class: 'page-head' }, h('div', null,
     h('h1', null, 'Rumores ', infoTip('Antes de cada pase hay un rumor que crece: 1 se lo nombra, 2 hay posibilidad, 3 es probable (ya hay precio) y 4 casi confirmado. Muchos se caen en el camino. Con "Te piden permiso", los de nivel 4 te esperan en Pedidos.'))));
-  if (!marketOn(state)) return universeShell({ active: 'rumors', content: [head, emptyState('El mercado está apagado', 'Prendé "Mercado entre clubes" en Configuración para que haya rumores y pases entre clubes.', null, 'transfer')] });
+  if (!marketOn(state)) return universeShell({ active: 'rumors', content: [transferTabs(state.meta.id, 'rumors'), head, emptyState('El mercado está apagado', 'Prendé "Mercado entre clubes" en Configuración para que haya rumores y pases entre clubes.', null, 'transfer')] });
   const list = groups(state);
   const shown = list.slice(0, view.limit);
   return universeShell({
     active: 'rumors',
-    content: [head, toolbar(state), legend(),
+    content: [transferTabs(state.meta.id, 'rumors'), head, toolbar(state), legend(),
       list.length ? h('div', { class: 'rumor-grid' }, shown.map((g) => card(state, g)))
         : emptyState('No hay rumores con ese filtro', 'Jugá algunas fechas: los rumores aparecen cuando los clubes juegan.', null, 'transfer'),
       list.length > view.limit ? h('div', { class: 'more-row' }, h('button', { type: 'button', class: 'btn btn-small', onclick: () => set({ limit: view.limit + 24 }) }, `Ver más (${list.length - view.limit})`)) : null,

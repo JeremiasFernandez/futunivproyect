@@ -1,6 +1,6 @@
 import { h } from '../dom.js';
 import { app } from '../app-context.js';
-import { universeShell } from '../shell.js';
+import { universeShell, transferTabs } from '../shell.js';
 import { emptyState, playerCard } from '../components.js';
 import { moveWithChecks } from '../actions.js';
 import { openPersonForm, openMoveDialog } from '../forms.js';
@@ -28,6 +28,7 @@ export function freeAgentsView() {
   return universeShell({
     active: 'free',
     content: [
+      transferTabs(state.meta.id, 'free'),
       h('div', { class: 'page-head' }, h('div', null, h('p', { class: 'kicker' }, 'Disponibles para fichar'), h('h1', null, `Agentes libres (${all.length})`)), addBtn()),
       filterBar,
       list.length
