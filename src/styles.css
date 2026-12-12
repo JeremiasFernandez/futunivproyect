@@ -3516,3 +3516,4 @@ body[data-drag-level] .yb-pad { display: none !important; }
   .app .match .match-side.is-through { overflow: visible; }
   .app .match .match-side.is-through > .team-cell { overflow: hidden; }
 }
+.desk-more { display: flex; flex-wrap: wrap; gap: 8px; } .desk-more [hidden] { display: none; }
