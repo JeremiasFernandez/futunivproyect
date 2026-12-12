@@ -38,7 +38,8 @@ function placeholder(name, className) {
 
 export function entityImage(state,entity,isClub) {
   const fallback=automaticArt(entity,isClub);
-  return h('img',{src:imageOf(state,entity) || fallback,alt:'',referrerpolicy:'no-referrer',onerror:event=>{
+  // lazy + async: el navegador decodifica la imagen recién cuando aparece en pantalla (listas largas, celulares).
+  return h('img',{src:imageOf(state,entity) || fallback,alt:'',loading:'lazy',decoding:'async',referrerpolicy:'no-referrer',onerror:event=>{
     const img=event.currentTarget;
     if(img.getAttribute('src')!==fallback) img.src=fallback;
     else img.replaceWith(document.createTextNode(initials(entity.name)));

@@ -1,8 +1,9 @@
 import { STORES } from '../core/state.js';
-import { packMatch, unpackMatch, gzipJson, gunzipJson, mergeArchived, rewriteArchives } from './compact.js';
+import { packMatch, gzipJson, gunzipJson, mergeArchived, rewriteArchives, archiveBox } from './compact.js';
 
 // Partes pesadas del meta, guardadas en registros propios del almacén 'meta'.
 const HEAVY = ['initialSetup', 'newsroom'];
+const NAMES = 'names'; // registro del almacén 'meta': diccionario de nombres de los partidos sueltos
 const ARCHIVES = 'archives'; // temporadas viejas: todos sus partidos en un solo bloque comprimido
 
 const LIBRARY_DB = 'tuligaza-library';
@@ -48,6 +49,9 @@ function openDb(name, upgrade, version = 1, { create = true } = {}) {
 export class IdbBackend {
   constructor() {
     this._written = new Map(); // id del universo → partes pesadas ya escritas
+    // id del universo → { dict, dirty }: diccionario de nombres de los partidos sueltos (ver compact.js).
+    // dirty: tiene nombres que todavía no se escribieron.
+    this._names = new Map();
     this._conns = new Map();
     this._lib = null;
   }
@@ -148,11 +152,13 @@ export class IdbBackend {
       Promise.all(STORES.map(async (s) => [s, await wrap(tx.objectStore(s).getAll())])),
       wrap(tx.objectStore(ARCHIVES).getAll()),
     ]);
+    const namesRec = await wrap(db.transaction('meta').objectStore('meta').get(NAMES));
     if (!rec) return null;
+    this._names.set(id, { dict: namesRec?.value ?? {}, dirty: false });
     const data = { meta: this._fullMeta(id, rec, heavy), ...Object.fromEntries(stores) };
     // Partidos guardados con el formato viejo (sin comprimir): se avisan para convertirlos al abrir.
     const legacyMatches = data.matches.filter((m) => m.report && !m.report.$pk).length;
-    data.matches = await mergeArchived(archives, data.matches);
+    data.matches = await mergeArchived(archives, data.matches, this._names.get(id).dict);
     Object.defineProperty(data, 'legacyMatches', { value: legacyMatches, enumerable: false });
     return data;
   }
@@ -164,6 +170,11 @@ export class IdbBackend {
     // ocurrir dentro de la transacción).
     const gone = changes.del.matches ?? [];
     const rewritten = gone.length ? await rewriteArchives(await wrap(db.transaction(ARCHIVES).objectStore(ARCHIVES).getAll()), gone) : [];
+    if (!this._names.has(id)) {
+      const namesRec = create ? null : await wrap(db.transaction('meta').objectStore('meta').get(NAMES));
+      this._names.set(id, { dict: namesRec?.value ?? {}, dirty: false });
+    }
+    const names = this._names.get(id);
     const tx = db.transaction(['meta', ARCHIVES, ...STORES], 'readwrite');
     for (const a of rewritten) a.ids.length ? tx.objectStore(ARCHIVES).put(a) : tx.objectStore(ARCHIVES).delete(a.id);
     // Lo pesado del meta (la foto del universo inicial y las noticias) va en registros aparte, que solo se
@@ -180,12 +191,18 @@ export class IdbBackend {
         pending[field] = current[field];
       }
     }
+    const known = Object.keys(names.dict).length;
     for (const s of STORES) {
       const store = tx.objectStore(s);
-      for (const rec of changes.put[s] || []) store.put(s === 'matches' ? packMatch(rec) : rec);
+      for (const rec of changes.put[s] || []) store.put(s === 'matches' ? packMatch(rec, names.dict) : rec);
       for (const rid of changes.del[s] || []) store.delete(rid);
     }
+    // Nombres nuevos: el diccionario se escribe en la misma escritura que los partidos que lo usan.
+    if (Object.keys(names.dict).length !== known) names.dirty = true;
+    const flushed = names.dirty;
+    if (flushed) tx.objectStore('meta').put({ key: NAMES, value: names.dict });
     await txDone(tx);
+    if (flushed) names.dirty = false;
     Object.assign(written, pending);
   }
 
@@ -223,7 +240,7 @@ export class IdbBackend {
     const db = await this._universe(id);
     if (!db || !items.length) return;
     const records = await Promise.all(items.map(async ({ seasonId, matches }) =>
-      ({ id: seasonId, ids: matches.map((m) => m.id), box: await gzipJson(matches.map(packMatch)) })));
+      ({ id: seasonId, ids: matches.map((m) => m.id), box: await archiveBox(matches) })));
     const tx = db.transaction([ARCHIVES, 'matches'], 'readwrite');
     for (const r of records) {
       tx.objectStore(ARCHIVES).put(r);
@@ -233,6 +250,7 @@ export class IdbBackend {
   }
 
   async closeUniverse(id) {
+    this._names.delete(id);
     const opening = this._conns.get(id);
     this._conns.delete(id);
     const db = await opening?.catch(() => null);

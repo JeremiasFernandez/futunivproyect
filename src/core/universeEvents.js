@@ -2,6 +2,7 @@ import { seasonTitles } from './titles.js';
 import { newsroom,publish } from './press.js';
 import { isPrincipalDerby, qualityLine } from './matchAlerts.js';
 import { matchQuality } from './matchQuality.js';
+import { seasonMatches } from './compQueries.js';
 import { createRng } from './prng.js';
 import { membersOf,activeStintOf,incompleteAfterLeaving,squadFull } from './selectors.js';
 import { isPlayerRole,isCoach } from './constants.js';
@@ -247,7 +248,8 @@ export function coverMatch(state,season,m) {
   }
   const key=[season.id,m.stage,m.matchday].join('/');
   if(desk.dates[key]) return;
-  const day=[...state.matches.values()].filter(x=>x.seasonId===season.id&&x.stage===m.stage&&x.matchday===m.matchday);
+  // Solo los partidos de esta temporada (antes recorría toda la historia en cada partido).
+  const day=seasonMatches(state,season.id).filter(x=>x.stage===m.stage&&x.matchday===m.matchday);
   if(day.some(x=>!x.result)) return;
   desk.dates[key]=true;
   eventsAfterDate(state,desk,createRng(state.meta.seed+'|redacción|'+key),key,season);

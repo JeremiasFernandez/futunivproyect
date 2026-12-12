@@ -8,6 +8,13 @@
 // Es sin pérdida: unpackMatch(packMatch(m)) devuelve exactamente lo mismo (no se redondea ni se descarta nada).
 // En memoria el juego siempre trabaja con los objetos completos; esto se aplica solo al guardar y exportar.
 //
+// Nombres (formato 3): cada partido guardaba el nombre de cada jugador, DT y club, repetido en todos sus partidos.
+// Ahora se guardan en un diccionario { id: nombre } y en el partido queda NAME_REF. El diccionario solo crece:
+// cada id guarda el primer nombre con el que apareció y, si después alguien cambia de nombre, sus partidos nuevos
+// llevan el nombre escrito como antes. Así no se pierde nada aunque se borre o se renombre a alguien.
+// El diccionario de los partidos sueltos va en un registro propio del universo; cada temporada archivada lleva el
+// suyo adentro del bloque comprimido. Los archivos exportados no usan diccionario (llevan los nombres escritos).
+//
 // IMPORTANTE: las listas de campos y de textos solo pueden crecer AGREGANDO AL FINAL. Cambiar el orden rompe lo
 // guardado. Un objeto con un campo desconocido, o un valor raro, se guarda entero ({ x: objeto }): nunca se pierde nada.
 
@@ -20,6 +27,8 @@ const WORDS = {
   type: ['goal', 'yellow', 'red', 'penaltyGoal', 'penaltyMiss', 'ownGoal', 'injury'],
 };
 const PACKED = 2; // versión del formato, guardada en report.$pk
+const PACKED_NAMES = 3; // igual que el 2, pero con los nombres en un diccionario
+const NAME_REF = 1; // "el nombre está en el diccionario"
 
 const has = Object.prototype.hasOwnProperty;
 
@@ -64,44 +73,78 @@ export function unpackRow(row, keys) {
   return obj;
 }
 
-export const isPacked = (match) => match?.report?.$pk === PACKED;
+export const isPacked = (match) => match?.report?.$pk === PACKED || match?.report?.$pk === PACKED_NAMES;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-export function packMatch(match) {
-  if (!match?.report || match.report.$pk) return match;
-  const report = { ...match.report, $pk: PACKED };
-  if (Array.isArray(report.events)) report.events = report.events.map((e) => packRow(e, EVENT_KEYS));
-  if (Array.isArray(report.sides)) report.sides = report.sides.map((side) => {
-    if (!side || typeof side !== 'object') return side;
-    const out = { ...side };
-    if (Array.isArray(side.players)) out.players = side.players.map((p) => packRow(p, PLAYER_KEYS));
-    if (side.stats && typeof side.stats === 'object') out.stats = packRow(side.stats, STATS_KEYS);
-    // El DT ya está en match.coaches: si es idéntico, se guarda solo la referencia.
-    const k = side.coach ? (match.coaches ?? []).findIndex((c) => same(c, side.coach)) : -1;
-    if (k >= 0) out.coach = { $c: k };
-    return out;
-  });
-  return { ...match, report };
+// Un nombre que vale exactamente NAME_REF no se podría distinguir de la referencia: ese partido va sin diccionario.
+function namesSafe(match) {
+  if ((match.coaches ?? []).some((c) => c?.name === NAME_REF)) return false;
+  for (const side of match.report.sides ?? []) {
+    if (side?.name === NAME_REF || side?.coach?.name === NAME_REF) return false;
+    for (const p of side?.players ?? []) if (p?.name === NAME_REF) return false;
+  }
+  return true;
+}
+// Cambia el nombre por la referencia si el diccionario tiene ese mismo nombre para ese id (o lo anota si es nuevo).
+function refName(obj, idKey, names) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj;
+  const id = obj[idKey], name = obj.name;
+  if (typeof id !== 'string' || typeof name !== 'string') return obj;
+  if (!has.call(names, id)) names[id] = name;
+  return names[id] === name ? { ...obj, name: NAME_REF } : obj;
+}
+function readName(obj, idKey, names) {
+  if (!obj || typeof obj !== 'object' || obj.name !== NAME_REF) return obj;
+  const name = names?.[obj[idKey]];
+  return { ...obj, name: typeof name === 'string' ? name : '?' };
 }
 
-export function unpackMatch(match) {
+// names: diccionario { id: nombre } que se completa al comprimir (opcional: sin él, los nombres quedan escritos).
+export function packMatch(match, names) {
+  if (!match?.report || match.report.$pk) return match;
+  const dict = names && namesSafe(match) ? names : null;
+  const report = { ...match.report, $pk: dict ? PACKED_NAMES : PACKED };
+  if (Array.isArray(report.events)) report.events = report.events.map((e) => packRow(e, EVENT_KEYS));
+  const coaches = match.coaches;
+  if (Array.isArray(report.sides)) report.sides = report.sides.map((side) => {
+    if (!side || typeof side !== 'object') return side;
+    const copy = { ...(dict ? refName(side, 'teamId', dict) : side) };
+    if (Array.isArray(side.players)) copy.players = side.players.map((p) => packRow(dict ? refName(p, 'id', dict) : p, PLAYER_KEYS));
+    if (side.stats && typeof side.stats === 'object') copy.stats = packRow(side.stats, STATS_KEYS);
+    // El DT ya está en match.coaches: si es idéntico, se guarda solo la referencia.
+    const k = side.coach ? (coaches ?? []).findIndex((c) => same(c, side.coach)) : -1;
+    if (k >= 0) copy.coach = { $c: k };
+    else if (dict && side.coach) copy.coach = refName(side.coach, 'id', dict);
+    return copy;
+  });
+  const out = { ...match, report };
+  if (dict && Array.isArray(coaches)) out.coaches = coaches.map((c) => refName(c, 'id', dict));
+  return out;
+}
+
+export function unpackMatch(match, names) {
   if (!isPacked(match)) return match;
   const { $pk, ...report } = match.report;
+  const dict = $pk === PACKED_NAMES ? names ?? {} : null;
+  const coaches = dict && Array.isArray(match.coaches) ? match.coaches.map((c) => readName(c, 'id', dict)) : match.coaches;
   if (Array.isArray(report.events)) report.events = report.events.map((e) => unpackRow(e, EVENT_KEYS));
   if (Array.isArray(report.sides)) report.sides = report.sides.map((side) => {
     if (!side || typeof side !== 'object') return side;
-    const out = { ...side };
-    if (Array.isArray(side.players)) out.players = side.players.map((p) => unpackRow(p, PLAYER_KEYS));
+    const out = dict ? { ...readName(side, 'teamId', dict) } : { ...side };
+    if (Array.isArray(side.players)) out.players = side.players.map((p) => { const row = unpackRow(p, PLAYER_KEYS); return dict ? readName(row, 'id', dict) : row; });
     if (side.stats !== undefined && side.stats !== null) out.stats = unpackRow(side.stats, STATS_KEYS);
-    if (side.coach && typeof side.coach.$c === 'number') out.coach = structuredClone(match.coaches[side.coach.$c]);
+    if (side.coach && typeof side.coach.$c === 'number') out.coach = structuredClone(coaches[side.coach.$c]);
+    else if (dict && side.coach) out.coach = readName(side.coach, 'id', dict);
     return out;
   });
-  return { ...match, report };
+  const out = { ...match, report };
+  if (dict && Array.isArray(match.coaches)) out.coaches = coaches;
+  return out;
 }
 
 // Datos de un universo completo (para exportar, backups y seeds).
-export const packData = (data) => (data?.matches ? { ...data, matches: data.matches.map(packMatch) } : data);
-export const unpackData = (data) => (data?.matches ? { ...data, matches: data.matches.map(unpackMatch) } : data);
+export const packData = (data) => (data?.matches ? { ...data, matches: data.matches.map((m) => packMatch(m)) } : data);
+export const unpackData = (data) => (data?.matches ? { ...data, matches: data.matches.map((m) => unpackMatch(m)) } : data);
 
 // ---------- Compresión (gzip del navegador) ----------
 // Si el navegador no tiene CompressionStream, se guarda el texto tal cual: nunca falla, solo ocupa más.
@@ -134,10 +177,22 @@ export async function readGameFile(blob) {
 // Un archivo es { id: seasonId, ids: [ids de partidos], box: caja comprimida con los partidos compactos }.
 // Al cargar: primero los partidos archivados y después los sueltos, que pisan a los archivados (si un partido
 // archivado se modificó, su versión nueva quedó guardada suelta).
-export async function mergeArchived(archives, loose) {
+// El bloque comprimido es la lista de partidos (formato viejo) o { names, matches } (con diccionario de nombres).
+const archiveContent = (content) => (Array.isArray(content) ? { names: null, matches: content } : { names: content?.names ?? {}, matches: content?.matches ?? [] });
+// Comprime los partidos de una temporada en un bloque con su propio diccionario de nombres.
+export async function archiveBox(matches) {
+  const names = {};
+  const packed = matches.map((m) => packMatch(m, names));
+  return gzipJson({ names, matches: packed });
+}
+// looseNames: el diccionario de los partidos sueltos.
+export async function mergeArchived(archives, loose, looseNames) {
   const byId = new Map();
-  for (const a of archives ?? []) for (const m of await gunzipJson(a.box)) byId.set(m.id, unpackMatch(m));
-  for (const m of loose) byId.set(m.id, unpackMatch(m));
+  for (const a of archives ?? []) {
+    const { names, matches } = archiveContent(await gunzipJson(a.box));
+    for (const m of matches) byId.set(m.id, unpackMatch(m, names));
+  }
+  for (const m of loose) byId.set(m.id, unpackMatch(m, looseNames));
   return [...byId.values()];
 }
 // Saca de los archivos los partidos borrados. Devuelve solo los archivos que cambiaron (con ids vacíos si hay que borrarlos).
@@ -146,8 +201,9 @@ export async function rewriteArchives(archives, deletedIds) {
   const out = [];
   for (const a of archives ?? []) {
     if (!a.ids.some((id) => gone.has(id))) continue;
-    const kept = (await gunzipJson(a.box)).filter((m) => !gone.has(m.id));
-    out.push({ id: a.id, ids: kept.map((m) => m.id), box: await gzipJson(kept) });
+    const { names, matches } = archiveContent(await gunzipJson(a.box));
+    const kept = matches.filter((m) => !gone.has(m.id));
+    out.push({ id: a.id, ids: kept.map((m) => m.id), box: await gzipJson(names ? { names, matches: kept } : kept) });
   }
   return out;
 }

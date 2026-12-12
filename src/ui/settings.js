@@ -13,7 +13,7 @@ import { APP_NAME, APP_VERSION } from '../core/constants.js';
 import { MARKET_LEVELS, marketLevel } from '../core/transferMarket.js';
 
 const KEY = 'tuligaza-settings-v1';
-const DEFAULTS = { sound: true, volume: 60, hover: false, motion: 'auto', statistics: 'dynamic', teamCards: 'original' };
+const DEFAULTS = { sound: true, volume: 60, hover: false, motion: 'auto', statistics: 'dynamic', teamCards: 'original', performance: false };
 
 function load() {
   try {
@@ -29,6 +29,7 @@ export const settings = load();
 
 // 'full' | 'reduced' | 'off', resolviendo la opción automática con la preferencia del sistema.
 export function motion() {
+  if (settings.performance) return 'off';
   if (settings.motion === 'auto') {
     const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     return reduce ? 'reduced' : 'full';
@@ -40,7 +41,10 @@ export function applySettings() {
   sfx.configure({ enabled: settings.sound, volume: settings.volume / 100, hover: settings.hover });
   document.documentElement.dataset.motion = motion();
   document.documentElement.dataset.teamCards = settings.teamCards;
+  document.documentElement.dataset.perf = settings.performance ? 'on' : 'off';
 }
+// Modo rendimiento: para celulares o compus lentas. Solo cambia cómo se ve y cada cuánto se redibuja, nunca los partidos.
+export const performanceMode = () => !!settings.performance;
 
 function persist() {
   try {
@@ -99,6 +103,10 @@ function screenTab() {
   volume.addEventListener('input', () => { settings.volume = Number(volume.value); volumeOut.textContent = `${settings.volume}%`; persist(); });
   volume.addEventListener('change', () => sfx.play('success'));
   const hoverToggle = toggle('Sonido al pasar el cursor', settings.hover, (value) => { settings.hover = value; persist(); sfx.play(value ? 'on' : 'off'); });
+  const motionSelect = select('Animaciones', [['auto', 'Automáticas'], ['full', 'Completas'], ['reduced', 'Reducidas'], ['off', 'Sin animaciones']], settings.motion, (v) => { settings.motion = v; persist(); });
+  // Con el modo rendimiento las animaciones van apagadas sí o sí.
+  function syncMotion() { motionSelect.disabled = settings.performance; motionSelect.title = settings.performance ? 'Apagadas por el modo rendimiento' : ''; }
+  syncMotion();
   function sync() { volume.disabled = !settings.sound; hoverToggle.disabled = !settings.sound; }
   sync();
   return [
@@ -107,9 +115,12 @@ function screenTab() {
       option('Volumen', null, h('div', { class: 'range-row' }, volume, volumeOut)),
       option('Sonido al pasar el cursor', 'Un toquecito al pasar por los botones.', hoverToggle),
       h('button', { class: 'btn btn-small set-try', type: 'button', onclick: () => sfx.play('achievement') }, icon('volume', 16), 'Probar sonido')),
+    group('Rendimiento',
+      option('Modo rendimiento', 'Para celulares o compus lentas: apaga las animaciones, los desenfoques y las sombras pesadas, y al simular el año juega varias fechas de corrido antes de redibujar la pantalla. No cambia nada de los partidos.',
+        toggle('Modo rendimiento', settings.performance, (value) => { settings.performance = value; persist(); syncMotion(); }))),
     group('Pantalla',
       option('Animaciones', 'Reducidas quita los efectos grandes y en movimiento. Sin animaciones los apaga del todo.',
-        select('Animaciones', [['auto', 'Automáticas'], ['full', 'Completas'], ['reduced', 'Reducidas'], ['off', 'Sin animaciones']], settings.motion, (v) => { settings.motion = v; persist(); })),
+        motionSelect),
       option('Estadísticas', 'Dinámico muestra las vistas con gráficos y tarjetas; compacto, las tablas de siempre.',
         select('Modo de estadísticas', [['dynamic', 'Dinámico'], ['compact', 'Compacto']], settings.statistics, (v) => { settings.statistics = v; persist(); app.refresh(); })),
       option('Tarjetas en celulares', 'Compacto achica las tarjetas en pantallas chicas.',

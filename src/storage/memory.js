@@ -1,5 +1,5 @@
 import { STORES } from '../core/state.js';
-import { packMatch, unpackMatch, gzipJson, gunzipJson, mergeArchived, rewriteArchives } from './compact.js';
+import { packMatch, gzipJson, gunzipJson, mergeArchived, rewriteArchives, archiveBox } from './compact.js';
 
 const clone = (v) => structuredClone(v);
 
@@ -35,7 +35,7 @@ export class MemoryBackend {
     const out = { meta: clone(u.meta) };
     for (const s of STORES) out[s] = [...u.stores[s].values()].map(clone);
     const legacyMatches = out.matches.filter((m) => m.report && !m.report.$pk).length;
-    out.matches = await mergeArchived([...(u.archives?.values() ?? [])], out.matches);
+    out.matches = await mergeArchived([...(u.archives?.values() ?? [])], out.matches, clone(u.names ?? {}));
     Object.defineProperty(out, 'legacyMatches', { value: legacyMatches, enumerable: false });
     return out;
   }
@@ -49,8 +49,9 @@ export class MemoryBackend {
     u.archives ??= new Map();
     for (const a of await rewriteArchives([...u.archives.values()], changes.del?.matches ?? [])) a.ids.length ? u.archives.set(a.id, a) : u.archives.delete(a.id);
     if (changes.meta) u.meta = clone(changes.meta);
+    u.names ??= {};
     for (const s of STORES) {
-      for (const rec of changes.put[s] || []) u.stores[s].set(rec.id, clone(s === 'matches' ? packMatch(rec) : rec));
+      for (const rec of changes.put[s] || []) u.stores[s].set(rec.id, clone(s === 'matches' ? packMatch(rec, u.names) : rec));
       for (const rid of changes.del[s] || []) u.stores[s].delete(rid);
     }
   }
@@ -66,7 +67,7 @@ export class MemoryBackend {
     if (!u || !items.length) return;
     u.archives ??= new Map();
     for (const { seasonId, matches } of items) {
-      u.archives.set(seasonId, { id: seasonId, ids: matches.map((m) => m.id), box: await gzipJson(matches.map(packMatch)) });
+      u.archives.set(seasonId, { id: seasonId, ids: matches.map((m) => m.id), box: await archiveBox(matches) });
       for (const m of matches) u.stores.matches.delete(m.id);
     }
   }

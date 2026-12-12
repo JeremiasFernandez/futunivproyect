@@ -3602,3 +3602,12 @@ main > p.muted + .section-title { margin-top: 18px; }
 .rumor-chevrons.lv-4 polyline { stroke: var(--yellow); filter: drop-shadow(0 0 3px rgba(255, 201, 40, .7)); }
 .market-tabs { margin: 0 0 14px; }
 .rumor-swatch-arrows { width: 44px; height: 14px; }
+
+/* ---------- Modo rendimiento (Configuración → Pantalla y sonido) ----------
+   Saca lo que más le cuesta dibujar a un celular: desenfoques de fondo, filtros, sombras y efectos decorativos.
+   Las animaciones ya van apagadas (data-motion='off'). */
+[data-perf='on'] *, [data-perf='on'] *::before, [data-perf='on'] *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; text-shadow: none !important; }
+[data-perf='on'] .beam, [data-perf='on'] .crest-halo::before, [data-perf='on'] .pcard.is-elite::after { display: none !important; }
+[data-perf='on'] .hud { background: #070d26; }
+[data-perf='on'] .modal-backdrop { background: rgba(3, 6, 18, 0.86); }
+[data-perf='on'] .newgame, [data-perf='on'] .start-panel { background: #0a1233; }

@@ -59,15 +59,37 @@ function absorbLog(state,idx,log) {
     Number(log.outcome==='loss')*2+Number(p.streak>=3);
 }
 
+// Lo que de cada club importa para los clásicos, para comparar sin armar textos.
+function shapeOf(state) {
+  const out=[];
+  for (const t of state.teams.values()) out.push(t.id,!!t.archived,t.principalId??null,(t.historicRivalIds??[]).join(','));
+  return out;
+}
+function sameShape(state,shape) {
+  if (shape.length!==state.teams.size*4) return false;
+  let i=0;
+  for (const t of state.teams.values()) {
+    if (shape[i]!==t.id || shape[i+1]!==!!t.archived || shape[i+2]!==(t.principalId??null)) return false;
+    const r=t.historicRivalIds;
+    if (r?.length ? shape[i+3]!==r.join(',') : shape[i+3]!=='') return false;
+    i+=4;
+  }
+  return true;
+}
+
 // Historial de cada cruce y los dos clásicos secundarios de cada club.
 // Es incremental: solo procesa los partidos nuevos del índice histórico. Si el índice se reconstruyó, arranca de cero.
 export function rivalryIndex(state) {
   const cached=cache.get(state);
   if (cached?.version===state.version) return cached;
   const history=historyIndex(state);
-  let teamsPrint='';
-  for (const t of state.teams.values()) teamsPrint+=t.id+(t.archived?'x':'')+(t.principalId??'')+(t.historicRivalIds??[]).join(',')+';';
-  if (cached?.built===history.built && cached.rev===history.rev && cached.teamsPrint===teamsPrint) { cached.version=state.version; return cached; }
+  // La huella de los clásicos cargados solo se rearma si algún club cambió algo que la afecta (los clubes se
+  // escriben en cada partido por el ELO o los hinchas: antes se armaba el texto en cada consulta).
+  const tv=state.storeVer?.teams ?? -1;
+  let teamsPrint=cached && cached.teamsVer===tv && tv>=0 ? cached.teamsPrint : '';
+  if (!teamsPrint && cached?.teamsShape && sameShape(state,cached.teamsShape)) teamsPrint=cached.teamsPrint;
+  if (!teamsPrint) for (const t of state.teams.values()) teamsPrint+=t.id+(t.archived?'x':'')+(t.principalId??'')+(t.historicRivalIds??[]).join(',')+';';
+  if (cached?.built===history.built && cached.rev===history.rev && cached.teamsPrint===teamsPrint) { cached.version=state.version; cached.teamsVer=tv; return cached; }
   const idx=cached?.built===history.built ? cached
     : {done:0,histories:new Map(),played:new Map(),seasonsOf:new Map(),teamsOf:new Map(),shared:new Map(),auto:new Map(),dirty:new Set()};
   for (; idx.done<history.matches.length; idx.done++) for (const log of history.matches[idx.done].teams) absorbLog(state,idx,log);
@@ -95,7 +117,7 @@ export function rivalryIndex(state) {
     });
     secondaries.set(team.id,[...new Set([...fixed,...(secondaries.get(team.id) || [])])]);
   }
-  Object.assign(idx,{version:state.version,built:history.built,rev:history.rev,teamsPrint,secondaries});
+  Object.assign(idx,{version:state.version,built:history.built,rev:history.rev,teamsPrint,teamsVer:tv,teamsShape:shapeOf(state),secondaries});
   cache.set(state,idx);
   return idx;
 }

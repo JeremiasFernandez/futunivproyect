@@ -7,6 +7,7 @@ import { crest } from './components.js';
 import { compEmblem } from './compParts.js';
 import { suspendBulletins } from './pressDesk.js';
 import { divisionsPanel } from './divisionsPanel.js';
+import { performanceMode } from './settings.js';
 import { activeCompetitions, currentMatchday } from '../core/compQueries.js';
 import { seasonTitles } from '../core/titles.js';
 import { ruleText, startNewYear, yearStatus, yearSummary } from '../core/calendar.js';
@@ -60,13 +61,22 @@ async function playDates(session, toEnd) {
   try {
     await app.refresh();
     do {
-      last = await session.run((s) => playYearDate(s));
-      if (last.played) dates++;
+      // En modo rendimiento se juegan varias fechas de corrido (hasta ~¼ de segundo) antes de redibujar y guardar.
+      const batch = toEnd && performanceMode();
+      last = await session.run((s) => {
+        const t0 = performance.now();
+        let r;
+        do {
+          r = playYearDate(s);
+          if (r.played) dates++;
+        } while (batch && r.played && !r.status.done && r.status.playable && performance.now() - t0 < 250);
+        return r;
+      });
       run.text = toEnd ? `Simulando el Año ${last.status.year}… ${dates} ${dates === 1 ? 'fecha jugada' : 'fechas jugadas'}` : '';
       if (app.session !== session || location.hash !== hash) break;
       await app.refresh();
       if (!toEnd || (!last.played && !last.started.length) || last.status.done || !last.status.playable) break;
-      await new Promise((r) => setTimeout(r, STEP_PAUSE_MS));
+      await new Promise((r) => setTimeout(r, performanceMode() ? 0 : STEP_PAUSE_MS));
     } while (!run.stop);
     if (last && !last.played && !last.started.length && !last.status.done) toast('No hay fechas para jugar: revisá las competiciones frenadas.', 'info');
     for (const b of last?.blocked ?? []) toast(`${compName(session.state, b.compId ?? session.state.seasons.get(b.seasonId)?.competitionId)}: ${b.message}`, 'error');

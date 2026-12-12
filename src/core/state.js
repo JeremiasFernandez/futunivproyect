@@ -23,6 +23,12 @@ export class UniverseState {
   constructor(meta, data = {}) {
     this.meta = meta;
     this.version = 0;
+    // Cuántas veces se escribió cada tipo de dato: los cachés que dependen solo de partidos (o de personas)
+    // pueden saber si algo cambió sin recorrer todo.
+    this.storeVer = {};
+    // Registro de los partidos escritos (en orden) y cuántos se borraron: el índice histórico lee solo lo nuevo.
+    this.matchLog = [];
+    this.matchRemoved = 0;
     this._idx = null;
     this._idxVersion = -1;
     this._stintTouched = new Set();
@@ -55,6 +61,8 @@ export class UniverseState {
     this[store].set(rec.id, rec);
     this._dirtyPut[store].set(rec.id, rec);
     this._dirtyDel[store].delete(rec.id);
+    this.storeVer[store] = (this.storeVer[store] ?? 0) + 1;
+    if (store === 'matches') this.matchLog.push(rec.id);
     this.version++;
     return rec;
   }
@@ -64,6 +72,8 @@ export class UniverseState {
     this[store].delete(id);
     this._dirtyPut[store].delete(id);
     this._dirtyDel[store].add(id);
+    this.storeVer[store] = (this.storeVer[store] ?? 0) + 1;
+    if (store === 'matches') this.matchRemoved++;
     this.version++;
   }
 
@@ -94,7 +104,7 @@ export class UniverseState {
   // de fecha o se dio de alta o baja: actualizar el contrato de un DT no obliga a reconstruir todo.
   index() {
     if (this._idx && this._idxVersion === this.version) return this._idx;
-    if (this._idx && [...this._stintTouched].every((id) => this.stints.has(id) && this._idxSig.get(id) === stintSig(this.stints.get(id)))) {
+    if (this._idx && this._stintTouched.size <= 64 && this._patchIndex()) {
       this._stintTouched.clear();
       this._idxVersion = this.version;
       return this._idx;
@@ -118,5 +128,47 @@ export class UniverseState {
     this._idx = { stintsByPerson, activeByPerson, activeByTeam };
     this._idxVersion = this.version;
     return this._idx;
+  }
+
+  // Actualiza el índice solo con los stints que cambiaron (un pase, un contrato que termina), en vez de recorrer
+  // todos los de la historia. Las listas no se modifican: se reemplazan por copias, así quien esté recorriendo una
+  // no ve cambios a mitad de camino. Devuelve false si algo no cuadra y conviene reconstruir de cero.
+  _patchIndex() {
+    const { stintsByPerson, activeByPerson, activeByTeam } = this._idx;
+    for (const id of this._stintTouched) {
+      const cur = this.stints.get(id);
+      const sig = cur ? stintSig(cur) : undefined;
+      const oldSig = this._idxSig.get(id);
+      if (sig === oldSig) continue;
+      if (oldSig !== undefined) {
+        const [personId, teamId, , toSeq] = oldSig.split('|');
+        const list = stintsByPerson.get(personId);
+        if (!list || !list.some((x) => x.id === id)) return false;
+        const rest = list.filter((x) => x.id !== id);
+        if (rest.length) stintsByPerson.set(personId, rest); else stintsByPerson.delete(personId);
+        if (toSeq === '') {
+          const team = activeByTeam.get(teamId);
+          const at = team ? team.indexOf(personId) : -1;
+          if (at < 0) return false;
+          const left = team.slice(0, at).concat(team.slice(at + 1));
+          if (left.length) activeByTeam.set(teamId, left); else activeByTeam.delete(teamId);
+          if (activeByPerson.get(personId)?.id === id) {
+            const other = rest.filter((x) => x.toSeq == null).at(-1);
+            if (other) activeByPerson.set(personId, other); else activeByPerson.delete(personId);
+          }
+        }
+        this._idxSig.delete(id);
+      }
+      if (cur) {
+        this._idxSig.set(id, sig);
+        const list = stintsByPerson.get(cur.personId) ?? [];
+        stintsByPerson.set(cur.personId, [...list, cur].sort((a, b) => a.fromSeq - b.fromSeq));
+        if (cur.toSeq == null) {
+          activeByPerson.set(cur.personId, cur);
+          activeByTeam.set(cur.teamId, [...(activeByTeam.get(cur.teamId) ?? []), cur.personId]);
+        }
+      }
+    }
+    return true;
   }
 }

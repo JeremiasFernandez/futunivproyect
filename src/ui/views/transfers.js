@@ -14,6 +14,7 @@ import { isPlayerRole, ROLES } from '../../core/constants.js';
 const KIND_TEXT = { transfer: 'Transferencia', signing: 'Fichaje', release: 'Baja', loan: 'Préstamo', loanEnd: 'Vuelta de préstamo' };
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const FREE = '__free__';
+const PAGE = 40; // la lista y el historial se dibujan de a 40 (con cientos de jugadores, dibujar todo tarda segundos en un celular)
 
 // Mercado de pases: elegís la figurita, elegís el destino y cerrás el trato.
 export function transfersView() {
@@ -35,6 +36,7 @@ export function transfersView() {
     return sel.player ? teamOf(state, sel.player) : null;
   }
 
+  let shown = PAGE;
   function drawPlayers() {
     const q = norm(filter.value.trim());
     const groups = new Map();
@@ -46,20 +48,31 @@ export function transfersView() {
     }
     replace(playerList);
     const order = [...teams.map((t) => t.id), FREE];
-    let any = false;
+    let left = shown, total = 0;
+    for (const key of order) total += groups.get(key)?.length ?? 0;
     for (const key of order) {
       const list = groups.get(key);
-      if (!list) continue;
-      any = true;
+      if (!list || left <= 0) continue;
+      const part = list.sort((a, b) => a.name.localeCompare(b.name, 'es')).slice(0, left);
+      left -= part.length;
       playerList.append(
         h('h3', { class: 'pick-group' }, key === FREE ? 'Agentes libres' : state.teams.get(key).name),
-        ...list.sort((a, b) => a.name.localeCompare(b.name, 'es')).map((p) =>
-          h('button', { class: `pick pick-player ${posClass(p.role)}`, type: 'button', 'aria-pressed': sel.player === p.id, onclick: () => { sel.player = p.id; sel.dest = undefined; drawPlayers(); drawDest(); drawDeal(); } },
+        ...part.map((p) =>
+          h('button', { class: `pick pick-player ${posClass(p.role)}`, type: 'button', 'data-id': p.id, 'aria-pressed': String(sel.player === p.id), onclick: () => pickPlayer(p.id) },
             avatar(state, p, 'md'), h('span', { class: 'pick-text' }, h('strong', null, p.name), h('small', null, ROLES[p.role].label)), mediaBadge(mediaOf(state,p))),
         ),
       );
     }
-    if (!any) playerList.append(h('p', { class: 'muted pick-empty' }, 'Ningún jugador coincide.'));
+    if (!total) playerList.append(h('p', { class: 'muted pick-empty' }, 'Ningún jugador coincide.'));
+    else if (total > shown) playerList.append(h('button', { type: 'button', class: 'btn btn-small pick-more', onclick: () => { shown += PAGE * 2; drawPlayers(); } },
+      `Ver más (${total - shown})`), h('p', { class: 'muted small pick-empty' }, 'O buscalo por nombre.'));
+  }
+
+  // Elegir no redibuja la lista entera: solo marca el botón.
+  function pickPlayer(id) {
+    sel.player = id; sel.dest = undefined;
+    for (const b of playerList.querySelectorAll('.pick-player')) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+    drawDest(); drawDeal();
   }
 
   function drawDest() {
@@ -101,18 +114,29 @@ export function transfersView() {
     await moveWithChecks(sel.player, sel.dest === FREE ? null : sel.dest);
   }
 
-  filter.addEventListener('input', drawPlayers);
+  filter.addEventListener('input', () => { shown = PAGE; drawPlayers(); });
   drawPlayers();
   drawDest();
   drawDeal();
 
   const xs = allTransfers(state);
+  const row = (x) => h('li', null, h('span', { class: `chip chip-${x.kind}` }, KIND_TEXT[x.kind]), personLink(state, x.personId), h('span', { class: 'muted small' }, ROLES[x.role].label), h('span', { class: 'move-route' }, teamLink(state, x.fromTeamId), h('span', { class: 'muted' }, ' → '), teamLink(state, x.toTeamId)), x.fee ? h('strong', { class: 'move-fee' }, money(x.fee)) : null);
+  const rows = h('ul', { class: 'list list-rows' });
+  let histShown = 0;
+  const moreHist = h('button', { type: 'button', class: 'btn btn-small', onclick: () => moreRows() });
+  function moreRows() {
+    rows.append(...xs.slice(histShown, histShown + PAGE).map(row));
+    histShown = Math.min(xs.length, histShown + PAGE);
+    moreHist.textContent = `Ver ${Math.min(PAGE, xs.length - histShown)} más (quedan ${xs.length - histShown})`;
+    moreHist.hidden = histShown >= xs.length;
+  }
+  if (xs.length) moreRows();
   const history = h(
     'section',
     { class: 'panel' },
     h('h2', null, `Historial de movimientos (${xs.length})`),
     xs.length
-      ? h('ul', { class: 'list list-rows' }, xs.map((x) => h('li', null, h('span', { class: `chip chip-${x.kind}` }, KIND_TEXT[x.kind]), personLink(state, x.personId), h('span', { class: 'muted small' }, ROLES[x.role].label), h('span', { class: 'move-route' }, teamLink(state, x.fromTeamId), h('span', { class: 'muted' }, ' → '), teamLink(state, x.toTeamId)), x.fee ? h('strong', { class: 'move-fee' }, money(x.fee)) : null)))
+      ? [rows, h('div', { class: 'more-row' }, moreHist)]
       : emptyState('Sin movimientos todavía', 'Las transferencias, fichajes y bajas quedan registradas acá, con el jugador siempre en su mismo perfil.', null, 'transfer'),
   );
 

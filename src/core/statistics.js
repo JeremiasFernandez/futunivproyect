@@ -12,14 +12,6 @@ const numeric = (v) => Number.isFinite(v);
 const mean = (sum, count) => count ? sum / count : null;
 const countsFor = { win: 'won', draw: 'drawn', loss: 'lost' };
 
-// Huella de los resultados: los marcadores no se editan una vez cargados, así que alcanza con
-// contar partidos jugados y sumar su orden. Evita rehacer el índice cada vez que se guarda cualquier cosa.
-function resultsPrint(state) {
-  let n = 0, sum = 0;
-  for (const m of state.matches.values()) if (m.result) { n++; sum += m.playedSeq ?? m.report?.seq ?? 0; }
-  return `${n}|${sum}|${state.matches.size}|${state.seasons.size}`;
-}
-
 // Suma un partido al índice (equipos, jugadores, temporada). El orden de llegada es el orden cronológico.
 function addEntry(index, entry) {
   const { match, season } = entry;
@@ -70,34 +62,43 @@ const seqOf = (match, season) => match.playedSeq ?? match.report?.seq ?? season.
 const byOrder = (a, b) => a.seq - b.seq || a.match.matchday - b.match.matchday || a.match.id.localeCompare(b.match.id);
 
 // Índice de toda la historia: cada partido jugado, por equipo, por jugador y por temporada.
-// Es incremental: cuando solo se agregaron partidos nuevos (lo normal al simular), se suman al final
-// en vez de rehacer todo. Si algo se borró o cambió de orden, se reconstruye de cero.
+// Es incremental: la partida anota cada partido que se escribe (state.matchLog), así que el índice lee solo los
+// nuevos en vez de recorrer toda la historia (con muchos años eso se volvía cada vez más lento). Si se borró un
+// partido o una temporada, si un partido ya indexado cambió de orden o si llega uno más viejo que el último, se
+// reconstruye de cero.
 // `rev` cambia cada vez que el índice crece, para que otros cachés sepan que hay partidos nuevos.
 export function historyIndex(state) {
   const cached = indexed.get(state);
   if (cached?.version === state.version) return cached;
-  const print = resultsPrint(state);
-  if (cached?.print === print) { cached.version = state.version; return cached; }
-  if (cached) {
+  const log = state.matchLog;
+  if (cached && log && cached.removed === state.matchRemoved && cached.seasons === state.seasons.size && cached.logAt <= log.length) {
+    if (cached.logAt === log.length) { cached.version = state.version; return cached; }
     const fresh = [];
-    let count = 0;
-    for (const match of state.matches.values()) {
-      const season = state.seasons.get(match.seasonId);
-      if (!match.result || !season) continue;
-      count++;
-      if (!cached.byMatch.has(match.id)) fresh.push({ match, season, seq: seqOf(match, season) });
+    const seen = new Set();
+    let ok = true;
+    for (let i = cached.logAt; i < log.length && ok; i++) {
+      const id = log[i];
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const match = state.matches.get(id);
+      const season = match && state.seasons.get(match.seasonId);
+      const old = cached.byMatch.get(id);
+      if (old) { ok = !!(match?.result && season) && old.seq === seqOf(match, season); continue; } // ya estaba: igual que antes
+      if (!match?.result || !season) continue;
+      fresh.push({ match, season, seq: seqOf(match, season) });
     }
     const lastSeq = cached.matches.at(-1)?.seq ?? -Infinity;
-    if (count === cached.matches.length + fresh.length && fresh.every((e) => e.seq > lastSeq)) {
+    if (ok && fresh.every((e) => e.seq > lastSeq)) {
       fresh.sort(byOrder);
       for (const entry of fresh) addEntry(cached, entry);
-      cached.print = print;
+      cached.logAt = log.length;
       cached.version = state.version;
-      cached.rev++;
+      if (fresh.length) cached.rev++;
       return cached;
     }
   }
-  const index = { version: state.version, print, rev: (cached?.rev ?? 0) + 1, built: (cached?.built ?? 0) + 1,
+  const index = { version: state.version, rev: (cached?.rev ?? 0) + 1, built: (cached?.built ?? 0) + 1,
+    logAt: log?.length ?? 0, removed: state.matchRemoved, seasons: state.seasons.size,
     matches: [], byTeam: new Map(), byPlayer: new Map(), bySeason: new Map(), byMatch: new Map() };
   const entries = [];
   for (const match of state.matches.values()) {

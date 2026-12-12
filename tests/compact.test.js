@@ -66,7 +66,7 @@ test('Un universo guardado en el formato viejo se convierte al abrirlo, con back
   const { session, library, backend, s } = await played();
   await session.close();
   const u = backend.universes.get(s.meta.id);
-  for (const [id, m] of u.stores.matches) u.stores.matches.set(id, unpackMatch(m)); // como estaba antes de esta versión
+  for (const [id, m] of u.stores.matches) u.stores.matches.set(id, unpackMatch(m, u.names)); // como estaba antes de esta versión
   const reports = [...s.matches.values()].filter((m) => m.report).map((m) => JSON.parse(JSON.stringify(m.report)));
   const before = (await backend.listBackups()).length;
   const reopened = await library.open(s.meta.id);
@@ -98,9 +98,9 @@ async function seasons(n) {
 test('Las temporadas viejas se archivan comprimidas y al cargar están todos los partidos, idénticos', async () => {
   const { session, library, backend, s, list } = await seasons(4);
   const archived = await backend.listArchives(s.meta.id);
-  assert.deepEqual(archived.sort(), [list[0].id, list[1].id].sort(), 'se archivan todas menos las 2 últimas');
+  assert.deepEqual(archived.sort(), [list[0].id, list[1].id, list[2].id].sort(), 'se archivan todas menos la última');
   const loose = [...backend.universes.get(s.meta.id).stores.matches.values()];
-  assert.ok(loose.every((m) => m.seasonId !== list[0].id && m.seasonId !== list[1].id), 'los partidos archivados ya no están sueltos');
+  assert.ok(loose.every((m) => m.seasonId === list[3].id), 'los partidos archivados ya no están sueltos');
   const loaded = await backend.loadUniverse(s.meta.id);
   assert.equal(loaded.matches.length, s.matches.size);
   for (const m of loaded.matches) assert.deepStrictEqual(m, structuredClone(s.matches.get(m.id)));
@@ -138,5 +138,33 @@ test('Si quedan copias sueltas de una temporada archivada, se vuelven a compacta
   assert.ok(!backend.universes.get(s.meta.id).stores.matches.has(old.id), 'y se vuelve a archivar');
   const loaded = await backend.loadUniverse(s.meta.id);
   assert.equal(loaded.matches.find((m) => m.id === old.id).report.attendance, 777);
+  await session.close();
+});
+
+test('Nombres en diccionario: se cargan iguales aunque después se renombre o se borre a alguien', async () => {
+  const { session, backend, s } = await played();
+  const u = backend.universes.get(s.meta.id);
+  const stored = [...u.stores.matches.values()].filter((m) => m.report);
+  assert.ok(stored.every((m) => m.report.$pk === 3), 'los partidos sueltos usan el diccionario');
+  assert.ok(JSON.stringify(stored).length < JSON.stringify([...s.matches.values()].filter((m) => m.report).map((m) => packMatch(m))).length, 'pesa menos que sin diccionario');
+  const m = [...s.matches.values()].find((x) => x.report);
+  const player = m.report.sides[0].players[0];
+  const original = structuredClone(m);
+  // Alguien renombra al jugador y se vuelve a guardar el partido: el partido conserva el nombre de ese momento.
+  s.persons.get(player.id).name = 'Otro Nombre';
+  s.put('persons', s.persons.get(player.id));
+  const renamed = structuredClone(m);
+  renamed.report.sides[0].players[0].name = 'Nombre Nuevo En El Partido';
+  s.put('matches', renamed);
+  await session.flush();
+  const loaded = await backend.loadUniverse(s.meta.id);
+  const back = loaded.matches.find((x) => x.id === m.id);
+  assert.equal(back.report.sides[0].players[0].name, 'Nombre Nuevo En El Partido');
+  for (const x of loaded.matches) if (x.id !== m.id) assert.deepStrictEqual(x, structuredClone(s.matches.get(x.id)));
+  // Ida y vuelta con un diccionario propio, y un nombre raro (igual a la referencia) se guarda sin diccionario.
+  const dict = {};
+  assert.deepStrictEqual(unpackMatch(JSON.parse(JSON.stringify(packMatch(original, dict))), dict), JSON.parse(JSON.stringify(original)));
+  const odd = structuredClone(original); odd.report.sides[0].players[0].name = 1;
+  assert.deepStrictEqual(unpackMatch(packMatch(odd, {}), {}), odd);
   await session.close();
 });

@@ -48,23 +48,37 @@ export function rankMedia(rank, total) {
 }
 
 const pools = new WeakMap();
-// ELO de todos los jugadores activos (sin los de clubes de jugador único), de mayor a menor.
-function eloPool(state) {
-  const key = `${state.meta.seq}|${state.persons.size}|${state.teams.size}|${playerEloStamp()}`;
-  const hit = pools.get(state);
-  if (hit?.key === key) return hit.elos;
+// ELO de todos los jugadores activos (sin los de clubes de jugador único), de MENOR a MAYOR (Float64Array: se
+// ordena con el orden numérico nativo, mucho más rápido que con una función de comparación).
+// Se consulta cientos de miles de veces por año: el chequeo de "¿cambió algo?" compara números, sin armar textos.
+function eligibleElos(state) {
   const solo = new Set();
   for (const t of state.teams.values()) if (t.soloPlayerId && !t.archived) solo.add(t.soloPlayerId);
-  const elos = [];
-  for (const p of state.persons.values()) if (isPlayerRole(p.role) && !p.retired && !p.archived && !solo.has(p.id)) elos.push(p.elo ?? DEFAULT_ELO);
-  elos.sort((a, b) => b - a);
-  pools.set(state, { key, elos });
+  const out = [];
+  for (const p of state.persons.values()) if (isPlayerRole(p.role) && !p.retired && !p.archived && !solo.has(p.id)) out.push(p.elo ?? DEFAULT_ELO);
+  return out;
+}
+function eloPool(state) {
+  const seq = state.meta.seq, np = state.persons.size, nt = state.teams.size, stamp = playerEloStamp();
+  const hit = pools.get(state);
+  if (hit && hit.stamp === stamp && hit.np === np && hit.nt === nt) {
+    if (hit.seq === seq) return hit.elos;
+    // Solo avanzó el contador de eventos y ningún ELO cambió: si siguen siendo los mismos jugadores (alguien pudo
+    // retirarse o pasar a ser DT), no hace falta volver a ordenar.
+    const list = eligibleElos(state);
+    if (list.length === hit.elos.length) { hit.seq = seq; return hit.elos; }
+    const elos = Float64Array.from(list).sort();
+    pools.set(state, { seq, np, nt, stamp, elos });
+    return elos;
+  }
+  const elos = Float64Array.from(eligibleElos(state)).sort();
+  pools.set(state, { seq, np, nt, stamp, elos });
   return elos;
 }
-// Primer índice de la lista (de mayor a menor) cuyo valor cumple ok.
-function firstIndex(elos, ok) {
+// Cuántos valores de la lista (de menor a mayor) son menores que value (strict) o menores o iguales (!strict).
+function countBelow(elos, value, strict) {
   let lo = 0, hi = elos.length;
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (ok(elos[mid])) hi = mid; else lo = mid + 1; }
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (strict ? elos[mid] < value : elos[mid] <= value) lo = mid + 1; else hi = mid; }
   return lo;
 }
 // Media de un jugador con este ELO en el universo de hoy.
@@ -72,7 +86,8 @@ export function relativeMedia(state, elo, prestige = prestigeOf(state)) {
   const elos = eloPool(state);
   if (!elos.length) return playerMedia(elo, prestige);
   const value = elo ?? DEFAULT_ELO;
-  const higher = firstIndex(elos, (e) => e <= value), equal = firstIndex(elos, (e) => e < value) - higher;
+  const atMost = countBelow(elos, value, false), below = countBelow(elos, value, true);
+  const higher = elos.length - atMost, equal = atMost - below;
   const total = elos.length + (equal ? 0 : 1);
   return clamp(Math.round(rankMedia(higher + (equal + 1) / 2, total) * prestigeScale(prestige)), 1, 100);
 }

@@ -16,8 +16,9 @@ import { trimNews } from '../core/press.js';
 import { packData, unpackData } from './compact.js';
 import { seasonMatches } from '../core/compQueries.js';
 
-// Se archivan las temporadas terminadas que ya tienen al menos 2 ediciones más nuevas terminadas de la misma competición.
-export const KEEP_RECENT = 2;
+// Se archivan las temporadas terminadas que ya tienen al menos una edición más nueva terminada de la misma competición
+// (comprimidas se siguen viendo y editando igual: solo ocupan unas 4 veces menos).
+export const KEEP_RECENT = 1;
 
 function cleanUniverseName(name) {
   const n = String(name ?? '').trim().replace(/\s+/g, ' ');
