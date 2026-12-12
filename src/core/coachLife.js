@@ -6,6 +6,7 @@ import { activeStintOf, incompleteAfterLeaving } from './selectors.js';
 import { closeStint } from './stints.js';
 import { publish } from './press.js';
 import { titleImportance } from './importance.js';
+import { rollSpecial, withSpecial, tierOf, rarityOn } from './traitRarity.js';
 
 // ---------- DT vivos: perfil ----------
 // Cada DT tiene rasgos de nacimiento, edad, ánimo, un vínculo con cada hinchada (mucho más sensible a los
@@ -26,18 +27,30 @@ export const COACH_TRAITS = {
   hijoDelClub: { label: 'Hijo del club', emoji: '❤️', text: 'En su club de origen lo quieren desde el día uno y vuelve aunque sea chico.' },
   leal: { label: 'Leal', emoji: '🤝', text: 'Si lo quieren, renueva casi siempre.' },
   ambicioso: { label: 'Ambicioso', emoji: '🚀', text: 'Quiere dirigir un grande: en un club chico no renueva fácil y se va si lo llaman.' },
+  amarrete: { label: 'Amarrete', emoji: '🧱', text: 'Prefiere un 0 a 0 a un 3 a 3: sus partidos tienen menos goles.' },
+  kamikaze: { label: 'Kamikaze', emoji: '⚡', text: 'Todos al ataque: sus partidos tienen muchos más goles, a favor y en contra.' },
+  tirano: { label: 'Tirano', emoji: '👹', text: 'Exige al máximo: el plantel rinde más, pero el ánimo de los jugadores baja.' },
+  tribunero: { label: 'Tribunero', emoji: '📢', text: 'Sabe hablarle a la tribuna: la hinchada se encariña rápido con él.' },
+  zorroViejo: { label: 'Zorro viejo', emoji: '🦊', text: 'Cuanto más grande, mejor dirige.' },
+  // Especiales (solo por la tirada de rareza, traitRarity.js).
+  bombero: { tier: 'raro', label: 'Bombero', emoji: '🚒', text: 'Apaga incendios: en sus primeros partidos en un club nuevo, el equipo se agranda.' },
+  milagrero: { tier: 'raro', label: 'Milagrero', emoji: '🎩', text: 'Después de tres derrotas seguidas saca un conejo de la galera.' },
+  brujo: { tier: 'extraordinario', label: 'Brujo', emoji: '🔮', text: 'Algo les hace: los jugadores rivales rinden menos contra su equipo.' },
+  alquimista: { tier: 'legendario', label: 'Alquimista', emoji: '🧪', text: 'Convierte cualquier cosa en oro: sus jugadores suben de nivel el doble de rápido.' },
 };
-export const COACH_TRAIT_CLASHES = [['leal', 'mercenario'], ['leal', 'ambicioso'], ['hijoDelClub', 'mercenario'], ['paciente', 'sanguineo']];
+export const COACH_TRAIT_CLASHES = [['leal', 'mercenario'], ['leal', 'ambicioso'], ['hijoDelClub', 'mercenario'], ['paciente', 'sanguineo'], ['amarrete', 'kamikaze'], ['tirano', 'motivador']];
+const NORMAL_COACH_TRAITS = Object.keys(COACH_TRAITS).filter((k) => tierOf(COACH_TRAITS[k]) === 'normal');
+const CLASSIC_COACH_TRAITS = NORMAL_COACH_TRAITS.slice(0, NORMAL_COACH_TRAITS.indexOf('amarrete'));
 const MERCENARY_CAP = 89; // justo debajo de "Amado" (BOND_LEVELS[5]; se escribe fijo por el import circular)
 const REST_MOOD = 58;
 const GAME_MARKS = [50, 100, 200, 300, 400, 500, 750, 1000];
 const WIN_MARKS = [50, 100, 200, 300, 500];
 
-function birthTraits(seed, id) {
+function birthTraits(seed, id, pool = NORMAL_COACH_TRAITS) {
   const rng = createRng(`${seed}|${id}|rasgos-dt`);
   const count = rng.next() < 0.3 ? 1 : 2;
   const out = [];
-  for (const key of rng.shuffle(Object.keys(COACH_TRAITS))) {
+  for (const key of rng.shuffle(pool)) {
     if (out.length >= count) break;
     if (COACH_TRAIT_CLASHES.some(([a, b]) => (a === key && out.includes(b)) || (b === key && out.includes(a)))) continue;
     out.push(key);
@@ -50,10 +63,18 @@ export function coachLifeOf(state, person) {
   if (person.coachLife?.v === 1) return person.coachLife;
   const rng = createRng(`${state.meta.seed}|${person.id}|edad-dt`);
   person.coachLife = {
-    v: 1, traits: birthTraits(state.meta.seed, person.id), age: 36 + Math.floor(((rng.next() + rng.next()) / 2) * 27),
+    v: 1, sr: 1, traits: withSpecial(birthTraits(state.meta.seed, person.id, rarityOn(state) ? NORMAL_COACH_TRAITS : CLASSIC_COACH_TRAITS), rarityOn(state) ? rollSpecial(`${state.meta.seed}|${person.id}|dt`, COACH_TRAITS) : null, COACH_TRAIT_CLASHES), age: 36 + Math.floor(((rng.next() + rng.next()) / 2) * 27),
     mood: REST_MOOD, bonds: {}, milestones: [], players: {}, vs: {}, played: 0, won: 0, titles: 0, lastSeq: -1, agedSeq: -1,
   };
   return person.coachLife;
+}
+// Universos de antes de las rarezas: el DT que ya tenía perfil tira una vez. Devuelve true si hay que guardarlo.
+export function rollCoachRarity(state, person) {
+  const life = person.coachLife;
+  if (!life || life.v !== 1 || life.sr || !rarityOn(state)) return false;
+  life.traits = withSpecial(life.traits, rollSpecial(`${state.meta.seed}|${person.id}|dt`, COACH_TRAITS), COACH_TRAIT_CLASHES);
+  life.sr = 1;
+  return true;
 }
 export const coachTrait = (state, person, trait) => !!person && isCoach(person) && coachLifeOf(state, person).traits.includes(trait);
 
@@ -80,7 +101,7 @@ function startingBond(state, person, life, teamId) {
 export function moveCoachBond(state, person, teamId, delta, seq, { live = true, matchId = null } = {}) {
   const life = coachLifeOf(state, person);
   const before = life.bonds[teamId] ?? startingBond(state, person, life, teamId);
-  let after = before + delta;
+  let after = before + (delta > 0 && life.traits.includes('tribunero') ? delta * 1.5 : delta);
   if (life.traits.includes('mercenario')) after = Math.min(after, Math.max(before, MERCENARY_CAP));
   after = round1(clamp(after, -200, 400));
   life.bonds[teamId] = after;
@@ -117,6 +138,9 @@ function absorb(state, person, log, live) {
   const ref = { seq, teamId, matchId: match.id };
   if (life.played === 0) life.milestones.unshift({ ...ref, kind: 'debut', text: `Debutó como DT con ${club} ante ${rival}` });
   life.played++;
+  // Para el Bombero (partidos en el club actual) y el Milagrero (derrotas seguidas).
+  life.club = life.club?.teamId === teamId ? { teamId, games: life.club.games + 1 } : { teamId, games: 1 };
+  life.lossStreak = outcome === 'L' ? (life.lossStreak ?? 0) + 1 : 0;
   if (outcome === 'W') {
     life.won++;
     if (life.won === 1) life.milestones.unshift({ ...ref, kind: 'win', text: `Primera victoria como DT, ante ${rival}` });
@@ -179,6 +203,15 @@ export function coachLivesAfterMatch(state, match, season) {
     const outcome = absorb(state, person, { match, teamId: side.teamId, opponentId: other.teamId, gf, ga, players: side.players,
       oppCoachId: other.coach?.id ?? null, big, derby, style: side.style, hotSeat: !!state.stints.get(side.coach.stintId)?.contract?.hotSeat }, true);
     state.put('persons', person);
+    // Tirano: el vestuario lo sufre.
+    if (person.coachLife.traits.includes('tirano')) {
+      for (const id of side.players) {
+        const p = state.persons.get(id);
+        if (!p || !isPlayerRole(p.role)) continue;
+        shiftMood(lifeOf(state, p), -1.5, match.playedSeq ?? 0, null);
+        state.put('persons', p);
+      }
+    }
     // Motivador: sus jugadores festejan más.
     if (outcome === 'W' && person.coachLife.traits.includes('motivador')) {
       for (const id of side.players) {

@@ -64,6 +64,7 @@ export function playerValue(state, player, { team, prestige = prestigeOf(state) 
   if (traits.includes('botinero') && (life?.goals ?? 0) >= 10) value *= 1.1;
   if (traits.includes('vendeHumo')) value *= 1.15;
   if (traits.includes('calenton')) value *= 0.9;
+  if (traits.includes('facha')) value *= 1.15;
   const injury = life?.injury;
   if (injury?.remaining > 0) value *= injury.severity === 'grave' ? 0.7 : injury.severity === 'media' ? 0.85 : 1;
   return sig2(value);

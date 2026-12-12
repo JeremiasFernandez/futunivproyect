@@ -65,6 +65,8 @@ export function becomeCoach(state, person, { teamId = null, interim = false, seq
     if (CLASHES.some(([a, b]) => (a === k && traits.includes(b)) || (b === k && traits.includes(a)))) continue;
     traits.push(k);
   }
+  // El rasgo especial de DT (si le salió en la tirada de rareza) no se pierde.
+  for (const k of coach.traits) if (COACH_TRAITS[k]?.tier && !traits.includes(k)) traits.push(k);
   coach.traits = traits;
   coach.philosophy = pickPhilosophy(rng, playedRole);
   // Las hinchadas que lo querían como jugador le dan crédito como DT (la mitad del cariño).

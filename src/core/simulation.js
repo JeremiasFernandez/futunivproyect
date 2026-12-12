@@ -11,9 +11,9 @@ import { getSeason, knockoutDecision, recordMatchResult } from './seasons.js';
 import { calendarAfterMatch } from './calendar.js';
 import { membersOf } from './selectors.js';
 import { createRng } from './prng.js';
-import { formFactor, cardFactor, isMufa, bigMatch, lifeOf, isInjured, rollInjuries, agedEloChange } from './lives.js';
+import { formFactor, cardFactor, isMufa, isTalisman, bigMatch, lifeOf, isInjured, rollInjuries, agedEloChange, fieldAge } from './lives.js';
 import { teamFanLevel, crowdEdge } from './fans.js';
-import { coachTrait } from './coachLife.js';
+import { coachTrait, coachLifeOf } from './coachLife.js';
 import { philosophyOf, chooseStyle, styleDuel, styleTune, RPS_EDGE, isProdigy, prodigyStyle } from './coachStyle.js';
 
 export const COACH_STABILITY = { steady: 'Alta', normal: 'Normal', volatile: 'Baja', off: 'Desactivadas' };
@@ -56,7 +56,8 @@ export function availablePlayers(state, teamId) {
   return healthy;
 }
 
-export function makeSide(state, teamId, rng, big = false, must = []) {
+// ctx: { home (true/false/undefined si es neutral), opponentId } para los rasgos que miran la localía o al rival.
+export function makeSide(state, teamId, rng, big = false, must = [], ctx = {}) {
   const team = state.teams.get(teamId);
   const shuffled = rng.shuffle(availablePlayers(state, teamId));
   // Los que tienen que jugar sí o sí (goleadores cargados a mano) van primero en la lista.
@@ -67,14 +68,39 @@ export function makeSide(state, teamId, rng, big = false, must = []) {
     superAyudin: Boolean(team.ayudin && team.superAyudin && canUseSuperAyudin(state, teamId)), eloBefore: team.elo ?? DEFAULT_ELO,
     coach: coachSnapshot(state, teamId),
     stats: { goals: 0, possession: 0, shots: 0, onTarget: 0, xg: 0, fouls: 0, corners: 0, saves: 0 },
-    mufas: starters.filter(isMufa).length,
+    mufas: starters.filter(isMufa).length - starters.filter(isTalisman).length,
     players: starters.map((p) => ({
       id: p.id, name: p.name, role: p.role, eloBefore: p.elo ?? DEFAULT_ELO,
       // Ánimo, edad y rasgos: un efecto mínimo sobre el rendimiento.
-      form: formFactor(state, p, { big }), cards: cardFactor(p), moodBefore: lifeOf(state, p).mood,
+      form: formFactor(state, p, { big, ...ctx }), cards: cardFactor(p), moodBefore: lifeOf(state, p).mood,
+      ...playerFlags(p),
       goals: 0, assists: 0, shots: 0, onTarget: 0, xg: 0, saves: 0, facedOnTarget: 0, tackles: 0, fouls: 0, yellows: 0, red: null, sentOffAt: null,
     })),
   };
+}
+
+// Rasgos que actúan dentro del partido: Penalero (pen), De otro planeta (floor: nota mínima) y Pulpo (wall: arquero pared).
+function playerFlags(p) {
+  const t = p.life?.traits ?? [];
+  const out = {};
+  if (t.includes('penalero')) out.pen = true;
+  if (t.includes('otroPlaneta')) out.floor = 7;
+  if (t.includes('pulpo') && p.role === GOALKEEPER) out.wall = 0.7;
+  return out;
+}
+
+// Rasgos del DT que tocan a los jugadores (Tirano: los suyos rinden más; Brujo: los rivales rinden menos)
+// y al ritmo del partido (Amarrete: menos goles; Kamikaze: más). pace multiplica las llegadas de los dos equipos.
+function coachSideEffects(state, sides) {
+  const coaches = sides.map((side) => side.coach?.id && state.persons.get(side.coach.id));
+  sides.forEach((side, i) => {
+    const c = coaches[i];
+    if (!c) return;
+    if (coachTrait(state, c, 'tirano')) for (const p of side.players) p.form = round2(p.form + 0.3);
+    if (coachTrait(state, c, 'brujo')) for (const p of sides[1 - i].players) p.form = round2(p.form - 0.5);
+    if (coachTrait(state, c, 'amarrete')) side.pace = (side.pace ?? 1) * 0.8;
+    if (coachTrait(state, c, 'kamikaze')) side.pace = (side.pace ?? 1) * 1.25;
+  });
 }
 
 const onPitch = (side) => side.players.filter((p) => p.sentOffAt === null);
@@ -117,15 +143,16 @@ export function playPeriod(rng, sides, strength, events, first, duration, weight
       const deficit = side.players.length - onPitch(side).length - (opponent.players.length - rivals.length);
       const edge = (i === 0 ? strength - 0.5 : 0.5 - strength) - 0.12 * deficit;
       // Sin ajustes de estilo, la fórmula de siempre; con estilos, las llegadas se estiran o se achican.
-      const chance = side.tune ? clamp((0.129 + edge * 0.20) * side.tune.att * opponent.tune.conc, 0.04, 0.3) : clamp(0.129 + edge * 0.20, 0.05, 0.25);
+      let chance = side.tune ? clamp((0.129 + edge * 0.20) * side.tune.att * opponent.tune.conc, 0.04, 0.3) : clamp(0.129 + edge * 0.20, 0.05, 0.25);
+      if (side.pace || opponent.pace) chance *= (side.pace ?? 1) * (opponent.pace ?? 1);
       if (rng.next() >= chance) continue;
       const active = onPitch(side);
       const forwards = active.filter((p) => p.role === 'delantero');
       const shooter = forwards.length && rng.next() < 0.55 ? choose(rng, forwards) : fieldPlayer(rng, active);
       const penalty = rng.next() < 0.011;
       const keeper = rivals.find((p) => p.role === GOALKEEPER) ?? rivals[0];
-      const baseXg = penalty ? 0.76 : 0.025 + rng.next() ** 2 * 0.23;
-      const xg = baseXg * (1 + 0.003 * weights.luck * luckBias(shooter.eloBefore, keeper.eloBefore)) * (1 + 0.04 * weights.form * shooter.form);
+      const baseXg = penalty ? (shooter.pen ? 0.95 : 0.76) : 0.025 + rng.next() ** 2 * 0.23;
+      const xg = baseXg * (1 + 0.003 * weights.luck * luckBias(shooter.eloBefore, keeper.eloBefore)) * (1 + 0.04 * weights.form * shooter.form) * (keeper.wall ?? 1);
       const outcome = rng.next();
       const goal = outcome < xg;
       const onTarget = goal || outcome < (penalty ? 0.92 : 0.34);
@@ -167,7 +194,7 @@ export function shootout(rng, sides, events, minute, weights = LEGACY) {
       const player = kickers[i][(round - 1) % kickers[i].length];
       const opponents = kickers[1 - i];
       const keeper = opponents.find((p) => p.role === GOALKEEPER) ?? opponents[0];
-      const scored = rng.next() < 0.75 * (1 + 0.003 * weights.luck * luckBias(player.eloBefore, keeper.eloBefore))
+      const scored = rng.next() < (player.pen ? 0.95 : 0.75) * (keeper.wall ? 0.85 : 1) * (1 + 0.003 * weights.luck * luckBias(player.eloBefore, keeper.eloBefore))
         + 0.003 * (aidWeight(sides[i]) - aidWeight(sides[1 - i]));
       if (scored) scores[i]++;
       events.push({ minute, type: scored ? 'shootoutGoal' : 'shootoutMiss', teamId: sides[i].teamId, playerId: player.id, kick: round });
@@ -187,6 +214,13 @@ function traitEdge(state, match, side) {
   let edge = 0;
   if (coachTrait(state, person, 'estratega')) edge += 0.3 * tacticalEdge(side.coach, side.eloBefore);
   if (coachTrait(state, person, 'copero') && (match.tieId || (match.stage && match.stage !== 'league' && match.stage !== 'group'))) edge += 0.008;
+  const life = coachLifeOf(state, person);
+  // Zorro viejo: desde los 45, cada año suma un poquito.
+  if (life.traits.includes('zorroViejo')) edge += clamp((life.age - 45) * 0.0008, 0, 0.016);
+  // Bombero: sus primeros partidos en un club nuevo.
+  if (life.traits.includes('bombero') && (life.club?.teamId !== side.teamId || life.club.games < 6)) edge += 0.015;
+  // Milagrero: después de tres derrotas seguidas saca un conejo de la galera.
+  if (life.traits.includes('milagrero') && (life.lossStreak ?? 0) >= 3) edge += 0.025;
   return edge;
 }
 
@@ -297,8 +331,10 @@ export function simulateMatch(state, matchId, { forced = null } = {}) {
   fillVacancies(state);
   const big = bigMatch(state, match, season);
   if (forced) checkForced(forced);
-  const sides = [makeSide(state, match.homeId, rng, big, forced?.scorers?.home?.filter(Boolean) ?? []), makeSide(state, match.awayId, rng, big, forced?.scorers?.away?.filter(Boolean) ?? [])];
+  const sides = [makeSide(state, match.homeId, rng, big, forced?.scorers?.home?.filter(Boolean) ?? [], { home: match.neutral ? undefined : true, opponentId: match.awayId }),
+    makeSide(state, match.awayId, rng, big, forced?.scorers?.away?.filter(Boolean) ?? [], { home: match.neutral ? undefined : false, opponentId: match.homeId })];
   const [home, away] = sides;
+  coachSideEffects(state, sides);
   const balance = BALANCE_WEIGHTS[matchBalance(state)];
   const weights = balance ?? LEGACY;
   const rps = applyStyles(state, match, sides, balance);
@@ -368,6 +404,7 @@ export function simulateMatch(state, matchId, { forced = null } = {}) {
       p.rating = round2(clamp(6 + variation * 2 * participation + 1.1 * p.goals + 0.75 * p.assists
         + 0.22 * p.saves + 0.16 * p.tackles + 0.35 * (participation - 1) - 0.18 * p.yellows - (p.red ? 1.35 : 0) + 0.25 * p.form
         + mediaEdge(p) * participation, 1, 10));
+      if (p.floor && p.rating < p.floor) p.rating = p.floor;
     }
   }
   // Semilla separada para mantener la secuencia de resultados y calificaciones.
@@ -387,7 +424,9 @@ export function simulateMatch(state, matchId, { forced = null } = {}) {
   const base=teamEloDelta({eloHome:home.eloBefore,eloAway:away.eloBefore,goalsHome:result.home,goalsAway:result.away,neutral:match.neutral});
   const rivalry=derbyDelta(base.home,rivalryType(state,match.homeId,match.awayId),home.eloBefore,away.eloBefore);
   const injuries = rollInjuries(state, match, sides);
-  for (const side of sides) delete side.tune;
+  for (const side of sides) { delete side.tune; delete side.pace; for (const p of side.players) { delete p.pen; delete p.floor; delete p.wall; } }
+  // Alquimista: sus jugadores suben de nivel el doble de rápido.
+  for (const side of sides) { const c = side.coach?.id && state.persons.get(side.coach.id); if (c && coachTrait(state, c, 'alquimista')) Object.defineProperty(side, 'alchemist', { value: true, enumerable: false }); }
   recordMatchResult(state,match.id,result,{events,sides,minutes,regular,attendance,coachDepartures:[],rivalry,injuries,...(forced?{manual:true}:{})});
   calendarAfterMatch(state,match.seasonId);
   const deltas={home:rivalry.delta,away:-rivalry.delta};
@@ -398,8 +437,8 @@ export function simulateMatch(state, matchId, { forced = null } = {}) {
     for (const p of side.players) {
       const change = state.teams.get(side.teamId).soloPlayerId === p.id
         ? soloEloDelta(p.eloBefore, average, side.stats.goals, opponent.stats.goals, p.rating)
-        : agedEloChange(state.persons.get(p.id)?.life?.age, playerEloDelta({ elo: p.eloBefore, opponentAvgElo: average, matchRating: p.rating, minutes: p.minutes }));
-      p.eloAfter = adjustElo(state, 'player', p.id, change);
+        : agedEloChange(fieldAge(state.persons.get(p.id)?.life), playerEloDelta({ elo: p.eloBefore, opponentAvgElo: average, matchRating: p.rating, minutes: p.minutes }));
+      p.eloAfter = adjustElo(state, 'player', p.id, change > 0 && side.alchemist ? round2(change * 2) : change);
     }
     side.coach = match.coaches[side === home ? 0 : 1];
   }

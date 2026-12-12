@@ -4,11 +4,13 @@ import { createTeam } from '../src/core/teams.js';
 import { createPerson } from '../src/core/people.js';
 import { adjustElo } from '../src/core/elo.js';
 
-export async function newSession(name = 'Universo de prueba') {
+// Por defecto sin rasgos especiales (rarezas): los tests de antes no tienen que depender de esa tirada.
+export async function newSession(name = 'Universo de prueba', { rarity = false } = {}) {
   const backend = new MemoryBackend();
   const library = new Library(backend);
   const entry = await library.create(name);
   const session = await library.open(entry.id);
+  if (!rarity) session.state.meta.config.rareTraits = false;
   return { backend, library, entry, session };
 }
 

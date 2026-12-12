@@ -7,8 +7,8 @@ import { lastPlayedId } from './lives.js';
 import { fansOf, fanLevelIndex, shiftFans, FAN_LEVELS } from './fans.js';
 import { publish } from './press.js';
 import { economyEnabled, economyOf, economyLevelIndex, squadValue, wageBill, bookClub, money } from './economy.js';
-import { clubLifeEnabled, CLUB_DNA, CLUB_ERAS, IDEALS, PRESIDENT_TRAITS, presidentStyle, currentPresident, presidentTraitsOf } from './clubTraits.js';
-import { ELECTION_EVERY, ensurePresident, corruptTheft, runElection, replacePresident, mandateGrade } from './presidents.js';
+import { clubLifeEnabled, CLUB_DNA, CLUB_ERAS, IDEALS, PRESIDENT_TRAITS, presidentStyle, currentPresident, presidentTraitsOf, hasPresidentTrait } from './clubTraits.js';
+import { ELECTION_EVERY, ensurePresident, corruptTheft, presidentMoney, runElection, replacePresident, mandateGrade } from './presidents.js';
 import { ELECTION_NEWS } from './presidentTexts.js';
 
 // ---------- Vida de los clubes ----------
@@ -170,14 +170,16 @@ export function damageStadium(state, team, pct, matches, seq) {
 function expandStadium(state, team, club, rng, seq) {
   const stadium = club.stadium;
   const occ = club.att?.n >= 3 ? club.att.sum / club.att.n : 0;
-  if (!stadium || occ < 0.9) return;
+  if (!stadium || (occ < 0.9 && !hasPresidentTrait(team, 'faraon'))) return;
   const style = presidentStyle(team);
-  if (rng.next() > 0.6 * style.build) return;
+  // Faraón: amplía todas las temporadas, cueste lo que cueste (aunque la cancha no se llene y aunque se endeude).
+  const pharaoh = hasPresidentTrait(team, 'faraon');
+  if (!pharaoh && rng.next() > 0.6 * style.build) return;
   const add = round500(stadium.capacity * 0.25);
   const cost = Math.round(add * SEAT_COST * (0.4 + 0.6 * prestigeOf(state) / 100));
   if (economyEnabled(state)) {
     const squad = squadValue(state, team.id);
-    if (economyOf(state, team, squad).money - cost < -wageBill(squad) * style.risk) return;
+    if (!pharaoh && economyOf(state, team, squad).money - cost < -wageBill(squad) * style.risk) return;
     bookClub(state, team, 'stadium', -cost, `Ampliación del estadio (+${add.toLocaleString('es-AR')} lugares)`, seq);
   }
   stadium.capacity += add;
@@ -260,6 +262,7 @@ export function clubSeasonEnd(state, season, seq) {
     // Directiva, estadio y eventos
     ensurePresident(state, team, club, titles);
     corruptTheft(state, team, club, seq);
+    presidentMoney(state, team, club, seq);
     runElection(state, team, club, { titles, econIdx: economyEnabled(state) ? econIdx : null, crisis: club.era === 'crisis', seq, quiet: quiet(team), log });
     ensureStadium(state, team, club);
     expandStadium(state, team, club, rng, seq);

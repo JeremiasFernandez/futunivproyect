@@ -1,3 +1,4 @@
+import { coachLifeOf } from '../src/core/coachLife.js';
 import test from 'node:test';
 import { openStint } from '../src/core/stints.js';
 import assert from 'node:assert/strict';
@@ -130,6 +131,7 @@ test('una racha larga puede dejar al entrenador libre y conserva su paso por el 
   state.meta.config.coachStability = 'off'; // Preparar la racha con el mismo DT.
   const teamId = teams[0].id;
   const dt = createPerson(state, { name: 'DT', role: 'dt', teamId });
+  coachLifeOf(state, dt).traits = []; // sin rasgos (Tribunero, Paciente…) que lo banquen más
   const stint = activeStintOf(state, dt.id);
   for (const other of teams.slice(1)) adjustElo(state, 'team', other.id, 1800);
   const fixtures = seasonMatches(state, season.id);

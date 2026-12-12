@@ -219,6 +219,7 @@ test('Los libres también envejecen, bajan y se retiran', async () => {
   const mid = createPerson(s, { name: 'Libre de 34', role: 'delantero' });
   lifeOf(s, old).age = 50;
   lifeOf(s, mid).age = 34;
+  mid.life.traits = []; // sin Añejo ni Precoz: el declive tiene que ser el de la tabla
   const elo = mid.elo;
   playLeague(s, teams);
   assert.ok(gone(old));

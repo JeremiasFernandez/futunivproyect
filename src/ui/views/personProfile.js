@@ -71,7 +71,7 @@ export function personView(personId, tab) {
   const status = person.archived ? 'Persona archivada' : person.retired ? retiredText : null;
   const banner = h(
     'section',
-    { class: `banner banner-person profile-hero ${posClass(person.role)}` },
+    { class: `banner banner-person profile-hero ${posClass(person.role)}${person.life?.traits?.includes('elegido') && !person.retired ? ' is-chosen' : ''}` },
     h('div', { class: 'person-card' }, playerCard(state, person, { size: 'xl', href: false })),
     h(
       'div',

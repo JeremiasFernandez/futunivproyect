@@ -1,4 +1,5 @@
 import { h } from './dom.js';
+import { tierClass, tierTitle, tierTag } from './traitTier.js';
 import { crest, teamLink, personLink } from './components.js';
 import { bondChip, bondPanel, moodPanel, milestoneList } from './lifeParts.js';
 import { COACH_TRAITS, coachLifeOf, feticheOf, coachRivals, coachMoodLevel } from '../core/coachLife.js';
@@ -17,7 +18,7 @@ import { PHILOSOPHIES, STYLES, philosophyOf } from '../core/coachStyle.js';
 export function coachTraitChips(traits, gifted = []) {
   return h('ul', { class: 'trait-chips' }, traits.map((k) => {
     const g = gifted.includes(k);
-    return h('li', { class: `trait-chip${g ? ' is-gifted' : ''}`, title: g ? `${COACH_TRAITS[k].text} (regalado)` : COACH_TRAITS[k].text }, h('b', null, COACH_TRAITS[k].emoji), COACH_TRAITS[k].label, g ? h('span', { class: 'gift-mark', 'aria-label': 'regalado' }, '✨') : null);
+    return h('li', { class: `trait-chip${g ? ' is-gifted' : ''}${tierClass(COACH_TRAITS[k])}`, title: tierTitle(COACH_TRAITS[k], g ? `${COACH_TRAITS[k].text} (regalado)` : COACH_TRAITS[k].text) }, h('b', null, COACH_TRAITS[k].emoji), COACH_TRAITS[k].label, g ? h('span', { class: 'gift-mark', 'aria-label': 'regalado' }, '✨') : null);
   }));
 }
 
@@ -62,8 +63,8 @@ function philosophyPanel(state, person, life) {
 
 function traitsPanel(life) {
   return h('section', { class: 'panel life-card' }, h('p', { class: 'life-card-kicker' }, 'Personalidad'),
-    life.traits.length ? h('ul', { class: 'trait-list' }, life.traits.map((k) => { const g = (life.gifted ?? []).includes(k); return h('li', { class: g ? 'is-gifted' : null }, h('span', { class: 'life-emoji-sm', 'aria-hidden': 'true' }, COACH_TRAITS[k].emoji),
-      h('div', null, h('strong', null, COACH_TRAITS[k].label, g ? h('span', { class: 'gift-tag' }, '✨ regalado') : null), h('small', null, COACH_TRAITS[k].text))); })) : h('p', { class: 'muted' }, 'Sin rasgos marcados.'),
+    life.traits.length ? h('ul', { class: 'trait-list' }, life.traits.map((k) => { const g = (life.gifted ?? []).includes(k); return h('li', { class: `${g ? 'is-gifted' : ''}${tierClass(COACH_TRAITS[k])}`.trim() || null }, h('span', { class: 'life-emoji-sm', 'aria-hidden': 'true' }, COACH_TRAITS[k].emoji),
+      h('div', null, h('strong', null, COACH_TRAITS[k].label, tierTag(COACH_TRAITS[k]), g ? h('span', { class: 'gift-tag' }, '✨ regalado') : null), h('small', null, COACH_TRAITS[k].text))); })) : h('p', { class: 'muted' }, 'Sin rasgos marcados.'),
     h('p', { class: 'muted small' }, 'Los rasgos de nacimiento no cambian. Los marcados con ✨ se los regalaste vos desde Poderes.'));
 }
 

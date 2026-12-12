@@ -8,8 +8,9 @@ import { economyEnabled, economyOf, economyLevelIndex, squadValue, wageBill, boo
 import { leagueMovements } from './history.js';
 import { bondIndex } from './lives.js';
 import { membersOf, activeStintOf } from './selectors.js';
-import { clubLifeEnabled, IDEALS, presidentStyle, presidentTraitsOf, migratePresident, currentPresident } from './clubTraits.js';
-import { ELECTION_NEWS, GRADE_BANDS } from './presidentTexts.js';
+import { clubLifeEnabled, IDEALS, PRESIDENT_TRAITS, presidentStyle, presidentTraitsOf, migratePresident, currentPresident } from './clubTraits.js';
+import { ELECTION_NEWS, GRADE_BANDS, PRESIDENT_MONEY_TEXTS } from './presidentTexts.js';
+import { rollSpecial, withSpecial, rarityOn } from './traitRarity.js';
 
 // ---------- Presidentes: elecciones, robos y nota de mandato ----------
 // Cada club tiene un presidente (club.president) con ideal y rasgos. Cada ELECTION_EVERY ligas hay elecciones
@@ -26,7 +27,9 @@ export const HINCHA_CORRUPT = 0.3; // si es las dos cosas, la gente duda
 export const SCREW_BONUS = 0.15; // el atornillado, si va por la reelección
 export const EDGE_ODDS = 1 / 3; // equilibrado que juega al límite
 export const THIRD_HINCHA = 0.25; // un hincha de la casa casi nunca va por afuera de los dos grandes
-export const TRAIT_ODDS = { corrupto: 0.12, hincha: 0.08, mediatico: 0.1, obras: 0.08, mercader: 0.08, atornillado: 0.08 };
+export const TRAIT_ODDS = { corrupto: 0.12, hincha: 0.08, mediatico: 0.1, obras: 0.08, mercader: 0.08, atornillado: 0.08, tacano: 0.07, tuitero: 0.07, barra: 0.07, visionario: 0.07 };
+export const TUITERO_SWING = 2.2; // cuánto estira la elección hacia los extremos
+export const PRESIDENT_MONEY = { jeque: 0.3, barra: -0.03 }; // por temporada, en partes de la masa salarial
 export const MAX_BIRTH_TRAITS = 2;
 export const PRESIDENT_HISTORY = 10;
 export const THEFT = { wages: 0.08, cash: 0.05 }; // por temporada: parte de la masa salarial + parte de la caja positiva
@@ -34,9 +37,10 @@ const IDEAL_IDS = Object.keys(IDEALS);
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
 // ---------- Candidatos ----------
-function rollTraits(rng, side) {
+const CLASSIC_PRESIDENT = ['corrupto', 'hincha', 'mediatico', 'obras', 'mercader', 'atornillado'];
+function rollTraits(rng, side, classic = false) {
   const out = [];
-  for (const [key, odds] of Object.entries(TRAIT_ODDS)) if (rng.next() < odds * (key === 'hincha' && side === 'tercera' ? THIRD_HINCHA : 1) && out.length < MAX_BIRTH_TRAITS) out.push(key);
+  for (const [key, odds] of Object.entries(TRAIT_ODDS)) if ((!classic || CLASSIC_PRESIDENT.includes(key)) && rng.next() < odds * (key === 'hincha' && side === 'tercera' ? THIRD_HINCHA : 1) && out.length < MAX_BIRTH_TRAITS) out.push(key);
   return out;
 }
 
@@ -48,7 +52,7 @@ function clubLegends(state, team) {
 }
 
 function candidate(state, team, rng, side, ideal, used) {
-  const traits = rollTraits(rng, side);
+  const traits = rollTraits(rng, side, !rarityOn(state));
   let name = null, legendId = null;
   if (traits.includes('hincha')) {
     const legends = clubLegends(state, team).filter((p) => !used.has(p.name));
@@ -56,7 +60,18 @@ function candidate(state, team, rng, side, ideal, used) {
   }
   for (let i = 0; !name || (used.has(name) && i < 5); i++) name = youthName(state, rng);
   used.add(name);
-  return { side, name, ideal, traits, legendId, edge: ideal === 'equilibrado' && rng.next() < EDGE_ODDS };
+  return { side, name, ideal, traits: withSpecial(traits, presidentRoll(state, team, name), []), legendId, edge: ideal === 'equilibrado' && rng.next() < EDGE_ODDS };
+}
+
+// Tirada de rareza de un presidente (por club y nombre: reproducible).
+const presidentRoll = (state, team, name) => rarityOn(state) && rollSpecial(`${state.meta.seed}|${team.id}|${name}|presidente`, PRESIDENT_TRAITS);
+// Universos de antes de las rarezas: el presidente en funciones tira una vez. Devuelve true si hay que guardar el club.
+export function rollPresidentRarity(state, team) {
+  const pres = team?.club?.president;
+  if (!pres || pres.sr) return false;
+  pres.traits = withSpecial(pres.traits ?? [], presidentRoll(state, team, pres.name ?? ''), []);
+  pres.sr = 1;
+  return true;
 }
 
 const others = (ideal) => IDEAL_IDS.filter((id) => id !== ideal);
@@ -133,7 +148,7 @@ function install(state, team, club, cand, titles, since = club.leagues) {
   let personId = null;
   if (!cand.legendId) personId = createPerson(state, { name: cand.name, role: 'presidente', teamId: team.id }).id;
   club.president = {
-    personId, legendId: cand.legendId ?? null, name: cand.name, ideal: cand.ideal, traits: [...cand.traits],
+    personId, legendId: cand.legendId ?? null, name: cand.name, ideal: cand.ideal, traits: [...cand.traits], sr: 1,
     ...(cand.edge ? { edge: true } : {}), since, from: since, titles, terms: 1, start: snapshot(state, team, titles),
   };
   return club.president;
@@ -251,6 +266,21 @@ export function corruptTheft(state, team, club, seq) {
   return amount;
 }
 
+// Jeque y Amigo de la barra: plata que entra o sale al cerrar cada temporada. Devuelve el movimiento.
+export function presidentMoney(state, team, club, seq) {
+  const pres = club.president;
+  if (!pres || !economyEnabled(state)) return 0;
+  let total = 0;
+  for (const [key, share] of Object.entries(PRESIDENT_MONEY)) {
+    if (!presidentTraitsOf(pres).includes(key)) continue;
+    const amount = Math.round(wageBill(squadValue(state, team.id)) * share);
+    if (!amount) continue;
+    bookClub(state, team, amount > 0 ? 'events' : 'debts', amount, PRESIDENT_MONEY_TEXTS[key], seq);
+    total += amount;
+  }
+  return total;
+}
+
 // Elecciones: devuelve el resultado o null si todavía no tocan.
 export function runElection(state, team, club, { titles, econIdx, crisis, seq, quiet, log }) {
   const pres = club.president;
@@ -260,7 +290,8 @@ export function runElection(state, team, club, { titles, econIdx, crisis, seq, q
   const old = pres.personId ? state.persons.get(pres.personId) : null;
   const oldName = old?.name ?? pres.name ?? 'El presidente';
   const grade = mandateGrade(state, team, pres)?.grade ?? 50;
-  const share = incumbentShare(grade, style.approval);
+  let share = incumbentShare(grade, style.approval);
+  if (presidentTraitsOf(pres).includes('tuitero')) share = clamp(0.5 + (share - 0.5) * TUITERO_SWING, 0.05, 0.95);
   const used = new Set([oldName]);
   const oppIdeals = others(pres.ideal);
   const cands = [

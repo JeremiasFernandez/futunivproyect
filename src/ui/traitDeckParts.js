@@ -10,6 +10,11 @@ import {
   scratchablePresidentTraits, scratchPresidentTrait, presidentGiftProblem, giftPresidentTrait, removePresidentTrait,
 } from '../core/traitDeck.js';
 import { clubLifeEnabled } from '../core/clubTraits.js';
+import { TIERS, TIER_ORDER, tierOf } from '../core/traitRarity.js';
+import { tierClass, tierTag, tierName, TIER_ICON } from './traitTier.js';
+import { sfx } from './sound.js';
+import { confetti } from './fx.js';
+import { motion } from './settings.js';
 
 // ---------- Rasgos desbloqueables (UI) ----------
 // Rascas en el perfil de cada persona y la cuadrilla (álbum) en Poderes → Rasgos.
@@ -34,10 +39,13 @@ export function presidentScratchCards(state, team) {
 
 function scratchCard(key, def, doScratch) {
   let rubbed = 0, last = null, done = false;
-  const foil = h('span', { class: 'scratch-foil', 'aria-hidden': 'true' }, h('b', null, '🎟️'), h('span', null, 'Rasgo escondido'), h('small', null, 'Raspá para descubrirlo'));
-  const prize = h('span', { class: 'scratch-prize' }, h('b', { 'aria-hidden': 'true' }, def.emoji), h('span', null, def.label));
+  // La rareza se ve desde afuera: la tarjeta tapada ya tiene el color (bronce, plata, dorado o mítico).
+  const tier = tierOf(def);
+  const hidden = tier === 'normal' ? 'Rasgo escondido' : `¡Rasgo ${TIERS[tier].label.toLowerCase()}!`;
+  const foil = h('span', { class: 'scratch-foil', 'aria-hidden': 'true' }, h('b', null, tier === 'normal' ? '🎟️' : TIER_ICON[tier]), h('span', null, hidden), h('small', null, 'Raspá para descubrirlo'));
+  const prize = h('span', { class: 'scratch-prize' }, h('b', { 'aria-hidden': 'true' }, def.emoji), h('span', null, def.label), tierTag(def));
   const card = h('button', {
-    type: 'button', class: 'scratch-card', 'aria-label': 'Rasgo escondido: raspá o tocá para descubrirlo',
+    type: 'button', class: `scratch-card${tierClass(def)}`, 'aria-label': `${hidden}: raspá o tocá para descubrirlo`,
     onpointerdown: (e) => { last = [e.clientX, e.clientY]; },
     onpointerup: () => { last = null; },
     onpointerleave: () => { last = null; },
@@ -59,10 +67,24 @@ function scratchCard(key, def, doScratch) {
     card.setAttribute('aria-label', `Rasgo: ${def.label}`);
     const ok = await guard(() => app.session.run(doScratch));
     if (!ok) return;
-    toast(`¡Encontraste ${def.label} ${def.emoji}! Ya está en tu cuadrilla.`, 'ok');
-    setTimeout(() => app.refresh(), 1400);
+    celebrate(tier);
+    toast(tier === 'normal' ? `¡Encontraste ${def.label} ${def.emoji}! Ya está en tu cuadrilla.`
+      : `${TIER_ICON[tier]} ¡${TIERS[tier].label}! Encontraste ${def.label} ${def.emoji}. Ya está en tu cuadrilla.`, 'ok');
+    setTimeout(() => app.refresh(), tier === 'mitico' ? 3200 : tier === 'normal' ? 1400 : 2200);
   }
   return card;
+}
+
+// Cuanto más raro, más festejo: sonido, brillo y (desde legendario) papelitos.
+function celebrate(tier) {
+  if (tier === 'normal') return;
+  sfx.play('reveal');
+  setTimeout(() => sfx.play('achievement'), 220);
+  if (tier === 'legendario' || tier === 'mitico') setTimeout(() => sfx.play('stadiumGoal'), 500);
+  if (!motion()) return;
+  if (tier === 'extraordinario') confetti(1200);
+  if (tier === 'legendario') confetti(2200);
+  if (tier === 'mitico') { confetti(3200); setTimeout(() => confetti(2600), 900); }
 }
 
 // Lista de personas para elegir a quién regalarle un rasgo.
@@ -140,7 +162,7 @@ export async function openPresidentTraits(team) {
     h('h3', { class: 'pw-sub' }, 'Regalar de tu cuadrilla'),
     unlocked.length ? h('div', { class: 'pw-grid' }, unlocked.map((k) => {
       const problem = presidentGiftProblem(state, team, k);
-      return h('button', { type: 'button', class: 'pw-card', disabled: problem ? true : null, title: problem ?? catalog[k].text, onclick: (e) => { action = ['gift', k]; submit(e); } },
+      return h('button', { type: 'button', class: `pw-card${tierClass(catalog[k])}`, disabled: problem ? true : null, title: problem ?? catalog[k].text, onclick: (e) => { action = ['gift', k]; submit(e); } },
         h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, catalog[k].emoji), h('strong', null, catalog[k].label), h('small', null, problem ? 'No se puede' : 'Regalar'));
     })) : h('p', { class: 'muted' }, 'Todavía no desbloqueaste rasgos de presidente. Rascalos en la ficha de los clubes.'),
   ];
@@ -185,7 +207,7 @@ export async function openPersonTraits(person) {
     h('h3', { class: 'pw-sub' }, 'Regalar de tu cuadrilla'),
     unlocked.length ? h('div', { class: 'pw-grid' }, unlocked.map((k) => {
       const problem = giftProblem(state, person, k);
-      return h('button', { type: 'button', class: 'pw-card', disabled: problem ? true : null, title: problem ?? catalog[k].text, onclick: (e) => { action = ['gift', k]; submit(e); } },
+      return h('button', { type: 'button', class: `pw-card${tierClass(catalog[k])}`, disabled: problem ? true : null, title: problem ?? catalog[k].text, onclick: (e) => { action = ['gift', k]; submit(e); } },
         h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, catalog[k].emoji), h('strong', null, catalog[k].label), h('small', null, problem ? 'No se puede' : 'Regalar'));
     })) : h('p', { class: 'muted' }, 'Tu cuadrilla está vacía. Rascá rasgos en los perfiles de otras personas para desbloquearlos.'),
   ];
@@ -197,28 +219,40 @@ export async function openPersonTraits(person) {
   if (ok) await app.refresh();
 }
 
-// Poderes → Rasgos: el álbum. Desbloqueados a color, bloqueados tapados.
+// Poderes → Rasgos: el álbum, por rareza. Desbloqueados a color, bloqueados tapados (con el color de su rareza).
 export function deckPanel(state) {
   const catalog = traitCatalog();
   const { unlocked } = deckOf(state);
   const keys = Object.keys(catalog);
   const have = keys.filter((k) => unlocked[k]).length;
   const on = powersEnabled(state);
+  const card = (k) => {
+    const def = catalog[k];
+    const got = unlocked[k];
+    const who = got ? [def.player ? 'Jugadores' : null, def.coach ? 'DT' : null, def.president ? 'Presidentes' : null].filter(Boolean).join(' y ') : null;
+    return got
+      ? h('button', { type: 'button', class: `pw-card trait-unlocked${tierClass(def)}`, disabled: on ? null : true, title: def.text, onclick: () => openGiftTrait(k) },
+        h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, def.emoji), h('strong', null, def.label), h('small', null, who),
+        got.personId && state.persons.get(got.personId) ? h('span', { class: 'trait-found muted' }, 'Rascado en ', state.persons.get(got.personId).name)
+          : got.name ? h('span', { class: 'trait-found muted' }, 'Rascado en ', got.name, state.teams.get(got.teamId) ? ` (${state.teams.get(got.teamId).name})` : '') : null)
+      : h('div', { class: `pw-card trait-locked${tierClass(def)}`, title: 'Todavía no lo encontraste' },
+        h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, '❔'), h('strong', null, 'Sin descubrir'), h('small', null, def.tier ? tierName(def) : 'Bloqueado'));
+  };
+  const sections = TIER_ORDER.map((tier) => {
+    const list = keys.filter((k) => tierOf(catalog[k]) === tier);
+    if (!list.length) return null;
+    const got = list.filter((k) => unlocked[k]).length;
+    const head = tier === 'normal' ? 'Normales' : `${TIER_ICON[tier]} ${TIERS[tier].label}${tier === 'mitico' ? '' : 's'}`;
+    const odds = tier === 'normal' ? 'Los tiene cualquiera' : `${String(TIERS[tier].odds * 100).replace('.', ',')} % de chance al nacer`;
+    return h('div', { class: `trait-tier-block tier-block-${tier}` },
+      h('h3', { class: 'pw-sub' }, `${head} · ${got}/${list.length}`, h('small', { class: 'muted' }, ` · ${odds}`)),
+      h('div', { class: 'pw-grid trait-album' }, list.map(card)));
+  });
   return h('section', { class: 'panel' },
     h('div', { class: 'panel-head' }, h('h2', null, `🎴 Rasgos · tu cuadrilla (${have} de ${keys.length})`)),
     h('p', { class: 'muted' }, 'Los rasgos arrancan bloqueados. Cuando veas una tarjeta 🎟️ en el perfil de un jugador o un DT, o en el presidente de un club, raspala: el rasgo pasa a tu cuadrilla. Después tocalo acá para regalárselo a quien quieras. Es gratis, y cada persona puede tener hasta ', String(GIFT_SLOTS), ' rasgos regalados.'),
-    h('div', { class: 'pw-grid trait-album' }, keys.map((k) => {
-      const def = catalog[k];
-      const got = unlocked[k];
-      const who = got ? [def.player ? 'Jugadores' : null, def.coach ? 'DT' : null, def.president ? 'Presidentes' : null].filter(Boolean).join(' y ') : null;
-      return got
-        ? h('button', { type: 'button', class: 'pw-card trait-unlocked', disabled: on ? null : true, title: def.text, onclick: () => openGiftTrait(k) },
-          h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, def.emoji), h('strong', null, def.label), h('small', null, who),
-          got.personId && state.persons.get(got.personId) ? h('span', { class: 'trait-found muted' }, 'Rascado en ', state.persons.get(got.personId).name)
-            : got.name ? h('span', { class: 'trait-found muted' }, 'Rascado en ', got.name, state.teams.get(got.teamId) ? ` (${state.teams.get(got.teamId).name})` : '') : null)
-        : h('div', { class: 'pw-card trait-locked', title: 'Todavía no lo encontraste' },
-          h('span', { class: 'pw-emoji', 'aria-hidden': 'true' }, '❔'), h('strong', null, 'Sin descubrir'), h('small', null, 'Bloqueado'));
-    })));
+    h('p', { class: 'muted small' }, 'Además de sus rasgos normales, cada persona tiene una chance al nacer de traer uno especial: 🥉 raro, 🥈 extraordinario, 🥇 legendario o 🌟 mítico. Del mítico hay uno solo y lo puede tener una sola persona a la vez.'),
+    ...sections);
 }
 
 // Ayudin activo: lista corta para la página de Poderes.

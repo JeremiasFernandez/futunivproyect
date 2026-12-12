@@ -40,6 +40,14 @@ export const PRESIDENT_TRAITS = {
   obras: { ...PRESIDENT_TRAIT_TEXTS.obras, build: 1.6 }, // clave 'obras': 'constructor' choca con Object.prototype
   mercader: { ...PRESIDENT_TRAIT_TEXTS.mercader, sale: 1.1 },
   atornillado: { ...PRESIDENT_TRAIT_TEXTS.atornillado },
+  tacano: { ...PRESIDENT_TRAIT_TEXTS.tacano, risk: -0.4, coach: 0.7 },
+  tuitero: { ...PRESIDENT_TRAIT_TEXTS.tuitero },
+  barra: { ...PRESIDENT_TRAIT_TEXTS.barra, approval: 10 },
+  visionario: { ...PRESIDENT_TRAIT_TEXTS.visionario },
+  // Especiales (solo por la tirada de rareza, traitRarity.js).
+  jeque: { ...PRESIDENT_TRAIT_TEXTS.jeque, tier: 'raro' },
+  faraon: { ...PRESIDENT_TRAIT_TEXTS.faraon, tier: 'extraordinario', build: 5 },
+  midas: { ...PRESIDENT_TRAIT_TEXTS.midas, tier: 'legendario', sponsors: 2, sale: 2 },
 };
 
 // Universos viejos: estilo → ideal (+ rasgo).
@@ -85,6 +93,8 @@ export function presidentStyle(team) {
     if (t.build) out.build *= t.build;
     if (t.sale) out.sale *= t.sale;
     if (t.approval) out.approval += t.approval;
+    if (t.risk) out.risk += t.risk;
+    if (t.coach) out.coach *= t.coach;
   }
   return out;
 }

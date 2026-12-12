@@ -8,7 +8,7 @@ import { movePerson } from './transfers.js';
 import { lifeOf, bondIndex, isEternal, shiftMood, addMilestone, lastPlayedId, retireNow } from './lives.js';
 import { createPerson } from './people.js';
 import { canAfford, playerValue } from './economy.js';
-import { hasDna, clubLifeEnabled } from './clubTraits.js';
+import { hasDna, clubLifeEnabled, hasPresidentTrait } from './clubTraits.js';
 import { coachTrait } from './coachLife.js';
 
 // ---------- Decisiones de los jugadores ----------
@@ -43,6 +43,7 @@ export function departureWish(state, person, life, team, squad = membersOf(state
   if (life.debt > 0) { wish += 0.7; reasons.push([0.7, 'Tiene deudas y busca un contrato mejor']); }
   if (has(life, 'leal')) wish *= 0.4;
   if (has(life, 'mercenario')) wish *= 1.5;
+  if (has(life, 'trotamundos')) { wish = wish * 1.8 + 0.3; reasons.push([0.3, 'Tiene ganas de conocer otro club']); }
   if (level >= 5) wish *= 0.3;
   reasons.sort((a, b) => b[0] - a[0]);
   return { wish, reason: reasons[0]?.[1] ?? 'Quiere probar suerte en otro lado' };
@@ -320,7 +321,8 @@ export function youthAfterMatch(state, match, season) {
     if (!team || team.archived || team.soloPlayerId) continue;
     const rng = createRng(`${state.meta.seed}|${team.id}|${season.id}|juvenil`);
     const formador = coachTrait(state, headCoachOf(state, team.id), 'formador');
-    if (rng.next() >= YOUTH_CHANCE * (clubLifeEnabled(state) && hasDna(team, 'cantera') ? 1.6 : 1) * (formador ? 1.5 : 1)) continue;
+    const visionario = clubLifeEnabled(state) && hasPresidentTrait(team, 'visionario');
+    if (rng.next() >= YOUTH_CHANCE * (clubLifeEnabled(state) && hasDna(team, 'cantera') ? 1.6 : 1) * (formador ? 1.5 : 1) * (visionario ? 1.5 : 1)) continue;
     if (membersOf(state, team.id).filter((p) => isPlayerRole(p.role)).length >= MAX_SQUAD) continue;
     promoted.push(promoteYouth(state, team, rng, match.playedSeq ?? state.meta.seq));
   }

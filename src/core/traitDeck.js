@@ -4,6 +4,7 @@ import { TRAITS, TRAIT_CLASHES, lifeOf } from './lives.js';
 import { COACH_TRAITS, COACH_TRAIT_CLASHES, coachLifeOf } from './coachLife.js';
 import { powersEnabled, recordPower } from './powers.js';
 import { PRESIDENT_TRAITS, presidentTraitsOf, migratePresident, clubLifeEnabled } from './clubTraits.js';
+import { CHOSEN, chosenHolder, claimChosen } from './traitRarity.js';
 
 // ---------- Rasgos desbloqueables (rascas y cuadrilla) ----------
 // Todos los rasgos arrancan bloqueados. Para desbloquear uno hay que encontrar a alguien que lo tenga y
@@ -91,6 +92,8 @@ export function giftProblem(state, person, key) {
   if (!isUnlocked(state, key)) return 'Ese rasgo todavía está bloqueado: rascalo en alguien que lo tenga.';
   const life = personLife(state, person);
   if (life.traits.includes(key)) return `${person.name} ya tiene ese rasgo.`;
+  const chosen = key === CHOSEN && chosenHolder(state);
+  if (chosen && chosen.id !== person.id) return `Ya hay un elegido en el universo: ${chosen.name}. Puede haber uno solo.`;
   if (giftedTraitsOf(life).length >= GIFT_SLOTS) return `${person.name} ya tiene ${GIFT_SLOTS} rasgos regalados. Sacale uno para hacer lugar.`;
   const clash = clashesFor(person).find(([a, b]) => (a === key && life.traits.includes(b)) || (b === key && life.traits.includes(a)));
   if (clash) return `Choca con ${defs[clash[0] === key ? clash[1] : clash[0]].label}, que ya tiene.`;
@@ -106,6 +109,8 @@ export function giftTrait(state, personId, key) {
   const life = personLife(state, person);
   life.traits = [...life.traits, key];
   life.gifted = [...giftedTraitsOf(life), key];
+  if (key === 'cometa') life.comet = 3; // el cometa regalado arranca sus tres temporadas
+  if (key === CHOSEN) claimChosen(state, person.id);
   state.put('persons', person);
   const def = defsFor(person)[key];
   return recordPower(state, { target: { type: 'person', id: person.id }, power: 'gift', emoji: def.emoji, kind: 'mixed', label: 'Regalar rasgo', text: `Le diste el rasgo ${def.label}` });

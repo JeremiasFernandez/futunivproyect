@@ -1,4 +1,5 @@
 import { h } from './dom.js';
+import { tierClass, tierTitle } from './traitTier.js';
 import { personLink, teamLink } from './components.js';
 import { clubLifeEnabled, IDEALS, PRESIDENT_TRAITS } from '../core/clubTraits.js';
 import { clubSummary } from '../core/clubLife.js';
@@ -21,7 +22,7 @@ export function presidentTraitChips(traits = [], gifted = []) {
   if (!traits.length) return null;
   return h('ul', { class: 'trait-chips' }, traits.filter((k) => Object.hasOwn(PRESIDENT_TRAITS, k)).map((k) => {
     const def = PRESIDENT_TRAITS[k], g = gifted.includes(k);
-    return h('li', { class: `trait-chip${g ? ' is-gifted' : ''}`, title: g ? `${def.text} (regalado)` : def.text }, h('b', null, def.emoji), def.label,
+    return h('li', { class: `trait-chip${g ? ' is-gifted' : ''}${tierClass(def)}`, title: tierTitle(def, g ? `${def.text} (regalado)` : def.text) }, h('b', null, def.emoji), def.label,
       g ? h('span', { class: 'gift-mark', 'aria-label': 'regalado' }, '✨') : null);
   }));
 }

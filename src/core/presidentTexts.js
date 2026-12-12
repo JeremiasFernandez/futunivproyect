@@ -16,6 +16,19 @@ export const PRESIDENT_TRAIT_TEXTS = {
   obras: { label: 'Constructor', emoji: '🏗️', text: 'Obsesionado con la cancha: amplía el estadio mucho más seguido.' },
   mercader: { label: 'Mercader', emoji: '🏷️', text: 'Negocia como nadie: vende jugadores un 10 % más caro.' },
   atornillado: { label: 'Atornillado', emoji: '🪑', text: 'No suelta el sillón: tiene más chances de ser reelecto.' },
+  tacano: { label: 'Tacaño', emoji: '🪙', text: 'No suelta un peso: casi no gasta en fichajes ni en DT.' },
+  tuitero: { label: 'Tuitero', emoji: '📱', text: 'Polariza: en las elecciones arrasa o lo echan a patadas.' },
+  barra: { label: 'Amigo de la barra', emoji: '🥁', text: 'La tribuna lo banca en las elecciones, pero el club paga multas todas las temporadas.' },
+  visionario: { label: 'Visionario', emoji: '🔭', text: 'Apuesta por las inferiores: el club sube más juveniles.' },
+  jeque: { label: 'Jeque', emoji: '🛢️', text: 'Pone plata de su bolsillo todas las temporadas.' },
+  faraon: { label: 'Faraón', emoji: '🏛️', text: 'Obsesionado con su monumento: agranda el estadio todas las temporadas, cueste lo que cueste.' },
+  midas: { label: 'Rey Midas', emoji: '👑', text: 'Todo lo que toca se vuelve oro: sponsors y ventas de jugadores al doble.' },
+};
+
+// Plata que mueven ciertos rasgos al cerrar cada temporada.
+export const PRESIDENT_MONEY_TEXTS = {
+  jeque: 'Aporte del presidente',
+  barra: 'Multas por la barra',
 };
 
 export const SIDE_TEXTS = { oficialismo: 'Oficialismo', oposicion: 'Oposición', tercera: 'Tercera fuerza' };

@@ -10,6 +10,7 @@ import { publish } from './press.js';
 import { titlesOf } from './history.js';
 import { importanceOf, titleImportance } from './importance.js';
 import { adjustElo } from './elo.js';
+import { rollSpecial, withSpecial, chosenHolder, claimChosen, tierOf, CHOSEN, rarityOn } from './traitRarity.js';
 
 // ---------- Jugadores vivos ----------
 // Cada jugador tiene rasgos de nacimiento, ánimo, edad, un vínculo con cada club y una biografía de hitos.
@@ -34,8 +35,36 @@ export const TRAITS = {
   hijoDelClub: { label: 'Hijo del club', emoji: '🏠', text: 'En su primer club lo quieren desde el primer día.' },
   mercenario: { label: 'Mercenario', emoji: '💰', text: 'Juega por la plata: ninguna hinchada lo quiere más que "Querido".' },
   vendeHumo: { label: 'Vende humo', emoji: '💨', text: 'Promete más de lo que rinde.' },
+  guerrero: { label: 'Guerrero', emoji: '🛡️', text: 'De acero: casi no se lesiona.' },
+  cristal: { label: 'De cristal', emoji: '🥚', text: 'Lo mirás y se rompe: se lesiona el doble.' },
+  caballero: { label: 'Caballero', emoji: '😇', text: 'Juega limpio: casi nunca ve tarjetas.' },
+  localista: { label: 'Localista', emoji: '🏟️', text: 'En su cancha es otro; de visitante se apaga.' },
+  precoz: { label: 'Precoz', emoji: '🍼', text: 'Hasta los 21 rinde como un grande, pero se retira antes.' },
+  anejo: { label: 'Añejo', emoji: '🍷', text: 'Siente la edad dos años más tarde que el resto.' },
+  caprichoso: { label: 'Caprichoso', emoji: '😤', text: 'El banco le pega el triple.' },
+  penalero: { label: 'Penalero', emoji: '🎯', text: 'Desde los doce pasos casi no falla.' },
+  nostalgico: { label: 'Nostálgico', emoji: '🥲', text: 'Contra sus ex clubes deja todo.' },
+  trotamundos: { label: 'Trotamundos', emoji: '🧳', text: 'No echa raíces: se encariña la mitad y pide irse seguido.' },
+  facha: { label: 'Facha', emoji: '📸', text: 'La hinchada lo quiere aunque juegue mal, y vale más en el mercado.' },
+  // Rasgos especiales: no salen en el sorteo normal, solo en la tirada de rareza (traitRarity.js).
+  pulpo: { tier: 'raro', label: 'Pulpo', emoji: '🐙', text: 'De arquero es una pared: le hacen muchos menos goles.' },
+  talisman: { tier: 'raro', label: 'Talismán', emoji: '🍀', text: 'Lo contrario de un mufa: con él en cancha, la suerte cambia de lado.' },
+  peterPan: { tier: 'raro', label: 'Peter Pan', emoji: '🧒', text: 'No quiere crecer: cumple años cada dos temporadas.' },
+  dosCaras: { tier: 'raro', label: 'Dos caras', emoji: '🎭', text: 'Un partido genial, el siguiente un desastre, y así.' },
+  mago: { tier: 'extraordinario', label: 'Mago', emoji: '🪄', text: 'En clásicos y finales es otro jugador: mucho más que partido grande.' },
+  inoxidable: { tier: 'extraordinario', label: 'Inoxidable', emoji: '🦾', text: 'Nunca se lesiona y puede jugar hasta los 45.' },
+  caos: { tier: 'extraordinario', label: 'Caos', emoji: '🌪️', text: 'Cada partido suyo es una lotería: la rompe o es un desastre.' },
+  cometa: { tier: 'legendario', label: 'Cometa', emoji: '☄️', text: 'Durante tres temporadas rinde como el mejor del universo. Después se apaga.' },
+  otroPlaneta: { tier: 'legendario', label: 'De otro planeta', emoji: '🪐', text: 'Nunca se saca menos de 7.' },
+  elegido: { tier: 'mitico', label: 'El elegido', emoji: '🌟', text: 'Uno solo en todo el universo. No se lesiona, no envejece en la cancha, rinde siempre al máximo y cualquier hinchada lo quiere.' },
 };
-export const TRAIT_CLASHES = [['leal', 'mercenario'], ['pechoFrio', 'muneco'], ['fiestero', 'lloron'], ['lider', 'lloron'], ['hijoDelClub', 'mercenario']];
+export const TRAIT_CLASHES = [['leal', 'mercenario'], ['pechoFrio', 'muneco'], ['fiestero', 'lloron'], ['lider', 'lloron'], ['hijoDelClub', 'mercenario'],
+  ['guerrero', 'cristal'], ['caballero', 'calenton'], ['leal', 'trotamundos'], ['hijoDelClub', 'trotamundos'], ['precoz', 'anejo'],
+  ['inoxidable', 'cristal'], ['inoxidable', 'guerrero'], ['elegido', 'cristal'], ['elegido', 'guerrero'], ['elegido', 'mufa'], ['talisman', 'mufa'],
+  ['mago', 'pechoFrio'], ['otroPlaneta', 'vendeHumo'], ['peterPan', 'precoz']];
+const NORMAL_TRAITS = Object.keys(TRAITS).filter((k) => tierOf(TRAITS[k]) === 'normal');
+const CLASSIC_TRAITS = NORMAL_TRAITS.slice(0, NORMAL_TRAITS.indexOf('guerrero'));
+const hasT = (life, k) => !!life?.traits?.includes(k);
 
 export const MOOD_LEVELS = [
   { min: 80, id: 'euforico', label: 'Eufórico', emoji: '🤩' },
@@ -76,11 +105,11 @@ const GOAL_MARKS = [10, 25, 50, 100, 150, 200, 250, 300, 400, 500];
 const APP_MARKS = [50, 100, 200, 300, 400, 500, 750, 1000];
 const HAUL = { 3: 'Hat-trick', 4: 'Póker', 5: 'Manito' };
 
-function birthTraits(seed, id) {
+function birthTraits(seed, id, pool = NORMAL_TRAITS) {
   const rng = createRng(`${seed}|${id}|rasgos`);
   const count = rng.next() < 0.35 ? 3 : 2;
   const out = [];
-  for (const key of rng.shuffle(Object.keys(TRAITS))) {
+  for (const key of rng.shuffle(pool)) {
     if (out.length >= count) break;
     if (TRAIT_CLASHES.some(([a, b]) => (a === key && out.includes(b)) || (b === key && out.includes(a)))) continue;
     out.push(key);
@@ -108,6 +137,7 @@ function startingBond(life, isOrigin, elo, mateElos) {
   // Si se lo considera mejor que el resto, lo aceptan; si no, le son indiferentes.
   let score = avg !== null && elo > avg ? 20 : 0;
   if (isOrigin && life.traits.includes('hijoDelClub')) score = Math.max(score, 50);
+  if (life.traits.includes('elegido')) score = Math.max(score, 40); // cualquier hinchada lo arranca queriendo
   return score;
 }
 
@@ -120,10 +150,10 @@ function initialBond(state, person, teamId, life) {
 // recorriendo sus partidos en orden. No guarda: quien modifica el estado llama a state.put.
 export function lifeOf(state, person, { fresh = false } = {}) {
   if (person.life?.v === 1) return person.life;
-  const traits = birthTraits(state.meta.seed, person.id);
+  const traits = withRarity(state, person, birthTraits(state.meta.seed, person.id, rarityOn(state) ? NORMAL_TRAITS : CLASSIC_TRAITS));
   const life = {
     v: 1, traits, age: birthAge(state.meta.seed, person.id), mood: restMood(traits) + 4, notes: [], bonds: {},
-    bench: 0, apps: 0, goals: 0, assists: 0, titles: 0, derbyGoals: 0, milestones: [], aged: [], lastSeq: -1,
+    bench: 0, apps: 0, goals: 0, assists: 0, titles: 0, derbyGoals: 0, milestones: [], aged: [], lastSeq: -1, sr: 1,
   };
   person.life = life;
   if (!fresh) {
@@ -146,6 +176,22 @@ export function lifeOf(state, person, { fresh = false } = {}) {
   const stint = activeStintOf(state, person.id);
   if (stint && life.bonds[stint.teamId] === undefined) life.bonds[stint.teamId] = initialBond(state, person, stint.teamId, life);
   return life;
+}
+
+// Tirada de rareza de un jugador (una sola vez en su vida: life.sr). Devuelve los rasgos con el especial sumado.
+function withRarity(state, person, traits) {
+  if (!rarityOn(state)) return traits;
+  const key = rollSpecial(`${state.meta.seed}|${person.id}`, TRAITS, { canChosen: !chosenHolder(state) });
+  if (key === CHOSEN) claimChosen(state, person.id);
+  return withSpecial(traits, key, TRAIT_CLASHES);
+}
+// Universos de antes de las rarezas: tira a los que ya tenían vida. Devuelve true si le tocó algo.
+export function rollPlayerRarity(state, person) {
+  const life = person.life;
+  if (!life || life.sr) return false;
+  life.traits = withRarity(state, person, life.traits);
+  life.sr = 1;
+  return true;
 }
 
 // Prepara la vida de todos los jugadores (universos creados antes de esta función). Devuelve cuántos cambió.
@@ -313,13 +359,14 @@ function absorb(state, person, life, log, live) {
 
   // Vínculo con el club
   let base = 0.3 + (outcome === 'W' ? 0.25 : outcome === 'L' ? -0.15 : 0);
-  if (Number.isFinite(rating)) base += rating >= 8 ? 0.8 : rating < 5 ? -0.8 : 0;
+  if (Number.isFinite(rating)) base += rating >= 8 ? 0.8 : rating < 5 && !has('facha') ? -0.8 : 0;
   if ((row.role === GOALKEEPER || row.role === 'defensor') && ga === 0) base += 0.5;
   if (big && outcome === 'W') base += 1;
   let scoring = goals * 1.2 + assists * 0.6 + (derby ? goals * 2 : 0);
   if (has('botinero')) { scoring *= 1.6; base *= 0.6; }
   let gain = base + scoring;
   if (gain > 0 && has('leal')) gain *= 1.4;
+  if (gain > 0 && has('trotamundos')) gain *= 0.5;
   // Con la tribuna contenta los jugadores se encariñan más rápido; con la tribuna en contra, más lento.
   const fanMood = live ? state.teams.get(teamId)?.fans?.mood : undefined;
   if (gain > 0 && fanMood !== undefined) gain *= fanMood >= 80 ? 1.25 : fanMood >= 50 ? 1.18 : fanMood >= 20 ? 1.1 : fanMood >= -15 ? 1 : fanMood >= -45 ? 0.9 : fanMood >= -70 ? 0.8 : 0.65;
@@ -330,7 +377,7 @@ function absorb(state, person, life, log, live) {
 
 function benched(life, seq) {
   life.bench++;
-  const delta = life.traits.includes('ambicioso') ? -5 : life.traits.includes('lider') ? -2 : -3;
+  const delta = (life.traits.includes('ambicioso') ? -5 : life.traits.includes('lider') ? -2 : -3) * (life.traits.includes('caprichoso') ? 3 : 1);
   shiftMood(life, delta, seq, life.bench === 1 ? 'Se quedó afuera del equipo' : `${life.bench} partidos sin jugar`);
 }
 
@@ -390,6 +437,19 @@ export function livesAfterMatch(state, match, season) {
 
 // Probabilidad de retirarse en cada cumpleaños. 42 o más: seguro.
 export const RETIRE_TABLE = { 34: 0.03, 35: 0.15, 36: 0.3, 37: 0.5, 38: 0.7, 39: 0.85, 40: 0.95, 41: 0.98 };
+// La edad que siente para retirarse: el Precoz se cansa antes; el Inoxidable y el elegido aguantan hasta los 45.
+export function retireAge(life) {
+  if (hasT(life, 'inoxidable') || hasT(life, 'elegido')) return life.age - 4;
+  if (hasT(life, 'precoz')) return life.age + 2;
+  return life.age;
+}
+// La edad que sienten las piernas (rendimiento y declive): el Añejo la siente dos años más tarde; el elegido no envejece en la cancha.
+export function fieldAge(life) {
+  if (!life) return undefined;
+  if (hasT(life, 'elegido')) return Math.min(life.age, 29);
+  if (hasT(life, 'anejo')) return life.age - 2;
+  return life.age;
+}
 export function retireChance(age, mood = 55) {
   if (age < 34) return 0;
   const base = age >= 42 ? 1 : RETIRE_TABLE[age];
@@ -423,9 +483,13 @@ function ageSeason(state, season) {
     }
     if (year !== null) life.agedYear = year;
     life.aged = [...life.aged, season.id].slice(-40);
+    if (hasT(life, 'cometa') && (life.comet ?? 3) > 0) life.comet = (life.comet ?? 3) - 1;
+    // Peter Pan: cumple años cada dos temporadas.
+    const skip = hasT(life, 'peterPan') && (life.pp = !life.pp);
+    if (skip) { state.put('persons', person); continue; }
     life.age++;
     state.put('persons', person);
-    const loss = birthdayEloLoss(life.age);
+    const loss = birthdayEloLoss(fieldAge(life));
     if (loss && typeof person.elo === 'number') adjustElo(state, 'player', person.id, -loss);
     maybeRetire(state, person, life);
   }
@@ -434,7 +498,7 @@ function ageSeason(state, season) {
 function maybeRetire(state, person, life) {
   if (state.meta.config.retirement !== true || person.retired || isEternal(state, person)) return;
   if (!life.retirePending) {
-    const chance = retireChance(life.age, life.mood);
+    const chance = retireChance(retireAge(life), life.mood);
     if (!chance) return;
     const rng = createRng(`${state.meta.seed}|${person.id}|retiro|${life.age}`);
     if (rng.next() >= chance) return;
@@ -519,8 +583,10 @@ export function ageCurve(age) {
   return -1.1;
 }
 
-// Factor de forma entre -1,6 y 1,4. Los jugadores eternos dependen solo de su suerte.
-export function formFactor(state, person, { big = false } = {}) {
+// Factor de forma entre -1,6 y 1,4 (los rasgos especiales y los poderes pueden pasarse). Los jugadores eternos dependen solo de su suerte.
+// ctx: { big, home (true local · false visitante · undefined neutral), opponentId }.
+const WILD = ['mago', 'caos', 'dosCaras', 'cometa', 'elegido'];
+export function formFactor(state, person, { big = false, home, opponentId } = {}) {
   if (isEternal(state, person)) return 0;
   const life = lifeOf(state, person);
   const has = (k) => life.traits.includes(k);
@@ -529,14 +595,27 @@ export function formFactor(state, person, { big = false } = {}) {
   if (big && has('pechoFrio')) traits -= 0.8;
   if (has('fiestero') && life.mood >= 80) traits -= 0.4;
   if (life.rusty > 0) traits -= 0.3; // falta de ritmo después de una lesión
+  if (has('localista') && home !== undefined) traits += home ? 0.35 : -0.35;
+  if (has('precoz') && life.age <= 21) traits += 0.5;
+  if (has('pulpo') && person.role === GOALKEEPER) traits += 0.6;
+  if (has('nostalgico') && opponentId && (state.index().stintsByPerson.get(person.id) ?? []).some((s) => s.teamId === opponentId && s.toSeq != null)) traits += 0.5;
+  if (has('dosCaras')) traits += life.apps % 2 === 0 ? 1 : -1;
+  if (big && has('mago')) traits += 1.6;
+  if (has('caos')) traits += createRng(`${state.meta.seed}|${person.id}|caos|${life.apps}`).next() < 0.5 ? -1.5 : 1.7;
+  if (has('cometa')) traits += (life.comet ?? 3) > 0 ? 1.6 : -0.2;
+  const wild = WILD.some(has);
+  let mood = 0.6 * (life.mood - 55) / 45;
+  if (has('elegido')) { mood = Math.max(0, mood); traits += 1.4; }
   // Poderes: bendecido o maldito, el efecto es fuerte.
   const spell = life.spell?.matches > 0 ? life.spell.kind : null;
   if (spell === 'bless') traits += 1.4;
   if (spell === 'curse') traits -= 1.4;
-  return round1(clamp(0.6 * (life.mood - 55) / 45 + ageCurve(life.age) + traits, spell ? -3 : -1.6, spell ? 2.8 : 1.4));
+  const loose = spell || wild;
+  return round1(clamp(mood + ageCurve(fieldAge(life)) + traits, loose ? -3 : -1.6, loose ? 2.8 : 1.4));
 }
-export const cardFactor = (person) => (person.life?.traits?.includes('calenton') ? 1.6 : 1);
+export const cardFactor = (person) => (hasT(person.life, 'calenton') ? 1.6 : hasT(person.life, 'caballero') ? 0.35 : 1);
 export const isMufa = (person) => !!person.life?.traits?.includes('mufa') || (person.life?.spell?.kind === 'curse' && person.life.spell.matches > 0);
+export const isTalisman = (person) => hasT(person.life, 'talisman');
 
 // ---------- Favoritos ----------
 export const favoritesOf = (state) => state.meta.favorites ?? [];
@@ -647,10 +726,14 @@ export function injuryRisk(state, person) {
   if (isEternal(state, person)) return 0;
   const life = lifeOf(state, person);
   let risk = INJURY_BASE;
-  if (life.age >= 34) risk *= 1.8;
-  else if (life.age >= 31) risk *= 1.4;
+  const age = fieldAge(life);
+  if (age >= 34) risk *= 1.8;
+  else if (age >= 31) risk *= 1.4;
+  if (life.traits.includes('inoxidable') || life.traits.includes('elegido')) return 0;
   if (life.traits.includes('calenton')) risk *= 1.3;
   if (life.traits.includes('fiestero')) risk *= 1.2;
+  if (life.traits.includes('guerrero')) risk *= 0.5;
+  if (life.traits.includes('cristal')) risk *= 2;
   if (life.rusty > 0) risk *= 1.3; // recién vuelto de una lesión
   if (life.spell?.matches > 0) risk *= life.spell.kind === 'curse' ? 4 : 0.2;
   return risk;

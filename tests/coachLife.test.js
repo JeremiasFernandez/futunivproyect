@@ -16,7 +16,7 @@ test('perfil del DT: rasgos de nacimiento reproducibles, edad y sin choques', as
   for (let i = 0; i < 40; i++) {
     const p = createPerson(s, { name: 'DT ' + i, role: 'dt' });
     const life = coachLifeOf(s, p);
-    assert.ok(life.traits.length >= 1 && life.traits.length <= 2);
+    assert.ok(life.traits.length >= 1 && life.traits.length <= 3); // 1 o 2 normales + el especial, si le tocó
     assert.ok(life.traits.every((k) => COACH_TRAITS[k]));
     assert.ok(!(life.traits.includes('leal') && life.traits.includes('mercenario')));
     assert.ok(life.age >= 36 && life.age <= 63);

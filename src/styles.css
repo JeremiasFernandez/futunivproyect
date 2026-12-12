@@ -3763,3 +3763,39 @@ html[data-motion='off'] .wr-in, html[data-motion='off'] .wr-cand, html[data-moti
 .awards-leaders { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 .cv-prize { border-color: color-mix(in srgb, var(--yellow) 55%, transparent); background: linear-gradient(160deg, rgba(255, 201, 40, 0.14), transparent); }
 .wr-page > .wr-in:has(> .wr-swing, > .wr-match) { align-self: stretch; }
+
+/* ---------- Rarezas de rasgos (V0.26.1) ---------- */
+/* Bronce, plata, dorado y mítico. El borde punteado de los rasgos normales pasa a sólido con el color de la rareza. */
+.tier-raro { --tier: #cd7f32; --tier-hi: #f0b27a; --tier-ink: #2a1503; }
+.tier-extraordinario { --tier: #b8c2cc; --tier-hi: #f2f6fa; --tier-ink: #10161c; }
+.tier-legendario { --tier: #ffc928; --tier-hi: #fff1a8; --tier-ink: #261b00; }
+.tier-mitico { --tier: #c084fc; --tier-hi: #ffe58a; --tier-ink: #1c0830; }
+.trait-chip[class*="tier-"] { border: 1px solid var(--tier); background: linear-gradient(135deg, color-mix(in srgb, var(--tier) 34%, transparent), color-mix(in srgb, var(--tier) 12%, transparent)); box-shadow: 0 0 10px color-mix(in srgb, var(--tier) 35%, transparent); }
+.trait-chip.tier-mitico { background: linear-gradient(120deg, rgba(192, 132, 252, 0.45), rgba(255, 201, 40, 0.35), rgba(96, 165, 250, 0.4)); background-size: 220% 220%; animation: tier-shine 4s ease-in-out infinite; }
+.tier-tag { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; color: var(--tier-ink); background: linear-gradient(135deg, var(--tier-hi), var(--tier)); vertical-align: middle; white-space: nowrap; }
+.trait-list li[class*="tier-"] { padding: 6px 8px; border-radius: 10px; border: 1px solid var(--tier); background: color-mix(in srgb, var(--tier) 10%, transparent); }
+.pw-card[class*="tier-"] { border-color: var(--tier); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tier) 45%, transparent), 0 0 14px color-mix(in srgb, var(--tier) 25%, transparent); }
+.trait-album .trait-locked[class*="tier-"] { opacity: 0.65; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tier) 16%, transparent) 0 8px, transparent 8px 16px); }
+.trait-tier-block + .trait-tier-block { margin-top: 14px; }
+.trait-tier-block .pw-sub small { font-weight: 500; }
+/* Tarjeta para rascar: la normal es gris azulada; las especiales tienen el color de su rareza y brillan. */
+.scratch-card:not([class*="tier-"]) { border-color: rgba(170, 186, 214, 0.6); }
+.scratch-card:not([class*="tier-"]) .scratch-foil { color: #0e1424; background: repeating-linear-gradient(135deg, #a7b3cb 0 8px, #8d9ab5 8px 16px); }
+.scratch-card[class*="tier-"] { border-color: var(--tier); box-shadow: 0 0 14px color-mix(in srgb, var(--tier) 55%, transparent); }
+.scratch-card[class*="tier-"] .scratch-foil::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%); background-size: 250% 100%; animation: tier-sweep 2.6s ease-in-out infinite; }
+@keyframes tier-sweep { 0% { background-position: 120% 0; } 60%, 100% { background-position: -120% 0; } }
+[data-motion="reduced"] .scratch-card[class*="tier-"] .scratch-foil::after { animation: none; }
+.scratch-card[class*="tier-"] .scratch-foil { color: var(--tier-ink); background: repeating-linear-gradient(135deg, var(--tier-hi) 0 8px, var(--tier) 8px 16px); }
+.scratch-card.tier-mitico .scratch-foil { background: linear-gradient(120deg, #c084fc, #ffe58a, #60a5fa, #c084fc); background-size: 300% 300%; animation: tier-shine 3s linear infinite; }
+.scratch-card[class*="tier-"].is-revealed { box-shadow: 0 0 0 2px var(--tier), 0 0 26px var(--tier); animation: tier-pop 0.6s ease-out; }
+.scratch-card.tier-mitico.is-revealed { animation: tier-pop 0.6s ease-out, tier-glow 2.4s ease-in-out 0.6s infinite; }
+.scratch-prize .tier-tag { margin-left: 0; }
+.scratch-card[class*="tier-"] .scratch-prize { flex-wrap: wrap; justify-content: center; }
+/* El elegido: aura dorada en su perfil. */
+.profile-hero.is-chosen { box-shadow: 0 0 0 2px rgba(255, 214, 90, 0.85), 0 0 34px rgba(255, 201, 40, 0.55), 0 0 70px rgba(192, 132, 252, 0.35); animation: tier-glow 3.2s ease-in-out infinite; }
+.profile-hero.is-chosen .person-card { filter: drop-shadow(0 0 14px rgba(255, 214, 90, 0.75)); }
+@keyframes tier-shine { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes tier-pop { 0% { transform: scale(0.92); } 55% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@keyframes tier-glow { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.12) saturate(1.15); } }
+[data-motion="reduced"] .trait-chip.tier-mitico, [data-motion="reduced"] .scratch-card.tier-mitico .scratch-foil,
+[data-motion="reduced"] .scratch-card[class*="tier-"].is-revealed, [data-motion="reduced"] .profile-hero.is-chosen { animation: none; }
