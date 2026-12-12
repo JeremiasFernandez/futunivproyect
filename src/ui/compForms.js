@@ -450,7 +450,7 @@ export async function openCompetitionForm({ competition = null, kind = null } = 
       mode = key;
       for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
       cupBox.hidden = mode !== 'copa'; recopaBox.hidden = mode !== 'recopa';
-      nameInput.placeholder = mode === 'recopa' ? 'Ej.: Recopa Sudamericana' : 'Ej.: Copa de la Liga';
+      nameInput.placeholder = mode === 'recopa' ? 'Ej.: Recopa del Sur' : 'Ej.: Copa de la Liga';
     } }, label))) : null;
   if (recopaBox) { cupBox.hidden = mode !== 'copa'; recopaBox.hidden = mode !== 'recopa'; }
   const current = competition ? importanceOf(state, competition).level : (k === 'league' ? 3 : 2);

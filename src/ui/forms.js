@@ -82,7 +82,7 @@ export async function openTeamForm({ team = null } = {}) {
     previewFor: () => team?h('img',{src:automaticArt(team,true),alt:'Escudo automático'}):h('span',null,'Escudo automático'),
   });
   const labels=labelFields(state,team);
-  const nameInput = h('input', { type: 'text', value: team ? team.name : '', maxlength: 60, required: true, placeholder: 'Ej.: Racing de Avellaneda' });
+  const nameInput = h('input', { type: 'text', value: team ? team.name : '', maxlength: 60, required: true, placeholder: 'Ej.: Atlético Los Álamos' });
   return formModal({
     title: team ? 'Editar equipo' : 'Crear club',
     submitLabel: team ? 'Guardar cambios' : 'Crear equipo',

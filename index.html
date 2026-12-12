@@ -4562,7 +4562,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.25.8';
+const APP_VERSION = '0.25.9';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -17871,7 +17871,7 @@ async function openTeamForm({ team = null } = {}) {
     previewFor: () => team?h('img',{src:automaticArt(team,true),alt:'Escudo automático'}):h('span',null,'Escudo automático'),
   });
   const labels=labelFields(state,team);
-  const nameInput = h('input', { type: 'text', value: team ? team.name : '', maxlength: 60, required: true, placeholder: 'Ej.: Racing de Avellaneda' });
+  const nameInput = h('input', { type: 'text', value: team ? team.name : '', maxlength: 60, required: true, placeholder: 'Ej.: Atlético Los Álamos' });
   return formModal({
     title: team ? 'Editar equipo' : 'Crear club',
     submitLabel: team ? 'Guardar cambios' : 'Crear equipo',
@@ -19054,7 +19054,7 @@ async function bulkCreate(){
   const count=h('output',{class:'intake-count'},'0 equipos');
   const names=h('textarea',{
     id:'club-intake-names',rows:7,spellcheck:false,
-    placeholder:'Boca Juniors\nRiver Plate\nRacing Club',
+    placeholder:'Atlético Los Álamos\nDeportivo Puerto Viejo\nSportivo Las Colinas',
     oninput:()=>{
       const total=names.value.split(/\r?\n/).filter(line=>line.trim()).length;
       count.textContent=total+(total===1?' equipo':' equipos');
@@ -24205,7 +24205,7 @@ async function openCompetitionForm({ competition = null, kind = null } = {}) {
       mode = key;
       for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
       cupBox.hidden = mode !== 'copa'; recopaBox.hidden = mode !== 'recopa';
-      nameInput.placeholder = mode === 'recopa' ? 'Ej.: Recopa Sudamericana' : 'Ej.: Copa de la Liga';
+      nameInput.placeholder = mode === 'recopa' ? 'Ej.: Recopa del Sur' : 'Ej.: Copa de la Liga';
     } }, label))) : null;
   if (recopaBox) { cupBox.hidden = mode !== 'copa'; recopaBox.hidden = mode !== 'recopa'; }
   const current = competition ? importanceOf(state, competition).level : (k === 'league' ? 3 : 2);

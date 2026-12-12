@@ -141,7 +141,7 @@ async function bulkCreate(){
   const count=h('output',{class:'intake-count'},'0 equipos');
   const names=h('textarea',{
     id:'club-intake-names',rows:7,spellcheck:false,
-    placeholder:'Boca Juniors\nRiver Plate\nRacing Club',
+    placeholder:'Atlético Los Álamos\nDeportivo Puerto Viejo\nSportivo Las Colinas',
     oninput:()=>{
       const total=names.value.split(/\r?\n/).filter(line=>line.trim()).length;
       count.textContent=total+(total===1?' equipo':' equipos');
