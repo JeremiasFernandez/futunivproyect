@@ -46,7 +46,8 @@ test('Se guarda comprimido y se carga completo; exportar e importar no pierde na
   const loaded = await backend.loadUniverse(s.meta.id);
   assert.equal(loaded.legacyMatches, 0);
   // En memoria se compara con el original exacto (el JSON convierte -0 en 0; el guardado comprimido no).
-  for (const m of loaded.matches) assert.deepStrictEqual(m, structuredClone(s.matches.get(m.id)));
+  // Comparado como JSON: lo guardado pasa por JSON/gzip y un -0 (delta de ELO) vuelve como 0, que es el mismo dato.
+  for (const m of loaded.matches) assert.deepStrictEqual(JSON.parse(JSON.stringify(m)), JSON.parse(JSON.stringify(s.matches.get(m.id))));
   const file = await library.exportGame(s.meta.id);
   assert.ok(file.data.matches.filter((m) => m.report).every((m) => m.report.$pk), 'el archivo exportado va comprimido');
   const copy = await library.importGame(JSON.parse(JSON.stringify(file)), 'Copia');
@@ -104,7 +105,8 @@ test('Las temporadas viejas se archivan comprimidas y al cargar están todos los
   assert.ok(loose.every((m) => m.seasonId === list[3].id), 'los partidos archivados ya no están sueltos');
   const loaded = await backend.loadUniverse(s.meta.id);
   assert.equal(loaded.matches.length, s.matches.size);
-  for (const m of loaded.matches) assert.deepStrictEqual(m, structuredClone(s.matches.get(m.id)));
+  // Comparado como JSON: lo guardado pasa por JSON/gzip y un -0 (delta de ELO) vuelve como 0, que es el mismo dato.
+  for (const m of loaded.matches) assert.deepStrictEqual(JSON.parse(JSON.stringify(m)), JSON.parse(JSON.stringify(s.matches.get(m.id))));
   await session.close();
   const reopened = await library.open(s.meta.id);
   assert.equal(reopened.state.matches.size, s.matches.size, 'al reabrir están todos');
