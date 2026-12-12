@@ -4359,7 +4359,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.25.4';
+const APP_VERSION = '0.25.5';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -26644,7 +26644,7 @@ __defs["ui/quickSim.js"] = function () {
 const { h, toast } = __req("ui/dom.js");
 const { icon } = __req("ui/icons.js");
 const { app } = __req("ui/app-context.js");
-const { motion, devMode } = __req("ui/settings.js");
+const { motion } = __req("ui/settings.js");
 const { simulateMatchday } = __req("core/simulation.js");
 const { currentMatchday, seasonMatches } = __req("core/compQueries.js");
 const { pinFixtureDate } = __req("ui/fixtureDate.js");
@@ -26725,7 +26725,7 @@ function quickSimBar(state, season) {
         ? h('button', { class: 'btn btn-small', type: 'button', onclick: () => { auto.running = false; } }, '⏸ Pausar')
         : [
           h('button', { class: 'btn btn-small btn-primary', type: 'button', title: 'Juega la fecha sin transmisión y reacomoda la tabla', onclick: (e) => run(season.id, false, e.currentTarget) }, icon('play', 16), 'Simular fecha'),
-          devMode() ? h('button', { class: 'btn btn-small', type: 'button', title: 'Modo desarrollador: juega fecha por fecha hasta que termine la temporada', onclick: (e) => run(season.id, true, e.currentTarget) }, '⏩ Hasta el final') : null,
+          h('button', { class: 'btn btn-small', type: 'button', title: 'Juega fecha por fecha hasta que termine la temporada', onclick: (e) => run(season.id, true, e.currentTarget) }, '⏩ Hasta el final'),
         ]));
 }
 
