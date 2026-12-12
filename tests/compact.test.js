@@ -72,7 +72,8 @@ test('Un universo guardado en el formato viejo se convierte al abrirlo, con back
   const reopened = await library.open(s.meta.id);
   assert.equal((await backend.listBackups()).length, before + 1, 'se hizo un backup antes de convertir');
   assert.ok([...u.stores.matches.values()].filter((m) => m.report).every((m) => m.report.$pk), 'quedaron comprimidos');
-  assert.deepStrictEqual([...reopened.state.matches.values()].filter((m) => m.report).map((m) => m.report), reports);
+  // Comparado como JSON: un -0 (por ejemplo, un delta de ELO) vuelve como 0 y es el mismo dato.
+  assert.deepStrictEqual(JSON.parse(JSON.stringify([...reopened.state.matches.values()].filter((m) => m.report).map((m) => m.report))), JSON.parse(JSON.stringify(reports)));
   await reopened.close();
   const again = await library.open(s.meta.id);
   assert.equal((await backend.listBackups()).length, before + 1, 'la conversión se hace una sola vez');

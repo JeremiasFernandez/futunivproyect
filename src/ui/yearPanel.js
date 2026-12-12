@@ -7,7 +7,7 @@ import { crest } from './components.js';
 import { compEmblem } from './compParts.js';
 import { suspendBulletins } from './pressDesk.js';
 import { divisionsPanel } from './divisionsPanel.js';
-import { performanceMode } from './settings.js';
+import { performanceMode, devMode } from './settings.js';
 import { activeCompetitions, currentMatchday } from '../core/compQueries.js';
 import { seasonTitles } from '../core/titles.js';
 import { ruleText, startNewYear, yearStatus, yearSummary } from '../core/calendar.js';
@@ -138,7 +138,7 @@ export function yearPanel(session) {
   } else {
     actions = h('div', { class: 'actions actions-wrap' },
       h('button', { class: 'btn btn-primary', type: 'button', disabled: !status.playable, onclick: () => playDates(session, false) }, icon('play', 18), 'Jugar la próxima fecha del año'),
-      h('button', { class: 'btn', type: 'button', disabled: !status.playable, title: 'Juega fecha por fecha hasta que termine el año', onclick: () => playDates(session, true) }, '⏩ Simular hasta fin de año'));
+      devMode() ? h('button', { class: 'btn', type: 'button', disabled: !status.playable, title: 'Modo desarrollador: juega fecha por fecha hasta que termine el año', onclick: () => playDates(session, true) }, '⏩ Simular hasta fin de año') : null);
   }
   return h('section', { class: 'panel year-panel' }, head,
     status.fresh ? h('p', { class: 'muted' }, 'Las ligas arrancan juntas y cada copa cuando termina lo que la clasifica. En «Armar el año» lo acomodás arrastrando.') : null,

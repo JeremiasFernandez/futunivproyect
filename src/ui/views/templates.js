@@ -3,6 +3,7 @@ import { app } from '../app-context.js';
 import { loadTemplates, deleteSavedTemplate, toggleFavorite, isFavorite, formatBytes, TEMPLATE_REPO_URL } from '../../templateCatalog.js';
 import { templateTile, withDownloading } from '../templateCards.js';
 import { openTemplateDetail } from '../templateDetail.js';
+import { offerTour } from '../tour.js';
 import { imagePicker } from '../forms.js';
 import { templateStore, saveMyTemplate, updateMyTemplate } from '../../storage/myTemplates.js';
 import { SIZE_GROUPS, sizeOf } from '../../core/templateDetails.js';
@@ -77,7 +78,7 @@ export async function templatesView() {
     const name = h('input', { type: 'text', maxlength: 60, required: true, value: item.title });
     const entry = await formModal({ title: 'Nueva partida', submitLabel: 'Crear partida',
       body: field('Nombre de la nueva partida', name), onSubmit: async () => app.library.useTemplate(universe, name.value) });
-    if (entry) app.go('#/u/' + entry.id + '/teams');
+    if (entry) { app.go('#/u/' + entry.id + '/teams'); setTimeout(offerTour, 700); }
     else if (!item.mine && !item.saved) refresh(); // quedó guardada aunque no se haya creado la partida
   }
   function favorite(item) {

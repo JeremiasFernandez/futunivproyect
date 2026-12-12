@@ -89,6 +89,7 @@ export function celebrate({ kicker = '', title, subtitle = '', visual = null, so
   const mode = motion();
   if (mode === 'off' && !championship) {
     toast(subtitle ? `${title} · ${subtitle}` : title, 'ok', { sound: null });
+    if (onClosed) setTimeout(onClosed, 600);
     return;
   }
   let stopConfetti = null;

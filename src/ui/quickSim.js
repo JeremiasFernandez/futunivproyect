@@ -3,7 +3,7 @@
 import { h, toast } from './dom.js';
 import { icon } from './icons.js';
 import { app } from './app-context.js';
-import { motion } from './settings.js';
+import { motion, devMode } from './settings.js';
 import { simulateMatchday } from '../core/simulation.js';
 import { currentMatchday, seasonMatches } from '../core/compQueries.js';
 import { pinFixtureDate } from './fixtureDate.js';
@@ -84,6 +84,6 @@ export function quickSimBar(state, season) {
         ? h('button', { class: 'btn btn-small', type: 'button', onclick: () => { auto.running = false; } }, '⏸ Pausar')
         : [
           h('button', { class: 'btn btn-small btn-primary', type: 'button', title: 'Juega la fecha sin transmisión y reacomoda la tabla', onclick: (e) => run(season.id, false, e.currentTarget) }, icon('play', 16), 'Simular fecha'),
-          h('button', { class: 'btn btn-small', type: 'button', title: 'Juega fecha por fecha hasta que termine la temporada', onclick: (e) => run(season.id, true, e.currentTarget) }, '⏩ Hasta el final'),
+          devMode() ? h('button', { class: 'btn btn-small', type: 'button', title: 'Modo desarrollador: juega fecha por fecha hasta que termine la temporada', onclick: (e) => run(season.id, true, e.currentTarget) }, '⏩ Hasta el final') : null,
         ]));
 }

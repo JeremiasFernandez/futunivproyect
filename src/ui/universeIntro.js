@@ -4,6 +4,7 @@ import { h, replace, toast } from './dom.js';
 import { app } from './app-context.js';
 import { icon } from './icons.js';
 import { celebrate } from './fx.js';
+import { offerTour } from './tour.js';
 import { guard } from './actions.js';
 import { loadTemplates } from '../templateCatalog.js';
 import { templateCard, withDownloading } from './templateCards.js';
@@ -27,8 +28,9 @@ const FORMAT_INFO = {
 };
 
 // Festejo de universo nuevo: recién cuando quedó armado (antes salía al crearlo, con todo por elegir).
-function ready(name, subtitle = 'Tu universo está listo') {
-  celebrate({ kicker: 'Nueva partida', title: name, subtitle, visual: h('div', { class: 'big-ball' }, icon('ball', 76)), sound: 'newgame' });
+// Con «tour», al cerrarse el festejo se ofrece el recorrido (solo donde ya hay partidos para jugar).
+function ready(name, subtitle = 'Tu universo está listo', tour = false) {
+  celebrate({ kicker: 'Nueva partida', title: name, subtitle, visual: h('div', { class: 'big-ball' }, icon('ball', 76)), sound: 'newgame', onClosed: tour ? offerTour : undefined });
 }
 
 export function startView() {
@@ -95,7 +97,7 @@ export function startView() {
         result = await app.session.run((s) => { const r = createFriendClubs(s, area.value.split('\n'), pick.format); markIntroDone(s); return r; });
       });
       if (!ok) return;
-      ready(state.meta.name, `${result.count} equipos · ${START_FORMATS[pick.format].label}`);
+      ready(state.meta.name, `${result.count} equipos · ${START_FORMATS[pick.format].label}`, true);
       toast(`¡Listo! ${result.count} equipos y ${START_FORMATS[pick.format].label} armadas. Tocá «Iniciar temporada» para jugar.`, 'ok');
       app.go(`#/u/${uid}/season/${result.seasonIds[0]}`);
     }
@@ -134,7 +136,7 @@ export function startView() {
         // El universo vacío de la introducción se reemplaza por el de la plantilla.
         await app.closeSession();
         await app.library.remove(uid).catch(() => {});
-        ready(entry.name, item.title);
+        ready(entry.name, item.title, true);
         app.go(`#/u/${entry.id}/teams`);
       } finally { btn.disabled = false; }
     });

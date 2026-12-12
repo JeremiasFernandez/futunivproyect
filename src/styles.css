@@ -3611,3 +3611,27 @@ main > p.muted + .section-title { margin-top: 18px; }
 [data-perf='on'] .hud { background: #070d26; }
 [data-perf='on'] .modal-backdrop { background: rgba(3, 6, 18, 0.86); }
 [data-perf='on'] .newgame, [data-perf='on'] .start-panel { background: #0a1233; }
+
+/* ---------- Recorrido de bienvenida (tour.js) ---------- */
+.tour-dim { position: fixed; inset: 0; z-index: 88; pointer-events: none; opacity: 0; transition: opacity .2s; }
+.tour-dim.is-on { opacity: 1; }
+.tour-dim svg { display: block; }
+.tour-ring { fill: none; stroke: var(--yellow); stroke-width: 3; animation: tour-pulse 1.4s ease-in-out infinite; }
+@keyframes tour-pulse { 50% { stroke-opacity: .35; } }
+.tour-bubble { position: fixed; z-index: 89; background: linear-gradient(170deg, var(--night-3), var(--night-2)); border: 1px solid rgba(255, 255, 255, .22); border-left: 4px solid var(--yellow); border-radius: 10px; padding: 12px 14px 14px; box-shadow: 0 14px 34px rgba(0, 0, 0, .55); color: var(--text); animation: fade .2s both; }
+.tour-bubble-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.tour-count { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--yellow); }
+.tour-skip { background: none; border: 0; color: rgba(243, 246, 255, .7); font: inherit; font-size: .8rem; text-decoration: underline; cursor: pointer; padding: 4px 0; }
+.tour-skip:hover, .tour-skip:focus-visible { color: var(--text); }
+.tour-title { display: block; font-size: 1.05rem; }
+.tour-text { margin: 4px 0 0; font-size: .9rem; color: rgba(243, 246, 255, .8); }
+.tour-text:empty { display: none; }
+.tour-offer { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 16px; background: rgba(3, 6, 18, .72); animation: fade .18s both; }
+.tour-offer.is-leaving { animation: fade .18s reverse both; }
+.tour-offer-card { width: min(440px, 100%); background: linear-gradient(170deg, var(--night-3), var(--night-2)); border: 1px solid rgba(255, 255, 255, .22); border-top: 4px solid var(--yellow); border-radius: 12px; padding: 22px 22px 18px; box-shadow: 0 18px 44px rgba(0, 0, 0, .6); animation: pop .22s cubic-bezier(.2, 1.2, .4, 1) both; }
+.tour-offer-card h2 { margin: 0 0 8px; }
+.tour-offer-card p { margin: 0 0 10px; color: rgba(243, 246, 255, .85); line-height: 1.45; }
+.tour-kicker { font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--yellow) !important; margin-bottom: 4px !important; }
+.tour-question { font-weight: 600; color: var(--text) !important; }
+.tour-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+[data-motion='off'] .tour-ring { animation: none; }

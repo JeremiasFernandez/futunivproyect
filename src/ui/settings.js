@@ -13,7 +13,7 @@ import { APP_NAME, APP_VERSION } from '../core/constants.js';
 import { MARKET_LEVELS, marketLevel } from '../core/transferMarket.js';
 
 const KEY = 'tuligaza-settings-v1';
-const DEFAULTS = { sound: true, volume: 60, hover: false, motion: 'auto', statistics: 'dynamic', teamCards: 'original', performance: false };
+const DEFAULTS = { sound: true, volume: 60, hover: false, motion: 'auto', statistics: 'dynamic', teamCards: 'original', performance: false, dev: false };
 
 function load() {
   try {
@@ -45,6 +45,9 @@ export function applySettings() {
 }
 // Modo rendimiento: para celulares o compus lentas. Solo cambia cómo se ve y cada cuánto se redibuja, nunca los partidos.
 export const performanceMode = () => !!settings.performance;
+// Modo desarrollador (escondido: se activa tocando 7 veces la versión en Acerca de). Suma atajos para probar, como
+// simular un año o una copa entera de una: para jugar le sacan la gracia, por eso no están a la vista.
+export const devMode = () => !!settings.dev;
 
 function persist() {
   try {
@@ -89,6 +92,25 @@ async function saveUniverse(mutate, { refresh = false } = {}) {
 const configToggle = (state, key, label, { on = (v) => v !== false } = {}) =>
   toggle(label, on(state.meta.config[key]), (value) => saveUniverse((s) => { s.meta.config[key] = value; }));
 
+// La versión: tocarla 7 veces seguidas activa el modo desarrollador.
+let taps = 0, tapTimer = null;
+function versionTap() {
+  return h('span', { class: 'set-version', style: 'cursor:default;user-select:none', onclick: () => {
+    if (settings.dev) return;
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => { taps = 0; }, 1500);
+    if (++taps < 7) return;
+    taps = 0;
+    settings.dev = true;
+    persist();
+    toast('Modo desarrollador activado.', 'ok');
+    app.refresh?.();
+    reopen();
+  } }, `${APP_NAME} ${APP_VERSION}`);
+}
+// Vuelve a dibujar la pestaña abierta (para mostrar u ocultar la sección del modo desarrollador).
+let reopen = () => {};
+
 // ---------- Pestañas ----------
 function screenTab() {
   const soundToggle = toggle('Activar sonidos', settings.sound, (value) => {
@@ -116,7 +138,7 @@ function screenTab() {
       option('Sonido al pasar el cursor', 'Un toquecito al pasar por los botones.', hoverToggle),
       h('button', { class: 'btn btn-small set-try', type: 'button', onclick: () => sfx.play('achievement') }, icon('volume', 16), 'Probar sonido')),
     group('Rendimiento',
-      option('Modo rendimiento', 'Para celulares o compus lentas: apaga las animaciones, los desenfoques y las sombras pesadas, y al simular el año juega varias fechas de corrido antes de redibujar la pantalla. No cambia nada de los partidos.',
+      option('Modo rendimiento', 'Para celulares o compus lentas: apaga las animaciones, los desenfoques y las sombras pesadas. No cambia nada de los partidos.',
         toggle('Modo rendimiento', settings.performance, (value) => { settings.performance = value; persist(); syncMotion(); }))),
     group('Pantalla',
       option('Animaciones', 'Reducidas quita los efectos grandes y en movimiento. Sin animaciones los apaga del todo.',
@@ -126,8 +148,11 @@ function screenTab() {
       option('Tarjetas en celulares', 'Compacto achica las tarjetas en pantallas chicas.',
         select('Tarjetas en celulares', [['original', 'Original'], ['compact', 'Compacto']], settings.teamCards, (v) => { settings.teamCards = v; persist(); }))),
     group('Acerca de',
-      option(`${APP_NAME} ${APP_VERSION}`, 'Quién hizo el juego y qué se usó para armarlo.',
+      option(versionTap(), 'Quién hizo el juego y qué se usó para armarlo.',
         h('button', { class: 'btn btn-small', type: 'button', onclick: openCredits }, icon('star', 16), 'Créditos'))),
+    settings.dev ? group('Modo desarrollador',
+      option('Modo desarrollador', 'Muestra los atajos para probar: «Simular hasta fin de año» y «Hasta el final» en ligas y copas.',
+        toggle('Modo desarrollador', true, (value) => { if (!value) { settings.dev = false; persist(); toast('Modo desarrollador desactivado.', 'info'); app.refresh?.(); reopen(); } }))) : null,
     h('p', { class: 'set-note' }, icon('gear', 14), 'Estas opciones se guardan solo en este navegador y valen para todos tus universos.'),
   ];
 }
@@ -230,5 +255,6 @@ export function openSettings() {
       h('div', { class: 'actions' }, h('button', { class: 'btn btn-primary', type: 'button', onclick: () => modal.close() }, 'Listo'))),
   });
   open(lastTab);
+  reopen = () => { if (body.isConnected) open(lastTab); };
   return modal;
 }

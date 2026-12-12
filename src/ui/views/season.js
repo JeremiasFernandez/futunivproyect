@@ -30,6 +30,7 @@ import { qualifiersPerGroup, roundInfo } from '../../core/fixtures.js';
 import { runBroadcast } from '../broadcast.js';
 import { yearStatus, calendarRule } from '../../core/calendar.js';
 import { quickSimBar } from '../quickSim.js';
+import { devMode } from '../settings.js';
 import { labelsOf } from '../teamOrganization.js';
 import { pinnedFixtureDate, pinFixtureDate } from '../fixtureDate.js';
 import { statisticsPanel } from './statistics.js';
@@ -527,7 +528,7 @@ function fixtureTab(state, season) {
   const knockout = list[0]?.stage === 'knockout';
   const roundInfoNow = knockout ? st.rounds?.[list[0].round] : null;
   const longRound = knockout && (new Set(matches.filter((m) => m.stage === 'knockout' && m.round === list[0].round).map((m) => m.matchday)).size > 1 || (roundInfoNow?.legs ?? 1) > 1 || roundInfoNow?.playoff);
-  const toEnd = st.kind === 'knockout' ? h('button', { class: 'btn', type: 'button', title: 'Juega fecha por fecha hasta que termine la copa', onclick: (e) => playToEnd(season.id, e.currentTarget) }, '⏩ Hasta el final') : null;
+  const toEnd = st.kind === 'knockout' && devMode() ? h('button', { class: 'btn', type: 'button', title: 'Modo desarrollador: juega fecha por fecha hasta que termine la copa', onclick: (e) => playToEnd(season.id, e.currentTarget) }, '⏩ Hasta el final') : null;
   const controls = canPlay ? h('div', { class: 'actions actions-wrap fixture-actions' }, playDay, longRound ? roundButton : null, toEnd) : null;
   // El resto de la ronda (las otras vueltas). Con una sola vuelta no hay nada más que mostrar.
   const roundRest = round !== null ? matches.filter((m) => m.stage === 'knockout' && m.round === round && m.matchday !== sel) : [];
