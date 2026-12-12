@@ -88,6 +88,7 @@ export function forceDeparture(state, person, reason, seq = state.meta.seq) {
 
 function canLeave(state, person, teamId) {
   if (isEternal(state, person) || person.retired) return false;
+  if (activeStintOf(state, person.id)?.loan) return false; // a préstamo: no puede irse a un tercer club
   const after = completeness(state, teamId, person.id);
   return after.complete && after.players >= MIN_SQUAD_AFTER;
 }

@@ -491,7 +491,14 @@ export function noteMove(state, person, fromTeamId, toTeamId) {
     const hit = (type === 'principal' ? 120 : 70) * (life.traits.includes('leal') ? 1.3 : 1);
     milestone(life, { seq, kind: 'traitor', teamId: fromTeamId, text: `Se fue de ${from} al rival ${to}` });
     moveBond(state, person, life, fromTeamId, -hit, seq, true);
-    publish(state, `vida-${person.id}-${fromTeamId}-${toTeamId}-traicion`, 'Mercado', `${person.name} cruza la vereda`,
+    if (life.traits.includes('mercenario')) {
+      // El mercenario que se va al rival por plata: para su ex hinchada pasa a ser basura, sin vuelta atrás.
+      moveBond(state, person, life, fromTeamId, Math.min(0, -100 - (life.bonds[fromTeamId] ?? 0)), seq, true);
+      const fromTeam = state.teams.get(fromTeamId);
+      if (fromTeam?.fans) { fromTeam.fans.mood = Math.max(-100, fromTeam.fans.mood - 6); state.put('teams', fromTeam); }
+      publish(state, `vida-${person.id}-${fromTeamId}-${toTeamId}-basura`, 'Tribunas', `"${person.name} es basura": furia en ${from}`,
+        `Se fue a ${to}, el rival, detrás de la plata. En la tribuna de ${from} colgaron una bandera: su nombre tachado.`, fromTeamId, person.id);
+    } else publish(state, `vida-${person.id}-${fromTeamId}-${toTeamId}-traicion`, 'Mercado', `${person.name} cruza la vereda`,
       `${person.name} deja ${from} y firma con ${to}, su rival. En ${from} no se lo van a perdonar.`, toTeamId, person.id);
   } else {
     milestone(life, { seq, kind: 'move', teamId: toTeamId, text: `Dejó ${from} y llegó a ${to}` });

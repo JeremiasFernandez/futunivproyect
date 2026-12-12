@@ -5,6 +5,8 @@ import { fanClubFact } from '../fanClubParts.js';
 import { coachDerbies } from '../coachDerbies.js';
 import { isCoach } from '../../core/constants.js';
 import { coachProfile } from './coaches.js';
+import { rumorsOfPerson, RUMOR_LEVELS } from '../../core/rumors.js';
+import { valueChart } from '../valueChart.js';
 import { h } from '../dom.js';
 import { app } from '../app-context.js';
 import { universeShell } from '../shell.js';
@@ -29,8 +31,8 @@ import { contractOf, contractText } from '../../core/playerContracts.js';
 import { marketOn } from '../../core/transferMarket.js';
 import { money } from '../../core/economy.js';
 
-const KIND_TEXT = { transfer: 'Transferencia', signing: 'Fichaje', release: 'Baja' };
-const START_TEXT = { created: 'Alta en el club', transfer: 'Transferencia', signing: 'Fichaje', role_change: 'Cambio de rol' };
+const KIND_TEXT = { transfer: 'Transferencia', signing: 'Fichaje', release: 'Baja', loan: 'Préstamo', loanEnd: 'Vuelta de préstamo' };
+const START_TEXT = { created: 'Alta en el club', transfer: 'Transferencia', signing: 'Fichaje', role_change: 'Cambio de rol', loan: 'A préstamo', loanEnd: 'Vuelta de préstamo' };
 const END_TEXT = { expired: 'Contrato finalizado', transfer: 'Transferido', release: 'Liberado', replaced: 'Reemplazado como DT', dismissed: 'Despedido', resigned: 'Renunció', removed: 'Eliminado', team_removed: 'El club se eliminó', role_change: 'Cambió de rol', retired: 'Se retiró', interim_end: 'Fin del interinato' };
 
 // Pestañas del perfil: Resumen (estado actual), Carrera (estadísticas) e Historia (biografía, clubes y transferencias).
@@ -83,6 +85,8 @@ export function personView(personId, tab) {
         life ? quickFact('Edad', ageText(state, person, life)) : null,
         life && valueText(state, person) ? quickFact('Valor', valueText(state, person)) : null,
         life && marketOn(state) && contractOf(state, person) ? quickFact('Contrato', contractFact(state, person)) : null,
+        life && loanFact(state, person) ? quickFact('🔁 A préstamo', loanFact(state, person)) : null,
+        marketOn(state) && rumorsOfPerson(state, person.id).length ? quickFact('🗞️ Rumores', rumorFact(state, person)) : null,
         life ? quickFact('Ánimo', [moodChip(life), life.request ? h('span', { class: 'life-chip chip-wants-out' }, h('b', null, '🧳'), 'Quiere irse') : null]) : null,
         life && injuryChip(life) ? quickFact('Físico', injuryChip(life)) : null,
         life && team ? quickFact('Con la hinchada', bondChip(life.bonds[team.id] ?? 0)) : null,
@@ -159,6 +163,7 @@ export function personView(personId, tab) {
           life.milestones.length > 5 ? h('a', { class: 'text-link small', href: `#/u/${uid}/person/${personId}/bio` }, 'Ver biografía') : null),
           milestoneList(state, life.milestones.slice(0, 5), { empty: 'Su historia empieza con el primer partido.' })) : null,
         life ? relationsPanel(state, person) : null) : null,
+      life && marketOn(state) ? valueChart(state, person) : null,
       person.description ? h('section', { class: 'panel' }, h('h2', null, 'Descripción'), h('p', { class: 'prose' }, person.description)) : null,
       coach ? coachProfile(state, person) : null,
       personPresidency(state, person),
@@ -171,10 +176,27 @@ export function personView(personId, tab) {
 
 // Contrato del jugador: hasta cuándo y cuánto cobra (y si se va libre o espera una oferta).
 function contractFact(state, person) {
-  const { contract } = contractOf(state, person);
+  const { contract, stint } = contractOf(state, person);
   const offer = person.life?.offer;
   const to = offer && state.teams.get(offer.toTeamId);
   return [h('span', null, contractText(state, contract)), h('small', { class: 'muted' }, ` · ${money(contract.salary)}/año`),
+
     contract.renewal ? h('span', { class: 'life-chip chip-wants-out' }, h('b', null, '✍️'), 'Negociando renovación') : null,
-    to ? h('span', { class: 'life-chip chip-wants-out' }, h('b', null, '💼'), `Lo quiere ${to.name}`) : null];
+    to ? h('span', { class: 'life-chip chip-wants-out' }, h('b', null, offer.kind === 'loan' ? '🔁' : '💼'), offer.kind === 'loan' ? `Lo pide a préstamo ${to.name}` : `Lo quiere ${to.name}`) : null];
+}
+
+// Si está a préstamo: de qué club es, cuándo vuelve y si hay opción de compra.
+function loanFact(state, person) {
+  const st = contractOf(state, person)?.stint;
+  const owner = st?.loan && state.teams.get(st.loan.ownerId);
+  if (!owner) return null;
+  return [h('span', null, 'Es de ', teamLink(state, owner.id)), h('small', { class: 'muted' },
+    ` · vuelve al terminar el Año ${st.loan.until}${st.loan.option ? ` · opción de compra ${money(st.loan.option)}` : ''}`)];
+}
+
+// Clubes que lo quieren, con el nivel del rumor (1 se lo nombra … 4 casi confirmado).
+function rumorFact(state, person) {
+  const list = rumorsOfPerson(state, person.id).sort((a, b) => b.level - a.level).slice(0, 3);
+  return [list.map((r, i) => h('span', null, i ? ', ' : '', teamLink(state, r.teamId), h('small', { class: 'muted' }, ` (${RUMOR_LEVELS[r.level].short.toLowerCase()})`))),
+    h('div', null, h('a', { class: 'text-link small', href: `#/u/${state.meta.id}/rumors` }, 'Ver tablero'))];
 }

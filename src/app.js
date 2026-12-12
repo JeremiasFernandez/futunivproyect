@@ -24,6 +24,7 @@ import { freeAgentsView } from './ui/views/freeAgents.js';
 import { universeStatisticsView } from './ui/views/statistics.js';
 import { favoritesView } from './ui/views/favorites.js';
 import { requestsView } from './ui/views/requests.js';
+import { rumorsView } from './ui/views/rumors.js';
 import { Library } from './storage/library.js';
 import { IdbBackend } from './storage/idb.js';
 import { MemoryBackend } from './storage/memory.js';
@@ -53,6 +54,7 @@ function parseRoute() {
     if (section === 'stats') return { name: 'stats', uid };
     if (section === 'favs') return { name: 'favs', uid };
     if (section === 'requests') return { name: 'requests', uid };
+    if (section === 'rumors') return { name: 'rumors', uid };
     if (section === 'season' && parts[3]) return { name: 'season', uid, id: parts[3], tab: parts[4] };
     if (section === 'match' && parts[3]) return { name: 'match', uid, id: parts[3] };
     if (section === 'transfers') return { name: 'transfers', uid };
@@ -141,6 +143,7 @@ async function render() {
       else if (route.name === 'stats') node = universeStatisticsView();
       else if (route.name === 'favs') node = favoritesView();
       else if (route.name === 'requests') node = requestsView();
+      else if (route.name === 'rumors') node = rumorsView();
       else if (route.name === 'season') node = seasonView(route.id, route.tab);
       else if (route.name === 'match') node = matchView(route.id);
       else if (route.name === 'transfers') node = transfersView();

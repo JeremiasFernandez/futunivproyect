@@ -3525,3 +3525,73 @@ body[data-drag-level] .yb-pad { display: none !important; }
 .offers-toolbar { margin: -4px 0 12px; }
 .offers-toolbar + .request-grid, .request-grid + .section-title { margin-top: 4px; }
 main > p.muted + .section-title { margin-top: 18px; }
+.chip-loan { background: rgba(255, 201, 40, 0.22); color: #ffe08a; }
+.chip-loanEnd { background: rgba(167, 139, 250, 0.22); color: #d4c6ff; }
+.offer-card.is-loan { border-color: var(--yellow); background: linear-gradient(135deg, rgba(255, 201, 40, 0.12), rgba(10, 18, 48, 0.85)); }
+.chip-loan-out { background: rgba(255, 201, 40, 0.18); color: #ffe08a; }
+.loaned-out { margin-top: 22px; }
+
+/* ---------- Tablero de rumores (V0.25.1) ---------- */
+.rumor-toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; margin: 4px 0 10px; }
+.rumor-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.rumor-tab { border: 1px solid var(--line); background: var(--night-1); color: var(--text-2); font-family: var(--font-display); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: .04em; padding: 6px 12px; cursor: pointer; border-radius: 6px; }
+.rumor-tab.is-active { background: var(--yellow); color: #111; border-color: var(--yellow); }
+.rumor-filter { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; color: var(--text-3); }
+.rumor-filter select { min-width: 150px; }
+.rumor-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .8rem; color: var(--text-2); margin-bottom: 14px; }
+.rumor-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.rumor-swatch { display: inline-block; width: 28px; height: 0; border-top: 2px solid; }
+.rumor-swatch.lv-1, .rumor-line.lv-1 { border-color: #7d89aa; stroke: #7d89aa; }
+.rumor-swatch.lv-1 { border-top-style: dashed; }
+.rumor-swatch.lv-2, .rumor-line.lv-2 { border-color: var(--sky); stroke: var(--sky); }
+.rumor-swatch.lv-3, .rumor-line.lv-3 { border-color: var(--orange); stroke: var(--orange); border-top-width: 3px; }
+.rumor-swatch.lv-4, .rumor-line.lv-4 { border-color: var(--yellow); stroke: var(--yellow); border-top-width: 4px; }
+.rumor-swatch.lv-noise, .rumor-line.lv-noise { border-color: #56607e; stroke: #56607e; border-top-style: dotted; }
+.rumor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; align-items: start; }
+.rumor-card { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.rumor-card.top-4 { border-color: rgba(255, 201, 40, .55); box-shadow: 0 0 0 1px rgba(255, 201, 40, .25), 0 0 18px rgba(255, 201, 40, .12); }
+.rumor-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.rumor-fight { font-size: .75rem; font-weight: 700; color: var(--orange); white-space: nowrap; }
+.rumor-map { position: relative; width: 100%; max-width: 300px; margin: 0 auto; }
+.rumor-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rumor-line { stroke-width: 2; stroke-linecap: round; }
+.rumor-line.lv-1 { stroke-dasharray: 5 5; opacity: .8; }
+.rumor-line.lv-3 { stroke-width: 3; }
+.rumor-line.lv-4 { stroke-width: 4.5; filter: drop-shadow(0 0 4px rgba(255, 201, 40, .7)); }
+.rumor-line.lv-noise { stroke-dasharray: 2 5; opacity: .7; }
+.rumor-node { position: absolute; transform: translate(-50%, -50%); }
+.rumor-person .avatar { box-shadow: 0 0 0 3px var(--night-0), 0 0 0 5px var(--yellow); border-radius: 50%; }
+.rumor-club { display: grid; place-items: center; }
+.rumor-lv { position: absolute; right: -8px; bottom: -6px; min-width: 18px; height: 18px; border-radius: 9px; display: grid; place-items: center; font-size: .7rem; background: var(--night-3); color: var(--text); border: 1px solid var(--line); }
+.rumor-club.lv-3 .rumor-lv { background: var(--orange); color: #111; }
+.rumor-club.lv-4 .rumor-lv { background: var(--yellow); color: #111; }
+.rumor-more { align-self: center; font-size: .85rem; }
+.rumor-detail, .rumor-ended { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: .88rem; }
+.rumor-detail li { padding-top: 6px; border-top: 1px solid var(--line); }
+.rumor-pill { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 10px; background: var(--night-3); }
+.rumor-pill.lv-2 { background: rgba(76, 184, 255, .2); color: var(--sky); }
+.rumor-pill.lv-3 { background: rgba(255, 159, 67, .2); color: var(--orange); }
+.rumor-pill.lv-4 { background: var(--yellow); color: #111; }
+.rumor-wait { color: var(--yellow); font-weight: 700; }
+.rumor-ended li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 560px) {
+  .rumor-grid { grid-template-columns: 1fr; }
+  .rumor-map { max-width: 260px; }
+}
+
+/* ---------- Gráfico de valor de mercado (V0.25.1) ---------- */
+.value-chart .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.vc-wrap { position: relative; }
+.vc-svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.vc-grid { stroke: var(--line); stroke-width: 1; }
+.vc-axis { fill: var(--text-3); font-size: 11px; font-family: var(--font-body); }
+.vc-label { fill: var(--text-2); font-size: 11px; font-weight: 700; font-family: var(--font-body); }
+.vc-line { fill: none; stroke: var(--yellow); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.vc-move { fill: var(--sky); stroke: var(--night-1); stroke-width: 2; }
+.vc-dot { fill: var(--yellow); stroke: var(--night-1); stroke-width: 2; pointer-events: none; }
+.vc-cross { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+.vc-tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--night-0); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: .8rem; color: var(--text); white-space: nowrap; pointer-events: none; }
+.vc-legend { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; }
+.vc-key { width: 10px; height: 10px; border-radius: 50%; background: var(--sky); display: inline-block; }
+.vc-table { margin-top: 6px; font-size: .85rem; }
+.vc-table summary { cursor: pointer; color: var(--text-2); }

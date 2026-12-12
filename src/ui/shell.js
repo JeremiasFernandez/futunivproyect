@@ -27,7 +27,7 @@ document.addEventListener('pointerdown', (event) => {
 
 function transferNav(uid, active,press=false,requests=0) {
   // Eventos en dos grupos: lo que pasa en el universo y tus herramientas (antes estaba todo mezclado).
-  const items=press?[['—','Lo que pasa'],['news','📰 Noticias'],['events','🚪 Vestuario'],['—','Tus herramientas'],['favs','⭐ Favoritos'],['powers','✨ Poderes']]:[['transfers','🔁 Transferencias'],['free','🧑 Agentes libres'],['coaches','📋 Directores técnicos'],['requests',requests?`📨 Pedidos (${requests})`:'📨 Pedidos']];
+  const items=press?[['—','Lo que pasa'],['news','📰 Noticias'],['events','🚪 Vestuario'],['—','Tus herramientas'],['favs','⭐ Favoritos'],['powers','✨ Poderes']]:[['transfers','🔁 Transferencias'],['rumors','🗞️ Rumores'],['free','🧑 Agentes libres'],['coaches','📋 Directores técnicos'],['requests',requests?`📨 Pedidos (${requests})`:'📨 Pedidos']];
   const trigger = h('summary', { class: `nav-link${items.some(([key])=>key===active) ? ' is-active' : ''}` },
     icon(press?'list':'transfer', 22), !press && requests ? h('span',{class:'nav-dot',title:`${requests} pedidos pendientes`}) : null, h('span', {class:'lbl-long'}, press?'Eventos':'Mercado'), h('span',{class:'lbl-short'},press?'Eventos':'Mercado'), icon('chevron', 14));
   const dropdown = h('details', { class: 'nav-transfers', onkeydown: (event) => {

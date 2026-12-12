@@ -2,12 +2,18 @@ import { GOALKEEPER, isPlayerRole } from './constants.js';
 import { createRng } from './prng.js';
 import { DomainError } from './errors.js';
 import { membersOf, activeStintOf, completeness, squadFull } from './selectors.js';
-import { playerValue, canAfford, economyOf, economyLevelIndex, squadValue, money, wageBill, economyEnabled } from './economy.js';
+import { playerValue, canAfford, economyOf, economyLevelIndex, squadValue, money, wageBill, economyEnabled, bookClub } from './economy.js';
+import { recordTransfer } from './stints.js';
+import { growthLeft, growthAfterMatch } from './growth.js';
+import { addRumor, raiseRumor, endRumor, liveRumors, rumorById, tickRumors, marketTick } from './rumors.js';
+import { coachMarketAfterMatch, pendingCoachOffers } from './coachMarket.js';
+import { gloryRanks } from './coaches.js';
+import { recordValue, valuesAfterMatch } from './marketValue.js';
 import { movePerson } from './transfers.js';
 import { lifeOf, shiftMood, addMilestone, bondIndex, isEternal } from './lives.js';
 import { rivalryType } from './rivalries.js';
 import { publish } from './press.js';
-import { supporters } from './prestige.js';
+import { supporters, prestigeOf } from './prestige.js';
 import { shiftFans } from './fans.js';
 import { hasDna, presidentStyle } from './clubTraits.js';
 import { currentYear } from './years.js';
@@ -47,6 +53,9 @@ const has = (person, k) => !!person.life?.traits?.includes(k);
 const players = (state, teamId) => membersOf(state, teamId).filter((p) => isPlayerRole(p.role) && !p.retired);
 const eloOf = (p) => p.elo ?? 500;
 // Tamaño del club: nivel y cantidad de hinchas.
+// Club "grande": el cuarto de arriba en la tabla de grandeza (gloria, hinchas y ELO).
+const grandeur = (state, team) => gloryRanks(state).get(team.id) ?? 1;
+const isBig = (state, team) => grandeur(state, team) <= 0.25;
 const sizeOf = (state, team) => (eloOf(team) - 500) / 100 + Math.log10(1 + supporters(state, team)) / 2;
 
 // Nivel de un puesto: promedio del ELO de los que serían titulares.
@@ -64,16 +73,48 @@ function canSell(state, person, teamId) {
   return after.complete && after.players >= 11; // le tiene que quedar un equipo entero
 }
 
-// El mercado no funde a nadie: compra con lo que le sobra, guardando medio año de sueldos (si le falta gente para
-// armar el equipo, puede usar todo lo que canAfford le permite).
-function canSpend(state, team, price, urgent) {
-  if (!canAfford(state, team, price)) return false;
-  if (urgent || !economyEnabled(state)) return true;
-  const squad = squadValue(state, team.id);
-  return economyOf(state, team, squad).money - price >= wageBill(squad) * 0.5;
+// ---------- Memoria de cálculos ----------
+// Una búsqueda mira cientos de candidatos: el valor de cada plantel y de cada jugador se calcula una sola vez
+// mientras el universo no cambie (state.version). Antes se recalculaba el plantel del comprador por candidato.
+let memo = { state: null, version: -1 };
+function cache(state) {
+  if (memo.state !== state || memo.version !== state.version)
+    memo = { state, version: state.version, prestige: prestigeOf(state), squads: new Map(), values: new Map(), budgets: new Map() };
+  return memo;
 }
+function squadVal(state, teamId) {
+  const M = cache(state);
+  if (!M.squads.has(teamId)) M.squads.set(teamId, squadValue(state, teamId, M.prestige));
+  return M.squads.get(teamId);
+}
+function valueOf(state, person, team) {
+  const M = cache(state);
+  if (!M.values.has(person.id)) M.values.set(person.id, playerValue(state, person, { team, prestige: M.prestige }));
+  return M.values.get(person.id);
+}
+const levelOf = (state, team) => economyLevelIndex(economyOf(state, team, squadVal(state, team.id)).money, squadVal(state, team.id));
 
-const moneyTrouble = (state, team) => economyLevelIndex(economyOf(state, team).money, squadValue(state, team.id)) <= 1;
+// El mercado no funde a nadie: compra con lo que le sobra, guardando medio año de sueldos (si le falta gente para
+// armar el equipo, puede usar todo lo que canAfford le permite). Devuelve el máximo que puede pagar.
+function budgetOf(state, team, urgent) {
+  const M = cache(state);
+  const key = team.id + (urgent ? '!' : '');
+  if (M.budgets.has(key)) return M.budgets.get(key);
+  let budget = Infinity;
+  if (economyEnabled(state)) {
+    const squad = squadVal(state, team.id);
+    const money = economyOf(state, team, squad).money;
+    const bill = wageBill(squad);
+    // Lo mismo que canAfford: inhibido no paga nada; si no, puede quedar debiendo hasta su tope de riesgo.
+    budget = economyLevelIndex(money, squad) === 0 ? -Infinity : money + bill * presidentStyle(team).risk;
+    if (!urgent) budget = Math.min(budget, money - bill * 0.5);
+  }
+  M.budgets.set(key, budget);
+  return budget;
+}
+const canSpend = (state, team, price, urgent) => price <= budgetOf(state, team, urgent);
+
+const moneyTrouble = (state, team) => levelOf(state, team) <= 1;
 
 // ---------- Precio y voluntad del club vendedor ----------
 function sellerView(state, person, seller, sellerSquad, contract, Y) {
@@ -81,7 +122,7 @@ function sellerView(state, person, seller, sellerSquad, contract, Y) {
   const surplus = sellerSquad.filter((p) => p.role === person.role).length > (IDEAL[person.role] ?? 4);
   const broke = moneyTrouble(state, seller);
   const lastYear = contract && contract.until <= Y;
-  let price = playerValue(state, person, { team: seller }) * (hasDna(seller, 'exportador') ? 1.1 : 1) * presidentStyle(seller).sale;
+  let price = valueOf(state, person, seller) * (hasDna(seller, 'exportador') ? 1.1 : 1) * presidentStyle(seller).sale;
   let accept = 0.6;
   if (rank === 0) { price *= 2.1; accept = broke ? 0.35 : 0.08; }
   else if (rank <= 2) { price *= 1.5; accept = broke ? 0.45 : 0.25; }
@@ -90,9 +131,13 @@ function sellerView(state, person, seller, sellerSquad, contract, Y) {
   if (contract?.leaving) { price *= 0.35; accept += 0.45; }
   else if (lastYear) { price *= 0.7; accept += 0.2; }
   if (person.life?.youth === seller.id && bondIndex(person.life?.bonds?.[seller.id] ?? 0) >= 4) accept -= 0.2;
+  // Los grandes venden a sus figuras veteranas antes de que empiecen a bajar (y las cobran bien).
+  const peakSale = (person.life?.age ?? 0) >= 30 && rank <= 2 && isBig(state, seller);
+  if (peakSale) accept = Math.max(accept, 0.55);
   const why = contract?.leaving ? 'se le termina el contrato y se iba a ir gratis'
     : lastYear ? 'le queda un solo año de contrato'
     : broke ? `${seller.name} necesita la plata`
+    : peakSale ? `${seller.name} lo vende antes de que empiece a bajar`
     : surplus ? `a ${seller.name} le sobran jugadores en ese puesto` : null;
   return { price: Math.max(10_000, price), accept: Math.min(0.95, Math.max(0.02, accept)), why, key: rank <= 2 };
 }
@@ -110,7 +155,7 @@ function buyerPlan(state, team, squad, rng) {
 // Cuánto ofrece de sueldo un club (los ricos pagan más).
 function salaryOffer(state, person, buyer, current, rng) {
   const base = Math.max(current?.salary ?? 0, fairSalary(state, person, buyer));
-  const lvl = economyLevelIndex(economyOf(state, buyer).money, squadValue(state, buyer.id));
+  const lvl = levelOf(state, buyer);
   const offer = base * (1.1 + 0.1 * Math.max(0, lvl - 2) + rng.next() * 0.3);
   // Nadie le duplica más que el doble de lo que cobra (salvo que cobre menos de lo que vale).
   const cap = Math.max((current?.salary ?? offer) * 2, fairSalary(state, person, buyer) * 1.2);
@@ -145,59 +190,183 @@ function pendingFor(state) {
   return [...state.persons.values()].filter((p) => !p.archived && p.life?.offer);
 }
 
+// Objetivos que el club ya tiene en carpeta (rumores vivos de compra o préstamo).
+const targetsOf = (state, teamId) => liveRumors(state).filter((r) => r.teamId === teamId && (r.kind === 'buy' || r.kind === 'loan'));
+const MAX_TARGETS = 3;
+
 function tryBuy(state, buyer, rng, seq) {
   if (buyer.archived || buyer.soloPlayerId || buyer.national || squadFull(state, buyer.id)) return null;
-  const pending = pendingFor(state);
-  if (pending.some((p) => p.life.offer.toTeamId === buyer.id)) return null; // ya tiene una oferta esperando
-  if (economyLevelIndex(economyOf(state, buyer).money, squadValue(state, buyer.id)) <= 1) return null; // en deuda no compra
+  const targets = targetsOf(state, buyer.id);
+  if (targets.length >= MAX_TARGETS) return null;
+  const chased = new Set(targets.map((r) => r.personId));
+  const closing = new Set(liveRumors(state).filter((r) => r.level >= 4).map((r) => r.personId));
+  if (levelOf(state, buyer) <= 1) return null; // en deuda no compra
   const squad = players(state, buyer.id);
-  const plan = buyerPlan(state, buyer, squad, rng);
   const urgent = !completeness(state, buyer.id).complete;
+  // Los grandes con plata también apuestan por pibes con proyección (y después suelen prestarlos).
+  if (!urgent && levelOf(state, buyer) >= 3 && grandeur(state, buyer) <= 0.5 && rng.next() < 0.4) {
+    const r = tryProspect(state, buyer, chased, closing, rng);
+    if (r) return r;
+  }
+  const plan = buyerPlan(state, buyer, squad, rng);
   const Y = currentYear(state);
-  const lvl = economyLevelIndex(economyOf(state, buyer).money, squadValue(state, buyer.id));
+  const lvl = levelOf(state, buyer);
+  const budget = budgetOf(state, buyer, urgent);
+  const baseLine = plan.need ? lineLevel(squad, plan.role) - 40 : plan.min;
   const sellerCache = new Map();
   const candidates = [];
   for (const person of state.persons.values()) {
-    if (person.archived || person.retired || person.role !== plan.role || person.life?.offer) continue;
+    if (person.archived || person.retired || person.role !== plan.role || person.life?.offer || chased.has(person.id) || closing.has(person.id)) continue;
     if ((person.life?.cooldown ?? 0) > 0 || person.life?.request) continue;
     if (eloOf(person) < plan.min) continue;
     const st = activeStintOf(state, person.id);
-    if (!st || st.teamId === buyer.id) continue;
+    if (!st || st.teamId === buyer.id || st.loan) continue; // a los que están a préstamo no se los compra
     const seller = state.teams.get(st.teamId);
     if (!seller || seller.archived || seller.soloPlayerId) continue;
+    const cheap = valueOf(state, person, seller) * 0.2 <= budget; // ni con la mayor rebaja le alcanzaría
+    if (!cheap && budget < 0) continue;
     if (!sellerCache.has(seller.id)) sellerCache.set(seller.id, players(state, seller.id));
     const contract = contractOf(state, person)?.contract;
-    const view = sellerView(state, person, seller, sellerCache.get(seller.id), contract, Y);
-    if (!canSpend(state, buyer, view.price, urgent)) continue;
+    let view;
+    if (cheap) view = sellerView(state, person, seller, sellerCache.get(seller.id), contract, Y);
+    let loan = false;
+    if (!view || view.price > budget) {
+      // No le alcanza para comprarlo: si el dueño no lo usa, lo puede pedir a préstamo (paga solo el sueldo).
+      if (!loanable(sellerCache.get(seller.id), person, contract, Y) || budget < (contract?.salary ?? 0) * 0.5) continue;
+      view = { price: 0, accept: 0.7, why: `en ${seller.name} no tiene lugar`, key: false };
+      loan = true;
+    }
     // El rico apunta alto; el ajustado busca algo útil y barato.
-    const gain = (eloOf(person) - (plan.need ? lineLevel(squad, plan.role) - 40 : plan.min)) / 25;
+    const gain = (eloOf(person) - baseLine) / 25;
     const score = gain * (lvl >= 4 ? 1.4 : lvl === 3 ? 1 : 0.6) + rng.next() * 1.2 - (lvl <= 2 ? view.price / 2_000_000 : 0);
-    candidates.push({ person, seller, contract, view, score });
+    candidates.push({ person, seller, contract, view, score: score - (loan ? 0.4 : 0), loan });
   }
   candidates.sort((a, b) => b.score - a.score);
-  for (const c of candidates.slice(0, 10)) {
-    if (!canSell(state, c.person, c.seller.id)) continue;
-    // Un club grande que viene a buscar tienta un poco más al vendedor.
-    const tempt = sizeOf(state, buyer) > sizeOf(state, c.seller) + 0.5 ? 0.1 : 0;
-    if (rng.next() >= c.view.accept + tempt) continue;
-    return negotiate(state, buyer, c, plan, rng, seq);
-  }
-  return null;
+  const c = candidates.slice(0, 6).find((x) => canSell(state, x.person, x.seller.id));
+  if (!c) return null;
+  // Nace el rumor. Si le falta un puesto, arranca más avanzado (ya hay un contacto).
+  const note = c.loan ? `pide a préstamo a ${c.person.name}: ${c.view.why}`
+    : c.view.why ? `va por ${c.person.name}: ${c.view.why}`
+    : plan.need ? `necesita ${ROLE_NAME[c.person.role]}` : `quiere reforzar ${LINE_NAME[c.person.role]}`;
+  return addRumor(state, { kind: c.loan ? 'loan' : 'buy', personId: c.person.id, teamId: buyer.id, fromTeamId: c.seller.id,
+    level: plan.need || urgent ? 2 : 1, fee: c.view.price, need: plan.need, note });
 }
 
-// Arma la pulseada: el comprador y hasta dos clubes más que también lo quieren. El jugador elige.
-function negotiate(state, buyer, c, plan, rng, seq) {
-  const { person, seller, contract, view } = c;
-  const bidders = [{ team: buyer, fee: view.price }];
-  const rivals = [...state.teams.values()].filter((t) => t.id !== buyer.id && t.id !== seller.id && !t.archived && !t.soloPlayerId && !t.national
-    && !squadFull(state, t.id) && lineLevel(players(state, t.id), person.role) < eloOf(person) && canSpend(state, t, view.price * 1.15, false));
-  for (const t of rng.shuffle(rivals).slice(0, 4)) {
-    if (bidders.length >= 3) break;
-    if (rng.next() < 0.12) bidders.push({ team: t, fee: view.price * (1.05 + rng.next() * 0.15) });
+// Una promesa: 20 años o menos, con mucho margen para crecer y que el vendedor no tenga como figura.
+function tryProspect(state, buyer, chased, closing, rng) {
+  const budget = budgetOf(state, buyer, false);
+  let best = null;
+  for (const person of state.persons.values()) {
+    if (person.archived || person.retired || !isPlayerRole(person.role) || (person.life?.age ?? 99) > 20) continue;
+    if (person.life?.offer || chased.has(person.id) || closing.has(person.id) || (person.life?.cooldown ?? 0) > 0) continue;
+    const left = growthLeft(state, person);
+    if (left < 60) continue;
+    const st = activeStintOf(state, person.id);
+    if (!st || st.teamId === buyer.id || st.loan) continue;
+    const seller = state.teams.get(st.teamId);
+    if (!seller || seller.soloPlayerId || grandeur(state, seller) < grandeur(state, buyer)) continue;
+    if (valueOf(state, person, seller) * 1.5 > budget * 0.4) continue;
+    const score = left + rng.next() * 40;
+    if (!best || score > best.score) best = { person, seller, score };
   }
-  const options = bidders.map((b) => {
+  if (!best) return null;
+  return addRumor(state, { kind: 'buy', personId: best.person.id, teamId: buyer.id, fromTeamId: best.seller.id, level: 2, prospect: true,
+    fee: valueOf(state, best.person, best.seller) * 1.3, note: `apuesta por la promesa ${best.person.name}` });
+}
+
+// Los grandes ponen en venta a una figura veterana antes de que empiece a bajar: le buscan comprador.
+function trySellVeteran(state, seller, rng) {
+  if (seller.archived || seller.soloPlayerId || seller.national || !isBig(state, seller)) return null;
+  const squad = players(state, seller.id);
+  const chased = new Set(liveRumors(state).map((r) => r.personId));
+  const pick = squad.filter((p) => (p.life?.age ?? 0) >= 30 && (p.life?.age ?? 0) <= 32 && squadRank(squad, p) <= 3 && !chased.has(p.id)
+    && !p.life?.offer && canSell(state, p, seller.id) && !contractOf(state, p)?.contract?.leaving)
+    .sort((a, b) => eloOf(b) - eloOf(a))[0];
+  if (!pick) return null;
+  const price = valueOf(state, pick, seller) * 1.2;
+  const buyers = [...state.teams.values()].filter((t) => t.id !== seller.id && !t.archived && !t.soloPlayerId && !t.national && !squadFull(state, t.id)
+    && targetsOf(state, t.id).length < MAX_TARGETS && lineLevel(players(state, t.id), pick.role) < eloOf(pick) && canSpend(state, t, price, false));
+  if (!buyers.length) return null;
+  const buyer = rng.pick ? rng.pick(buyers) : buyers[rng.int(buyers.length)];
+  const r = addRumor(state, { kind: 'buy', personId: pick.id, teamId: buyer.id, fromTeamId: seller.id, level: 2, sale: true, fee: price,
+    note: `va por ${pick.name}: ${seller.name} lo vende antes de que empiece a bajar` });
+  if (r) publish(state, `venta-veterano-${pick.id}-${r.id}`, 'Mercado', `${seller.name} escucha ofertas por ${pick.name}`,
+    `Tiene ${pick.life.age} años y está en su mejor momento: en ${seller.name} creen que es hora de venderlo bien.`, seller.id, pick.id, { minor: true });
+  return r;
+}
+
+// ---------- Préstamos ----------
+// Un jugador se presta si en su club no es titular (o es un pibe que necesita minutos), no es figura y no está en
+// su último año de contrato. El que lo recibe paga el sueldo; vuelve solo al terminar el año.
+function loanable(ownerSquad, person, contract, Y) {
+  if (!contract || contract.leaving || contract.until <= Y) return false;
+  const sameRole = ownerSquad.filter((p) => p.role === person.role).sort((a, b) => eloOf(b) - eloOf(a));
+  const rank = sameRole.findIndex((p) => p.id === person.id);
+  if (squadRank(ownerSquad, person) <= 2) return false;
+  return rank >= (STARTERS[person.role] ?? 2) || ((person.life?.age ?? 30) <= 21 && (person.life?.bench ?? 0) >= 2);
+}
+
+function negotiateLoan(state, person, owner, to, contract, reason, rng, seq, rumor = null) {
+  // ¿Le sirve al jugador? Si allá va a jugar, casi siempre sí.
+  const plays = lineLevel(players(state, to.id), person.role) < eloOf(person) + 20;
+  const score = moveScore(state, person, owner, to, contract?.salary ?? 0, contract, rng) + (plays ? 0.9 : -0.4) + ((person.life?.bench ?? 0) >= 3 ? 0.4 : 0);
+  const life = lifeOf(state, person);
+  if (score <= 0) {
+    life.cooldown = COOLDOWN; state.put('persons', person);
+    if (rumor) endRumor(state, rumor, 'fell', `${person.name} no quiso ir a préstamo`);
+    return { refused: true, personId: person.id };
+  }
+  if (rumor) raiseRumor(state, rumor, 4);
+  // A veces el que lo recibe se guarda una opción de compra (un poco más de lo que vale hoy).
+  const option = rng.next() < 0.4 ? roundFee(valueOf(state, person, owner) * (1.1 + rng.next() * 0.3)) : null;
+  const offer = { kind: 'loan', seq, fromTeamId: owner.id, toTeamId: to.id, fee: 0, salary: contract?.salary ?? fairSalary(state, person, owner), option, reason, rivals: [], rumorId: rumor?.id ?? null };
+  if (askMode(state)) {
+    life.offer = offer;
+    state.put('persons', person);
+    publish(state, `mercado-prestamo-${person.id}-${seq}`, 'Mercado', `${to.name} quiere a ${person.name} a préstamo`,
+      `${reason}.${option ? ` Con opción de compra por ${money(option)}.` : ''}`, to.id, person.id, { minor: true });
+    return { offer: true, personId: person.id };
+  }
+  return completeOffer(state, person, offer);
+}
+
+// El dueño sale a prestar: un pibe con techo que no juega, o un suplente que le sobra.
+function tryLoanOut(state, owner, rng, seq) {
+  if (owner.archived || owner.soloPlayerId || owner.national) return null;
+  const squad = players(state, owner.id);
+  const Y = currentYear(state);
+  const pending = new Set([...pendingFor(state).map((p) => p.id), ...liveRumors(state).filter((r) => r.kind === 'loan' || r.level >= 3).map((r) => r.personId)]);
+  const options = squad.filter((p) => !pending.has(p.id) && !p.life?.request && (p.life?.cooldown ?? 0) <= 0 && canSell(state, p, owner.id)
+    && loanable(squad, p, contractOf(state, p)?.contract, Y));
+  if (!options.length) return null;
+  const growth = (p) => growthLeft(state, p);
+  const person = options.sort((a, b) => growth(b) + (b.life?.bench ?? 0) * 5 - growth(a) - (a.life?.bench ?? 0) * 5)[0];
+  const contract = contractOf(state, person).contract;
+  // Adónde: un club que lo necesite (donde juegue) y pueda pagarle el sueldo.
+  let best = null;
+  for (const t of state.teams.values()) {
+    if (t.id === owner.id || t.archived || t.soloPlayerId || t.national || squadFull(state, t.id)) continue;
+    if (budgetOf(state, t, false) < contract.salary * 0.5) continue;
+    if (targetsOf(state, t.id).length >= MAX_TARGETS) continue;
+    const gap = eloOf(person) - lineLevel(players(state, t.id), person.role);
+    if (gap < -10) continue;
+    const score = gap / 30 + rng.next();
+    if (!best || score > best.score) best = { t, score };
+  }
+  if (!best) return null;
+  const young = (person.life?.age ?? 30) <= 21;
+  // El dueño lo ofrece: el rumor nace en nivel 2.
+  return addRumor(state, { kind: 'loan', personId: person.id, teamId: best.t.id, fromTeamId: owner.id, level: 2, fee: 0, offered: true,
+    note: young ? `lo pide a préstamo: ${owner.name} quiere que sume minutos` : `lo pide a préstamo: en ${owner.name} no lo tienen en cuenta` });
+}
+
+// La pulseada: todos los clubes que llegaron a nivel 2 o más con este jugador. Él elige (o rechaza a todos).
+// bids: [{ rumor, team, fee }]. Devuelve el resultado; los rumores quedan cerrados o en nivel 4.
+function negotiate(state, person, seller, contract, bids, rng, seq) {
+  const base = Math.min(...bids.map((b) => b.fee));
+  const options = bids.map((b) => {
     const salary = salaryOffer(state, person, b.team, contract, rng);
-    return { ...b, salary, score: moveScore(state, person, seller, b.team, salary, contract, rng) + (b.fee - view.price) / Math.max(1, view.price) };
+    return { ...b, salary, score: moveScore(state, person, seller, b.team, salary, contract, rng) + (b.fee - base) / Math.max(1, base) };
   }).sort((a, b) => b.score - a.score);
   const best = options[0];
   const life = lifeOf(state, person);
@@ -205,15 +374,17 @@ function negotiate(state, buyer, c, plan, rng, seq) {
     // Rechazó a todos: se queda.
     life.cooldown = COOLDOWN;
     state.put('persons', person);
+    for (const o of options) endRumor(state, o.rumor, 'fell', `${person.name} prefirió quedarse en ${seller.name}`);
     publish(state, `mercado-rechazo-${person.id}-${seq}`, 'Mercado', `${person.name} le dijo que no a ${options.map((o) => o.team.name).join(' y ')}`,
       `${seller.name} había aceptado venderlo, pero ${person.name} prefirió quedarse.`, seller.id, person.id, { minor: true });
     return { refused: true, personId: person.id };
   }
-  const reason = view.why ? `${best.team.name} va por ${person.name}: ${view.why}`
-    : plan.need ? `${best.team.name} necesita ${ROLE_NAME[person.role]}` : `${best.team.name} quiere reforzar ${LINE_NAME[person.role]}`;
+  for (const o of options.slice(1)) endRumor(state, o.rumor, 'fell', `${person.name} eligió ${best.team.name}`);
+  raiseRumor(state, best.rumor, 4);
+  const reason = `${best.team.name} ${best.rumor.note}`;
   const years = contractYears(person.life?.age, rng);
   const offer = { seq, fromTeamId: seller.id, toTeamId: best.team.id, fee: roundFee(best.fee), salary: best.salary, years, reason,
-    rivals: options.slice(1).map((o) => o.team.id) };
+    rivals: options.slice(1).map((o) => o.team.id), rumorId: best.rumor.id };
   if (askMode(state)) {
     life.offer = offer;
     state.put('persons', person);
@@ -228,6 +399,23 @@ function negotiate(state, buyer, c, plan, rng, seq) {
 function completeOffer(state, person, offer) {
   const Y = currentYear(state);
   const from = state.teams.get(offer.fromTeamId), to = state.teams.get(offer.toTeamId);
+  if (offer.kind === 'loan') {
+    const deal = { ...(contractOf(state, person)?.contract ?? {}) };
+    delete deal.renewal; delete deal.talks;
+    movePerson(state, person.id, to.id, { fee: 0, kind: 'loan', contract: deal,
+      loan: { ownerId: from.id, until: Y, option: offer.option ?? null, apps0: person.life?.apps ?? 0 } });
+    const fresh = state.persons.get(person.id);
+    const life = lifeOf(state, fresh);
+    life.offer = null;
+    life.cooldown = COOLDOWN;
+    addMilestone(life, { seq: state.meta.seq, kind: 'loan', teamId: to.id, text: `Se fue a préstamo de ${from.name} a ${to.name}` });
+    state.put('persons', fresh);
+    publish(state, `mercado-cedido-${person.id}-${offer.seq}`, 'Mercado', `${person.name}, a préstamo en ${to.name}`,
+      `${from.name} lo cede hasta fin del Año ${Y}. ${to.name} se hace cargo del sueldo${offer.option ? ` y tiene opción de compra por ${money(offer.option)}` : ''}.`,
+      to.id, person.id, { minor: true });
+    closeRumorOf(state, offer, 'done');
+    return { moved: true, loan: true, personId: person.id, toTeamId: to.id, fee: 0 };
+  }
   movePerson(state, person.id, to.id, { fee: offer.fee, contract: { until: Y + offer.years - 1, salary: offer.salary, signedYear: Y } });
   const fresh = state.persons.get(person.id);
   const life = lifeOf(state, fresh);
@@ -238,13 +426,141 @@ function completeOffer(state, person, offer) {
   publish(state, `mercado-pase-${person.id}-${offer.seq}`, 'Mercado', `${to.name} se queda con ${person.name}`,
     `Pagó ${money(offer.fee)} a ${from.name} y le firmó ${offer.years} ${offer.years === 1 ? 'año' : 'años'} de contrato.${rivals.length ? ` Le ganó la pulseada a ${rivals.join(' y ')}.` : ''}`,
     to.id, person.id, { minor: offer.fee < 3_000_000 });
+  closeRumorOf(state, offer, 'done');
   return { moved: true, personId: person.id, toTeamId: to.id, fee: offer.fee };
+}
+
+function closeRumorOf(state, offer, outcome, text = null) {
+  const rumor = offer?.rumorId && rumorById(state, offer.rumorId);
+  if (rumor) endRumor(state, rumor, outcome, text);
+}
+
+// ---------- Cómo crece cada rumor ----------
+// Cuando el club interesado juega, cada rumor suyo puede subir un nivel. Los de nivel 1 a veces se apagan solos y
+// los que no se mueven en mucho tiempo se enfrían.
+const ADVANCE = [0, 0.3, 0.3, 0.35];
+const NOISE_ADVANCE = 0.08, NOISE_FADE = 0.12, FADE_1 = 0.06, COLD = 10;
+
+function rumorProblem(state, r) {
+  const person = state.persons.get(r.personId), team = state.teams.get(r.teamId);
+  if (!person || person.archived || person.retired || !team || team.archived) return 'ya no se da';
+  const st = activeStintOf(state, person.id);
+  if (!st || st.teamId !== r.fromTeamId || st.loan) return `${person.name} ya no está en ese club`;
+  if (r.kind === 'noise') return null;
+  if (squadFull(state, team.id)) return `${team.name} completó su plantel`;
+  if (person.life?.offer && person.life.offer.rumorId !== r.id) return `${person.name} ya negocia con otro club`;
+  if (!canSell(state, person, r.fromTeamId)) return `${state.teams.get(r.fromTeamId)?.name ?? 'Su club'} no puede desprenderse de él`;
+  return null;
+}
+
+function advanceRumors(state, team, rng, seq) {
+  for (const r of liveRumors(state)) {
+    if (r.teamId !== team.id || r.kind === 'coach') continue;
+    if (r.level >= 4) {
+      // Esperando tu respuesta: si la oferta ya no existe, se cierra.
+      const person = state.persons.get(r.personId);
+      if (!person?.life?.offer || person.life.offer.rumorId !== r.id) endRumor(state, r, 'fell');
+      continue;
+    }
+    r.idle = (r.idle ?? 0) + 1;
+    if (r.idle > COLD) { endRumor(state, r, 'fell', 'se enfrió'); continue; }
+    const roll = rng.next();
+    if (r.kind === 'noise') {
+      if (roll < NOISE_FADE) endRumor(state, r, 'fell', 'era humo');
+      else if (r.level < 2 && roll > 1 - NOISE_ADVANCE) raiseRumor(state, r, 2);
+      continue;
+    }
+    if (r.level === 1 && roll < FADE_1) { endRumor(state, r, 'fell', 'se apagó'); continue; }
+    if (roll < 1 - ADVANCE[r.level]) continue;
+    const problem = rumorProblem(state, r);
+    if (problem) { endRumor(state, r, 'fell', problem); continue; }
+    // Si el pase no se puede hacer (plantel, reglas del torneo), el rumor se cae; el partido sigue.
+    try { stepRumor(state, r, team, rng, seq); }
+    catch (e) { if (!(e instanceof DomainError)) throw e; endRumor(state, r, 'fell', e.message); }
+  }
+}
+
+function stepRumor(state, r, team, rng, seq) {
+  const person = state.persons.get(r.personId), seller = state.teams.get(r.fromTeamId);
+  const contract = contractOf(state, person)?.contract;
+  const Y = currentYear(state);
+  if (r.level === 1) { raiseRumor(state, r, 2); return; }
+  if (r.level === 2) {
+    if (r.kind === 'loan') {
+      if (!r.offered && rng.next() >= 0.7) { endRumor(state, r, 'fell', `${seller.name} no lo presta`); return; }
+      raiseRumor(state, r, 3);
+      return;
+    }
+    // El vendedor decide si negocia.
+    const view = sellerView(state, person, seller, players(state, seller.id), contract, Y);
+    if (!canSpend(state, team, r.sale ? Math.min(r.fee ?? view.price, view.price) : view.price, !completeness(state, team.id).complete)) { endRumor(state, r, 'fell', `a ${team.name} no le alcanza`); return; }
+    const tempt = sizeOf(state, team) > sizeOf(state, seller) + 0.5 ? 0.1 : 0;
+    const accept = r.sale ? 1 : view.accept + tempt;
+    if (!canSell(state, person, seller.id) || rng.next() >= accept) { endRumor(state, r, 'fell', `${seller.name} no lo vende`); return; }
+    r.fee = r.sale ? Math.min(r.fee ?? view.price, view.price) : view.price;
+    raiseRumor(state, r, 3);
+    publish(state, `rumor-avanza-${r.id}`, 'Mercado', `Avanza: ${team.name} negocia por ${person.name}`,
+      `${seller.name} escucha ofertas. Se habla de ${money(roundFee(view.price))}.`, team.id, person.id, { minor: true });
+    // Se suman otros clubes: arranca la pulseada.
+    const rivals = [...state.teams.values()].filter((x) => x.id !== team.id && x.id !== seller.id && !x.archived && !x.soloPlayerId && !x.national
+      && !squadFull(state, x.id) && targetsOf(state, x.id).length < MAX_TARGETS && lineLevel(players(state, x.id), person.role) < eloOf(person)
+      && canSpend(state, x, view.price * 1.15, false));
+    let joined = 0;
+    for (const x of rng.shuffle(rivals).slice(0, 4)) {
+      if (joined >= 2 || rng.next() >= 0.15) continue;
+      if (addRumor(state, { kind: 'buy', personId: person.id, teamId: x.id, fromTeamId: seller.id, level: 2, fee: view.price * (1.05 + rng.next() * 0.15), rival: true,
+        note: `se mete en la pulseada por ${person.name}` })) joined++;
+    }
+    if (joined) publish(state, `rumor-pulseada-${r.id}`, 'Mercado', `Pulseada por ${person.name}`,
+      `${[team, ...liveRumors(state).filter((x) => x.personId === person.id && x.rival).map((x) => state.teams.get(x.teamId))].filter(Boolean).map((x) => x.name).join(', ')} lo quieren.`,
+      team.id, person.id, { minor: true });
+    return;
+  }
+  // Nivel 3 → 4: se define.
+  if (r.kind === 'loan') {
+    negotiateLoan(state, person, seller, team, contract, `${team.name} ${r.note}`, rng, seq, r);
+    return;
+  }
+  const bids = liveRumors(state).filter((x) => x.kind === 'buy' && x.personId === person.id && x.level >= 2 && !rumorProblem(state, x))
+    .map((x) => ({ rumor: x, team: state.teams.get(x.teamId), fee: x.fee ?? r.fee }))
+    .filter((b) => b.team && canSpend(state, b.team, b.fee, false) || b.rumor === r);
+  negotiate(state, person, seller, contract, bids, rng, seq);
+}
+
+// Humo: un club grande "mira" a un jugador. Barato de calcular (una muestra al azar) y casi siempre queda en nada.
+function spawnNoise(state, team, rng) {
+  if (team.archived || team.soloPlayerId || team.national || levelOf(state, team) < 3) return;
+  const ids = noisePool(state);
+  if (!ids.length) return;
+  let best = null;
+  for (let i = 0; i < 12; i++) {
+    const p = state.persons.get(ids[rng.int(ids.length)]);
+    const st = p && activeStintOf(state, p.id);
+    if (!st || st.teamId === team.id || st.loan || p.retired) continue;
+    if (!best || eloOf(p) > eloOf(best.p)) best = { p, st };
+  }
+  if (!best || eloOf(best.p) < lineLevel(players(state, team.id), best.p.role)) return;
+  addRumor(state, { kind: 'noise', personId: best.p.id, teamId: team.id, fromTeamId: best.st.teamId, level: 1, note: `lo sigue de cerca` });
+}
+
+let noiseCache = { state: null, tick: -99, ids: [] };
+function noisePool(state) {
+  const t = marketTick(state);
+  if (noiseCache.state !== state || t - noiseCache.tick > 30) {
+    const ids = [];
+    for (const p of state.persons.values()) if (!p.archived && !p.retired && isPlayerRole(p.role)) ids.push(p.id);
+    noiseCache = { state, tick: t, ids };
+  }
+  return noiseCache.ids;
 }
 
 // ---------- Después de cada partido ----------
 export function marketAfterMatch(state, match) {
   if (!marketOn(state)) return [];
   contractsYearTick(state);
+  growthAfterMatch(state, match);
+  valuesAfterMatch(state, match);
+  tickRumors(state);
   const chance = CHANCE[marketLevel(state)] ?? 0;
   const seq = match.playedSeq ?? state.meta.seq;
   const out = [];
@@ -252,13 +568,58 @@ export function marketAfterMatch(state, match) {
     const team = state.teams.get(id);
     if (!team) continue;
     const rng = createRng(`${state.meta.seed}|mercado|${id}|${match.id}`);
+    advanceRumors(state, team, createRng(`${state.meta.seed}|rumores|${id}|${match.id}`), seq);
+    const moodRng = createRng(`${state.meta.seed}|valorado|${id}|${match.id}`);
+    if (moodRng.next() < 0.04) checkUndervalued(state, team, moodRng);
+    if (moodRng.next() < chance * 1.2) trySellVeteran(state, team, moodRng);
+    if (rng.next() < chance * 1.4) spawnNoise(state, team, createRng(`${state.meta.seed}|humo|${id}|${match.id}`));
     // Los clubes con mucha plata salen más seguido; los que están ajustados, menos.
-    const lvl = team.soloPlayerId ? 0 : economyLevelIndex(economyOf(state, team).money, squadValue(state, team.id));
+    const lvl = team.soloPlayerId ? 0 : levelOf(state, team);
     if (rng.next() >= chance * (lvl >= 4 ? 1.5 : lvl === 3 ? 1 : 0.6)) continue;
     const r = tryBuy(state, team, rng, seq);
     if (r) out.push(r);
   }
+  // Préstamos que ofrece el dueño (un poco menos seguido que las compras).
+  for (const id of [match.homeId, match.awayId]) {
+    const team = state.teams.get(id);
+    if (!team) continue;
+    const rng = createRng(`${state.meta.seed}|prestar|${id}|${match.id}`);
+    if (rng.next() >= chance * 0.5) continue;
+    const r = tryLoanOut(state, team, rng, seq);
+    if (r) out.push(r);
+  }
+  coachMarketAfterMatch(state, match, { chance, askMode: askMode(state), budgetOf: (team) => budgetOf(state, team, false) });
   return out;
+}
+
+// ---------- Jugadores que no se sienten valorados ----------
+// Una figura del club (de las 3 mejores) que cobra mucho menos de lo que vale se pone triste. El mercenario se enoja
+// más; el leal casi no se queja. Con el ánimo bajo, después pide irse (como cualquier jugador bajoneado).
+const UNDERPAID = 0.45;
+export function checkUndervalued(state, team, rng) {
+  if (team.soloPlayerId || team.national) return;
+  const squad = players(state, team.id);
+  const Y = currentYear(state);
+  for (const person of squad) {
+    if (squadRank(squad, person) > 1) continue;
+    const st = activeStintOf(state, person.id);
+    const deal = st?.deal;
+    if (!deal || st.loan || deal.leaving || deal.renewal) continue;
+    const fair = fairSalary(state, person, team);
+    if (deal.salary >= fair * UNDERPAID) continue;
+    const life = lifeOf(state, person);
+    if ((life.underpaid ?? -99) >= Y) continue; // una vez por año
+    life.underpaid = Y;
+    const traits = life.traits ?? [];
+    const hit = traits.includes('mercenario') ? 16 : traits.includes('leal') ? 4 : 10;
+    shiftMood(life, -hit, state.meta.seq, `Siente que en ${team.name} no lo valoran: cobra ${money(deal.salary)} y vale mucho más`);
+    addMilestone(life, { seq: state.meta.seq, kind: 'mood', teamId: team.id, text: `Se quejó de su sueldo en ${team.name}` });
+    state.put('persons', person);
+    if (!traits.includes('leal') && rng.next() < 0.6) publish(state, `mal-pago-${person.id}-${Y}`, 'Vestuario', `${person.name}, molesto en ${team.name}`,
+      `Es de los mejores del plantel y cobra ${money(deal.salary)} por año, muy por debajo de lo que vale. "Me gustaría sentirme valorado", dejó picando.`,
+      team.id, person.id, { minor: true });
+    return; // uno por vez
+  }
 }
 
 // ---------- Ofertas pendientes (Pedidos) ----------
@@ -271,7 +632,8 @@ function offerProblem(state, person, offer) {
   if (!from || !to || to.archived) return 'El club comprador ya no existe.';
   if (activeStintOf(state, person.id)?.teamId !== from.id) return `${person.name} ya no está en ${from.name}.`;
   if (squadFull(state, to.id)) return `${to.name} ya tiene el plantel completo.`;
-  if (!canAfford(state, to, offer.fee)) return `A ${to.name} ya no le alcanza la plata.`;
+  if (offer.kind !== 'loan' && !canAfford(state, to, offer.fee)) return `A ${to.name} ya no le alcanza la plata.`;
+  if (activeStintOf(state, person.id)?.loan) return `${person.name} está a préstamo.`;
   if (!canSell(state, person, from.id)) return `${from.name} se quedaría sin jugadores suficientes.`;
   return null;
 }
@@ -284,6 +646,7 @@ export function answerOffer(state, personId, accept) {
   if (accept) {
     const problem = offerProblem(state, person, offer);
     if (problem) {
+      closeRumorOf(state, offer, 'fell', problem);
       person.life.offer = null;
       state.put('persons', person);
       throw new DomainError(`La oferta se cayó: ${problem}`, 'NO_OFFER');
@@ -291,6 +654,7 @@ export function answerOffer(state, personId, accept) {
     return completeOffer(state, person, offer);
   }
   const to = state.teams.get(offer.toTeamId);
+  closeRumorOf(state, offer, 'denied', 'lo frenaste');
   person.life.offer = null;
   person.life.cooldown = COOLDOWN;
   shiftMood(person.life, -6, seq, `Se le cayó el pase a ${to?.name ?? 'otro club'}`);
@@ -315,7 +679,9 @@ export function contractsYearTick(state) {
   const Y = currentYear(state);
   const last = state.meta.contractYear;
   if (last != null && last >= Y) return null;
-  const report = { renewed: [], leaving: [], freed: [], asked: [] };
+  const report = { renewed: [], leaving: [], freed: [], asked: [], bought: [], returned: [], extended: [] };
+  // Primero terminan los préstamos del año que pasó (vuelven, se compran o se extienden).
+  for (const st of [...state.stints.values()]) if (st.toSeq == null && st.loan && st.loan.until < Y) endLoan(state, st, Y, report);
   const all = [...state.persons.values()].filter((p) => !p.archived && !p.retired && isPlayerRole(p.role) && contractOf(state, p));
   for (const p of all) ensureContract(state, p);
   {
@@ -327,12 +693,60 @@ export function contractsYearTick(state) {
       if (!c) continue;
       const team = state.teams.get(st.teamId);
       if (c.until < Y) expire(state, person, st, team, report);
-      else if (c.until === Y && c.talks !== Y) talk(state, person, st, team, starLine, report);
+      else if (c.until === Y && c.talks !== Y && !st.loan) talk(state, person, st, team, starLine, report);
     }
   }
+  for (const p of all) if (!p.retired && !p.archived) recordValue(state, state.persons.get(p.id) ?? p);
   state.meta.contractYear = Y;
   state.touchMeta();
   return report;
+}
+
+function endLoan(state, st, Y, report) {
+  const person = state.persons.get(st.personId), to = state.teams.get(st.teamId), owner = state.teams.get(st.loan.ownerId);
+  if (!person || !to) return;
+  if (!owner || owner.archived) { delete st.loan; state.put('stints', st); return; } // el dueño ya no existe: se queda
+  const rng = createRng(`${state.meta.seed}|fin-prestamo|${st.id}|${Y}`);
+  const apps = (person.life?.apps ?? 0) - (st.loan.apps0 ?? 0);
+  const useful = apps >= 8 && lineLevel(players(state, to.id), person.role) <= eloOf(person) + 15;
+  const life = lifeOf(state, person);
+  // Opción de compra: si le fue bien y hay plata, se la quedan.
+  if (st.loan.option != null && useful && st.deal?.until >= Y && canSpend(state, to, st.loan.option, false) && rng.next() < 0.75) {
+    const fee = st.loan.option;
+    delete st.loan;
+    st.deal = { until: Y + contractYears(life.age, rng) - 1, salary: st.deal.salary, signedYear: Y };
+    state.put('stints', st);
+    bookClub(state, owner, 'sales', fee, `Opción de compra de ${person.name} (${to.name})`);
+    bookClub(state, to, 'purchases', -fee, `Ejecutó la opción de compra de ${person.name}`);
+    recordTransfer(state, { personId: person.id, role: person.role, fromTeamId: owner.id, toTeamId: to.id, kind: 'transfer', fee });
+    recordValue(state, person, { f: fee, t: to.id });
+    addMilestone(life, { seq: state.meta.seq, kind: 'move', teamId: to.id, text: `${to.name} lo compró tras el préstamo` });
+    state.put('persons', person);
+    publish(state, `prestamo-compra-${person.id}-${Y}`, 'Mercado', `${to.name} se queda con ${person.name}`,
+      `Ejecutó la opción de compra: le paga ${money(fee)} a ${owner.name}.`, to.id, person.id, { minor: fee < 3_000_000 });
+    report.bought.push(person.id);
+    return;
+  }
+  // Si anduvo bien y el dueño no lo necesita, se extiende un año más.
+  const ownerNeeds = lineLevel(players(state, owner.id), person.role) < eloOf(person) + 10;
+  const extend = useful && !ownerNeeds && st.deal?.until > Y && rng.next() < 0.45;
+  if (!extend) {
+    try {
+      movePerson(state, person.id, owner.id, { kind: 'loanEnd', contract: { ...st.deal } });
+      const back = lifeOf(state, state.persons.get(person.id));
+      addMilestone(back, { seq: state.meta.seq, kind: 'loanEnd', teamId: owner.id, text: `Volvió a ${owner.name} tras el préstamo en ${to.name}` });
+      state.put('persons', state.persons.get(person.id));
+      report.returned.push(person.id);
+      return;
+    } catch (error) {
+      if (!(error instanceof DomainError)) throw error; // el dueño tiene el plantel lleno: sigue a préstamo
+    }
+  }
+  st.loan = { ...st.loan, until: Y, apps0: person.life?.apps ?? 0 };
+  state.put('stints', st);
+  publish(state, `prestamo-sigue-${person.id}-${Y}`, 'Mercado', `${person.name} sigue a préstamo en ${to.name}`,
+    `${owner.name} se lo cede un año más.`, to.id, person.id, { minor: true });
+  report.extended.push(person.id);
 }
 
 // Figura: la más valiosa de su club o una de las 30 más valiosas del universo.
@@ -375,7 +789,14 @@ function markLeaving(state, person, st, team, why, star) {
   state.put('stints', st);
   publish(state, `contrato-chau-${person.id}-${st.deal.until}`, 'Mercado', `${person.name} no renovará con ${team.name}`,
     `${why}. Al terminar el Año ${st.deal.until} se va gratis… salvo que alguien pague por él antes.`, team.id, person.id, { minor: !star });
-  if (star && team.fans) shiftFans(state, team, -1.5, state.meta.seq, `${person.name} no quiere renovar`);
+  // La figura que no renueva enoja a la hinchada (más si era querido); que el club no le renueve, también.
+  if (star && team.fans) {
+    const bond = bondIndex(person.life?.bonds?.[team.id] ?? 0);
+    shiftFans(state, team, -(6 + Math.max(0, bond - 3) * 2), state.meta.seq,
+      why.includes('decidió no renovarle') ? `No le renovaron a ${person.name}` : `${person.name} no quiere renovar`);
+    if (bond >= 4) publish(state, `hinchas-enojo-${person.id}-${st.deal.until}`, 'Tribunas', `Bronca en ${team.name}: se va ${person.name}`,
+      `La hinchada no entiende cómo se deja ir a una figura así. Se escucharon silbidos para la dirigencia.`, team.id, person.id, { minor: bond < 6 });
+  }
 }
 
 function talk(state, person, st, team, starLine, report) {
@@ -406,7 +827,7 @@ function expire(state, person, st, team, report) {
   state.put('persons', state.persons.get(person.id));
   publish(state, `contrato-libre-${person.id}-${st.deal.until}`, 'Mercado', `${person.name} se va libre de ${team.name}`,
     `Se le terminó el contrato y ${team.name} no recibe un peso.`, team.id, person.id, { minor: !star });
-  if (star && team.fans) shiftFans(state, team, -2, state.meta.seq, `Se fue gratis ${person.name}`);
+  if (star && team.fans) shiftFans(state, team, -8, state.meta.seq, `Se fue gratis ${person.name}`);
   report.freed.push(person.id);
 }
 
@@ -432,4 +853,4 @@ export function answerAllPlayerRenewals(state, accept) {
   return n;
 }
 
-export const marketPendingCount = (state) => (marketOn(state) ? pendingOffers(state).length + pendingPlayerRenewals(state).length : 0);
+export const marketPendingCount = (state) => (marketOn(state) ? pendingOffers(state).length + pendingPlayerRenewals(state).length + pendingCoachOffers(state).length : 0);

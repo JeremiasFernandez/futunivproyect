@@ -11,7 +11,7 @@ import { icon } from '../icons.js';
 import { activeTeams, activePersons, teamOf, allTransfers } from '../../core/selectors.js';
 import { isPlayerRole, ROLES } from '../../core/constants.js';
 
-const KIND_TEXT = { transfer: 'Transferencia', signing: 'Fichaje', release: 'Baja' };
+const KIND_TEXT = { transfer: 'Transferencia', signing: 'Fichaje', release: 'Baja', loan: 'Préstamo', loanEnd: 'Vuelta de préstamo' };
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const FREE = '__free__';
 

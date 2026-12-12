@@ -28,7 +28,7 @@ export function closeStint(state, stint, endReason) {
   state.put('stints', stint);
 }
 
-// kind: 'transfer' | 'signing' | 'release'
+// kind: 'transfer' | 'signing' | 'release' | 'loan' | 'loanEnd'
 export function recordTransfer(state, { personId, role, fromTeamId, toTeamId, kind, fee = 0 }) {
   return state.put('transfers', {
     id: newId('x_'),

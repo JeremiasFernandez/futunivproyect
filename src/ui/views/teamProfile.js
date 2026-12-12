@@ -26,7 +26,7 @@ import { presidentPanel } from '../presidentParts.js';
 import { economyEnabled, economyOf, money } from '../../core/economy.js';
 import { teamYearMatches } from '../yearMatches.js';
 
-const KIND_TEXT = { transfer: 'Transferencia', signing: 'Fichaje', release: 'Baja' };
+const KIND_TEXT = { transfer: 'Transferencia', signing: 'Fichaje', release: 'Baja', loan: 'Préstamo', loanEnd: 'Vuelta de préstamo' };
 const viewState = { mode: 'list' }; // 'list' | 'pitch'
 
 export function teamView(teamId, tab) {
@@ -200,7 +200,19 @@ function membersTab(state, team) {
         ? pitchView(state, uid, all)
         : groups.map((g) => groupSection(state, uid, g))
       : emptyState('Este club todavía no tiene miembros', 'Sumá jugadores, un director técnico, directivos y a quien quieras. Para competir necesita al menos un arquero y un jugador de campo.', h('button', { class: 'btn btn-primary btn-lg', type: 'button', onclick: () => openPersonForm({ teamId: team.id }).then((r) => r && app.refresh()) }, icon('plus', 20), 'Agregar el primer miembro'), 'free'),
+    loanedOut(state, team),
   );
+}
+
+// Jugadores del club que están a préstamo en otros clubes (vuelven al terminar el año).
+function loanedOut(state, team) {
+  const away = [...state.stints.values()].filter((st) => st.toSeq == null && st.loan?.ownerId === team.id)
+    .map((st) => ({ st, person: state.persons.get(st.personId) })).filter((x) => x.person && !x.person.archived);
+  if (!away.length) return null;
+  return h('section', { class: 'loaned-out' },
+    h('h3', { class: 'group-title' }, '🔁 A préstamo en otros clubes', h('span', { class: 'group-count' }, away.length)),
+    h('ul', { class: 'list' }, away.map(({ st, person }) => h('li', null, personLink(state, person.id), h('span', { class: 'muted' }, ' en '), teamLink(state, st.teamId),
+      h('span', { class: 'muted small' }, ` · vuelve al terminar el Año ${st.loan.until}${st.loan.option ? ` · opción de compra ${money(st.loan.option)}` : ''}`)))));
 }
 
 // Botón "Generar jugador": un toque, un jugador (puesto y nombre automáticos). Con 25, queda deshabilitado.
