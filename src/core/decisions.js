@@ -10,6 +10,7 @@ import { createPerson } from './people.js';
 import { canAfford, playerValue } from './economy.js';
 import { hasDna, clubLifeEnabled, hasPresidentTrait } from './clubTraits.js';
 import { coachTrait } from './coachLife.js';
+import { adjustElo } from './elo.js';
 
 // ---------- Decisiones de los jugadores ----------
 // Después de cada partido, un jugador puede pelearse con su DT o querer irse del club.
@@ -52,6 +53,8 @@ export function departureWish(state, person, life, team, squad = membersOf(state
 // Elige adónde quiere ir. null = quedar libre.
 export function pickDestination(state, person, life, fromTeam, rng) {
   let best = null;
+  // Hijo pródigo: si puede, vuelve a su primer club.
+  const home = has(life, 'hijoProdigo') ? (state.index().stintsByPerson.get(person.id) ?? []).find((s) => isPlayerRole(s.role))?.teamId : null;
   const fee = playerValue(state, person, { team: fromTeam });
   for (const team of state.teams.values()) {
     if (team.archived || team.soloPlayerId || team.id === fromTeam.id || squadFull(state, team.id)) continue;
@@ -65,6 +68,7 @@ export function pickDestination(state, person, life, fromTeam, rng) {
     if (has(life, 'ambicioso') || has(life, 'mercenario')) score += ((team.elo ?? 500) - (fromTeam.elo ?? 500)) / 60;
     else score += ((team.elo ?? 500) - (fromTeam.elo ?? 500)) / 200;
     if (bond !== undefined && bondIndex(bond) >= 4) score += has(life, 'leal') ? 3 : 2; // vuelve a casa
+    if (home === team.id) score += 20;
     if (sameRole < (person.role === GOALKEEPER ? 2 : 4)) score += 0.6; // ahí lo necesitan
     if (squad.length >= 26) score -= 1.5;
     if (!best || score > best.score) best = { team, score };
@@ -282,6 +286,8 @@ export function promoteYouth(state, team, rng, seq = state.meta.seq, forcedRole 
   life.age = 17 + rng.int(2);
   life.youth = team.id;
   life.bonds[team.id] = Math.max(life.bonds[team.id] ?? 0, 25);
+  // Descubridor (DT): el pibe sube con mucho más nivel.
+  if (coachTrait(state, headCoachOf(state, team.id), 'descubridor')) adjustElo(state, 'player', person.id, 80);
   addMilestone(life, { seq, kind: 'youth', teamId: team.id, text: `Subió a primera desde las inferiores de ${team.name}, a los ${life.age} años` });
   state.put('persons', person);
   publish(state, `vida-${person.id}-juvenil`, 'Inferiores', `${team.name} sube a un pibe de las inferiores`,

@@ -27,7 +27,7 @@ export const HINCHA_CORRUPT = 0.3; // si es las dos cosas, la gente duda
 export const SCREW_BONUS = 0.15; // el atornillado, si va por la reelección
 export const EDGE_ODDS = 1 / 3; // equilibrado que juega al límite
 export const THIRD_HINCHA = 0.25; // un hincha de la casa casi nunca va por afuera de los dos grandes
-export const TRAIT_ODDS = { corrupto: 0.12, hincha: 0.08, mediatico: 0.1, obras: 0.08, mercader: 0.08, atornillado: 0.08, tacano: 0.07, tuitero: 0.07, barra: 0.07, visionario: 0.07 };
+export const TRAIT_ODDS = { corrupto: 0.12, hincha: 0.08, mediatico: 0.1, obras: 0.08, mercader: 0.08, atornillado: 0.08, tacano: 0.07, tuitero: 0.07, barra: 0.07, visionario: 0.07, timbero: 0.06 };
 export const TUITERO_SWING = 2.2; // cuánto estira la elección hacia los extremos
 export const PRESIDENT_MONEY = { jeque: 0.3, barra: -0.03 }; // por temporada, en partes de la masa salarial
 export const MAX_BIRTH_TRAITS = 2;
@@ -277,6 +277,27 @@ export function presidentMoney(state, team, club, seq) {
     if (!amount) continue;
     bookClub(state, team, amount > 0 ? 'events' : 'debts', amount, PRESIDENT_MONEY_TEXTS[key], seq);
     total += amount;
+  }
+  const traits = presidentTraitsOf(pres);
+  const squad = squadValue(state, team.id);
+  // Timbero: un negocio por temporada, sale muy bien o muy mal.
+  if (traits.includes('timbero')) {
+    const win = createRng(`${state.meta.seed}|${team.id}|${seq}|timba`).next() < 0.5;
+    const amount = Math.round(wageBill(squad) * (win ? 0.35 : -0.3));
+    bookClub(state, team, win ? 'events' : 'debts', amount, win ? PRESIDENT_MONEY_TEXTS.timberoWin : PRESIDENT_MONEY_TEXTS.timberoLoss, seq);
+    total += amount;
+  }
+  // Lavarropas y Mecenas eterno: la caja nunca termina en rojo. El del lavarropas, a veces sale en los diarios.
+  const covers = traits.includes('mecenas') ? 'mecenas' : traits.includes('lavarropas') ? 'lavarropas' : null;
+  const red = covers ? -economyOf(state, team, squad).money : 0;
+  if (covers && red > 0) {
+    bookClub(state, team, 'events', red, PRESIDENT_MONEY_TEXTS[covers], seq);
+    total += red;
+    if (covers === 'lavarropas' && createRng(`${state.meta.seed}|${team.id}|${seq}|lavado`).next() < 0.5) {
+      shiftFans(state, team, -4, seq, 'Escándalo por los fondos del club');
+      publish(state, `lavado-${team.id}-${seq}`, 'Club', PRESIDENT_MONEY_TEXTS.scandalTitle(team.name),
+        PRESIDENT_MONEY_TEXTS.scandalBody(team.name, pres.name ?? 'El presidente'), team.id, pres.personId ?? null, { minor: true });
+    }
   }
   return total;
 }

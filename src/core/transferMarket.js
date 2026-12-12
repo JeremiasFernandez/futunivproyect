@@ -15,7 +15,7 @@ import { rivalryType } from './rivalries.js';
 import { publish } from './press.js';
 import { supporters, prestigeOf } from './prestige.js';
 import { shiftFans } from './fans.js';
-import { hasDna, presidentStyle } from './clubTraits.js';
+import { hasDna, presidentStyle, hasPresidentTrait } from './clubTraits.js';
 import { currentYear } from './years.js';
 import { contractOf, ensureContract, fairSalary, contractYears } from './playerContracts.js';
 import { departureMode } from './decisions.js';
@@ -117,7 +117,8 @@ const canSpend = (state, team, price, urgent) => price <= budgetOf(state, team, 
 const moneyTrouble = (state, team) => levelOf(state, team) <= 1;
 
 // ---------- Precio y voluntad del club vendedor ----------
-function sellerView(state, person, seller, sellerSquad, contract, Y) {
+// buyer: el club que compra (el presidente Negociador regatea un 20 %).
+function sellerView(state, person, seller, sellerSquad, contract, Y, buyer = null) {
   const rank = squadRank(sellerSquad, person);
   const surplus = sellerSquad.filter((p) => p.role === person.role).length > (IDEAL[person.role] ?? 4);
   const broke = moneyTrouble(state, seller);
@@ -139,6 +140,7 @@ function sellerView(state, person, seller, sellerSquad, contract, Y) {
     : broke ? `${seller.name} necesita la plata`
     : peakSale ? `${seller.name} lo vende antes de que empiece a bajar`
     : surplus ? `a ${seller.name} le sobran jugadores en ese puesto` : null;
+  if (buyer && hasPresidentTrait(buyer, 'negociador')) price *= 0.8;
   return { price: Math.max(10_000, price), accept: Math.min(0.95, Math.max(0.02, accept)), why, key: rank <= 2 };
 }
 
@@ -228,7 +230,7 @@ function tryBuy(state, buyer, rng, seq) {
     if (!sellerCache.has(seller.id)) sellerCache.set(seller.id, players(state, seller.id));
     const contract = contractOf(state, person)?.contract;
     let view;
-    if (cheap) view = sellerView(state, person, seller, sellerCache.get(seller.id), contract, Y);
+    if (cheap) view = sellerView(state, person, seller, sellerCache.get(seller.id), contract, Y, buyer);
     let loan = false;
     if (!view || view.price > budget) {
       // No le alcanza para comprarlo: si el dueño no lo usa, lo puede pedir a préstamo (paga solo el sueldo).
@@ -492,7 +494,7 @@ function stepRumor(state, r, team, rng, seq) {
       return;
     }
     // El vendedor decide si negocia.
-    const view = sellerView(state, person, seller, players(state, seller.id), contract, Y);
+    const view = sellerView(state, person, seller, players(state, seller.id), contract, Y, team);
     if (!canSpend(state, team, r.sale ? Math.min(r.fee ?? view.price, view.price) : view.price, !completeness(state, team.id).complete)) { endRumor(state, r, 'fell', `a ${team.name} no le alcanza`); return; }
     const tempt = sizeOf(state, team) > sizeOf(state, seller) + 0.5 ? 0.1 : 0;
     const accept = r.sale ? 1 : view.accept + tempt;

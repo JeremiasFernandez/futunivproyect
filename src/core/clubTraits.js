@@ -48,6 +48,10 @@ export const PRESIDENT_TRAITS = {
   jeque: { ...PRESIDENT_TRAIT_TEXTS.jeque, tier: 'raro' },
   faraon: { ...PRESIDENT_TRAIT_TEXTS.faraon, tier: 'extraordinario', build: 5 },
   midas: { ...PRESIDENT_TRAIT_TEXTS.midas, tier: 'legendario', sponsors: 2, sale: 2 },
+  timbero: { ...PRESIDENT_TRAIT_TEXTS.timbero },
+  negociador: { ...PRESIDENT_TRAIT_TEXTS.negociador, tier: 'raro' },
+  lavarropas: { ...PRESIDENT_TRAIT_TEXTS.lavarropas, tier: 'extraordinario' },
+  mecenas: { ...PRESIDENT_TRAIT_TEXTS.mecenas, tier: 'legendario' },
 };
 
 // Universos viejos: estilo → ideal (+ rasgo).

@@ -86,6 +86,10 @@ function playerFlags(p) {
   if (t.includes('penalero')) out.pen = true;
   if (t.includes('otroPlaneta')) out.floor = 7;
   if (t.includes('pulpo') && p.role === GOALKEEPER) out.wall = 0.7;
+  // Imán de rebotes y Fantasma: sus remates valen más.
+  if (t.includes('fantasma')) out.sharp = 1.4;
+  else if (t.includes('imanRebotes')) out.sharp = 1.25;
+  if (t.includes('pegador')) out.hard = true;
   return out;
 }
 
@@ -100,6 +104,11 @@ function coachSideEffects(state, sides) {
     if (coachTrait(state, c, 'brujo')) for (const p of sides[1 - i].players) p.form = round2(p.form - 0.5);
     if (coachTrait(state, c, 'amarrete')) side.pace = (side.pace ?? 1) * 0.8;
     if (coachTrait(state, c, 'kamikaze')) side.pace = (side.pace ?? 1) * 1.25;
+  });
+  // Pegador: los rivales le tienen miedo (hasta tres pegadores cuentan).
+  sides.forEach((side, i) => {
+    const hard = Math.min(3, side.players.filter((p) => p.hard).length);
+    if (hard) for (const p of sides[1 - i].players) p.form = round2(p.form - 0.15 * hard);
   });
 }
 
@@ -152,7 +161,7 @@ export function playPeriod(rng, sides, strength, events, first, duration, weight
       const penalty = rng.next() < 0.011;
       const keeper = rivals.find((p) => p.role === GOALKEEPER) ?? rivals[0];
       const baseXg = penalty ? (shooter.pen ? 0.95 : 0.76) : 0.025 + rng.next() ** 2 * 0.23;
-      const xg = baseXg * (1 + 0.003 * weights.luck * luckBias(shooter.eloBefore, keeper.eloBefore)) * (1 + 0.04 * weights.form * shooter.form) * (keeper.wall ?? 1);
+      const xg = baseXg * (1 + 0.003 * weights.luck * luckBias(shooter.eloBefore, keeper.eloBefore)) * (1 + 0.04 * weights.form * shooter.form) * (keeper.wall ?? 1) * (shooter.sharp ?? 1);
       const outcome = rng.next();
       const goal = outcome < xg;
       const onTarget = goal || outcome < (penalty ? 0.92 : 0.34);
@@ -208,12 +217,16 @@ export function shootout(rng, sides, events, minute, weights = LEGACY) {
 
 // Rasgos del DT (solo con el ajuste de nivel nuevo): el Estratega le saca un 30 % más a su táctica
 // y el Copero se agranda en los mano a mano.
-function traitEdge(state, match, side) {
+function traitEdge(state, match, side, rival) {
   const person = side.coach?.id && state.persons.get(side.coach.id);
   if (!person) return 0;
   let edge = 0;
   if (coachTrait(state, person, 'estratega')) edge += 0.3 * tacticalEdge(side.coach, side.eloBefore);
-  if (coachTrait(state, person, 'copero') && (match.tieId || (match.stage && match.stage !== 'league' && match.stage !== 'group'))) edge += 0.008;
+  const knockout = match.tieId || (match.stage && match.stage !== 'league' && match.stage !== 'group');
+  if (coachTrait(state, person, 'copero') && knockout) edge += 0.008;
+  if (coachTrait(state, person, 'reyCopas') && knockout) edge += 0.025;
+  // Libretero: rinde más de favorito y menos de punto.
+  if (coachTrait(state, person, 'libretero') && rival) { const gap = side.eloBefore - rival.eloBefore; edge += gap > 40 ? 0.01 : gap < -40 ? -0.008 : 0; }
   const life = coachLifeOf(state, person);
   // Zorro viejo: desde los 45, cada año suma un poquito.
   if (life.traits.includes('zorroViejo')) edge += clamp((life.age - 45) * 0.0008, 0, 0.016);
@@ -331,15 +344,18 @@ export function simulateMatch(state, matchId, { forced = null } = {}) {
   fillVacancies(state);
   const big = bigMatch(state, match, season);
   if (forced) checkForced(forced);
-  const sides = [makeSide(state, match.homeId, rng, big, forced?.scorers?.home?.filter(Boolean) ?? [], { home: match.neutral ? undefined : true, opponentId: match.awayId }),
-    makeSide(state, match.awayId, rng, big, forced?.scorers?.away?.filter(Boolean) ?? [], { home: match.neutral ? undefined : false, opponentId: match.homeId })];
+  // Para los rasgos: cuánto va de la temporada y si es una final (partido grande que no es clásico).
+  const lastDay = Math.max(1, ...seasonMatches(state, season.id).map((m) => m.matchday ?? 1));
+  const shared = { progress: (match.matchday ?? 1) / lastDay, final: big && !rivalryType(state, match.homeId, match.awayId) };
+  const sides = [makeSide(state, match.homeId, rng, big, forced?.scorers?.home?.filter(Boolean) ?? [], { ...shared, home: match.neutral ? undefined : true, opponentId: match.awayId }),
+    makeSide(state, match.awayId, rng, big, forced?.scorers?.away?.filter(Boolean) ?? [], { ...shared, home: match.neutral ? undefined : false, opponentId: match.homeId })];
   const [home, away] = sides;
   coachSideEffects(state, sides);
   const balance = BALANCE_WEIGHTS[matchBalance(state)];
   const weights = balance ?? LEGACY;
   const rps = applyStyles(state, match, sides, balance);
   const individual = tacticalEdge(home.coach, home.eloBefore) - tacticalEdge(away.coach, away.eloBefore)
-    + traitEdge(state, match, home) - traitEdge(state, match, away)
+    + traitEdge(state, match, home, away) - traitEdge(state, match, away, home)
     + 0.006 * (averageForm(home) - averageForm(away)) - 0.003 * (home.mufas - away.mufas);
   const strength = balance
     ? 0.5 + (balance.home && !match.neutral ? expectedScore(HOME_ADVANTAGE_ELO, 0) - 0.5 : 0)
@@ -424,7 +440,7 @@ export function simulateMatch(state, matchId, { forced = null } = {}) {
   const base=teamEloDelta({eloHome:home.eloBefore,eloAway:away.eloBefore,goalsHome:result.home,goalsAway:result.away,neutral:match.neutral});
   const rivalry=derbyDelta(base.home,rivalryType(state,match.homeId,match.awayId),home.eloBefore,away.eloBefore);
   const injuries = rollInjuries(state, match, sides);
-  for (const side of sides) { delete side.tune; delete side.pace; for (const p of side.players) { delete p.pen; delete p.floor; delete p.wall; } }
+  for (const side of sides) { delete side.tune; delete side.pace; for (const p of side.players) { delete p.pen; delete p.floor; delete p.wall; delete p.sharp; delete p.hard; } }
   // Alquimista: sus jugadores suben de nivel el doble de rápido.
   for (const side of sides) { const c = side.coach?.id && state.persons.get(side.coach.id); if (c && coachTrait(state, c, 'alquimista')) Object.defineProperty(side, 'alchemist', { value: true, enumerable: false }); }
   recordMatchResult(state,match.id,result,{events,sides,minutes,regular,attendance,coachDepartures:[],rivalry,injuries,...(forced?{manual:true}:{})});
@@ -438,7 +454,10 @@ export function simulateMatch(state, matchId, { forced = null } = {}) {
       const change = state.teams.get(side.teamId).soloPlayerId === p.id
         ? soloEloDelta(p.eloBefore, average, side.stats.goals, opponent.stats.goals, p.rating)
         : agedEloChange(fieldAge(state.persons.get(p.id)?.life), playerEloDelta({ elo: p.eloBefore, opponentAvgElo: average, matchRating: p.rating, minutes: p.minutes }));
-      p.eloAfter = adjustElo(state, 'player', p.id, change > 0 && side.alchemist ? round2(change * 2) : change);
+      // Alquimista (DT) y Tapado (hasta los 22): suben de nivel el doble de rápido.
+      const life = state.persons.get(p.id)?.life;
+      const fast = side.alchemist || (life?.traits?.includes('tapado') && life.age <= 22);
+      p.eloAfter = adjustElo(state, 'player', p.id, change > 0 && fast ? round2(change * 2) : change);
     }
     side.coach = match.coaches[side === home ? 0 : 1];
   }

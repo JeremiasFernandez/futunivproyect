@@ -4708,7 +4708,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.26.1';
+const APP_VERSION = '0.26.2';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -6323,22 +6323,37 @@ const TRAITS = {
   nostalgico: { label: 'Nostálgico', emoji: '🥲', text: 'Contra sus ex clubes deja todo.' },
   trotamundos: { label: 'Trotamundos', emoji: '🧳', text: 'No echa raíces: se encariña la mitad y pide irse seguido.' },
   facha: { label: 'Facha', emoji: '📸', text: 'La hinchada lo quiere aunque juegue mal, y vale más en el mercado.' },
+  diesel: { label: 'Diesel', emoji: '🐌', text: 'Arranca cada temporada flojo y termina volando.' },
+  declarador: { label: 'Declarador', emoji: '🎤', text: 'Habla de más: después de cada clásico, la hinchada rival lo odia un poco más.' },
+  tempano: { label: 'Témpano', emoji: '🧊', text: 'Nada le mueve el ánimo, ni para arriba ni para abajo.' },
+  comilon: { label: 'Comilón', emoji: '🍔', text: 'Cuando está bajoneado, se descuida y rinde mucho peor.' },
   // Rasgos especiales: no salen en el sorteo normal, solo en la tirada de rareza (traitRarity.js).
   pulpo: { tier: 'raro', label: 'Pulpo', emoji: '🐙', text: 'De arquero es una pared: le hacen muchos menos goles.' },
   talisman: { tier: 'raro', label: 'Talismán', emoji: '🍀', text: 'Lo contrario de un mufa: con él en cancha, la suerte cambia de lado.' },
   peterPan: { tier: 'raro', label: 'Peter Pan', emoji: '🧒', text: 'No quiere crecer: cumple años cada dos temporadas.' },
   dosCaras: { tier: 'raro', label: 'Dos caras', emoji: '🎭', text: 'Un partido genial, el siguiente un desastre, y así.' },
+  imanRebotes: { tier: 'raro', label: 'Imán de rebotes', emoji: '🧲', text: 'Siempre está donde cae la pelota: hace más goles que lo que dice su nivel.' },
+  pegador: { tier: 'raro', label: 'Pegador', emoji: '🦵', text: 'Ve más tarjetas, pero los rivales le tienen miedo y rinden menos.' },
+  hijoProdigo: { tier: 'raro', label: 'Hijo pródigo', emoji: '🏡', text: 'Cuando pide irse, si puede, vuelve a su primer club.' },
+  eterno: { tier: 'raro', label: 'Eterno', emoji: '🎂', text: 'Se retira tres años más tarde que el resto.' },
+  cabuleroExtremo: { tier: 'raro', label: 'Cabulero extremo', emoji: '🎲', text: 'Si ganó su último partido, en el siguiente rinde mucho más.' },
+  tapado: { tier: 'raro', label: 'Tapado', emoji: '🕶️', text: 'Nadie lo vio venir: hasta los 22 sube de nivel el doble de rápido.' },
   mago: { tier: 'extraordinario', label: 'Mago', emoji: '🪄', text: 'En clásicos y finales es otro jugador: mucho más que partido grande.' },
   inoxidable: { tier: 'extraordinario', label: 'Inoxidable', emoji: '🦾', text: 'Nunca se lesiona y puede jugar hasta los 45.' },
   caos: { tier: 'extraordinario', label: 'Caos', emoji: '🌪️', text: 'Cada partido suyo es una lotería: la rompe o es un desastre.' },
+  asesino: { tier: 'extraordinario', label: 'Asesino silencioso', emoji: '🥷', text: 'Pasa desapercibido toda la temporada, pero en las finales se transforma.' },
+  bumeran: { tier: 'extraordinario', label: 'Bumerán', emoji: '🪃', text: 'Los clubes donde jugó siempre lo reciben con cariño, aunque se haya ido al rival.' },
   cometa: { tier: 'legendario', label: 'Cometa', emoji: '☄️', text: 'Durante tres temporadas rinde como el mejor del universo. Después se apaga.' },
   otroPlaneta: { tier: 'legendario', label: 'De otro planeta', emoji: '🪐', text: 'Nunca se saca menos de 7.' },
+  fantasma: { tier: 'legendario', label: 'Fantasma', emoji: '👻', text: 'Nadie lo marca y nadie lo toca: no se lesiona y hace goles de la nada.' },
   elegido: { tier: 'mitico', label: 'El elegido', emoji: '🌟', text: 'Uno solo en todo el universo. No se lesiona, no envejece en la cancha, rinde siempre al máximo y cualquier hinchada lo quiere.' },
 };
 const TRAIT_CLASHES = [['leal', 'mercenario'], ['pechoFrio', 'muneco'], ['fiestero', 'lloron'], ['lider', 'lloron'], ['hijoDelClub', 'mercenario'],
   ['guerrero', 'cristal'], ['caballero', 'calenton'], ['leal', 'trotamundos'], ['hijoDelClub', 'trotamundos'], ['precoz', 'anejo'],
   ['inoxidable', 'cristal'], ['inoxidable', 'guerrero'], ['elegido', 'cristal'], ['elegido', 'guerrero'], ['elegido', 'mufa'], ['talisman', 'mufa'],
-  ['mago', 'pechoFrio'], ['otroPlaneta', 'vendeHumo'], ['peterPan', 'precoz']];
+  ['mago', 'pechoFrio'], ['otroPlaneta', 'vendeHumo'], ['peterPan', 'precoz'], ['tempano', 'cabulero'], ['tempano', 'lloron'],
+  ['pegador', 'caballero'], ['eterno', 'precoz'], ['hijoProdigo', 'mercenario'], ['hijoProdigo', 'trotamundos'], ['fantasma', 'cristal'],
+  ['asesino', 'pechoFrio'], ['bumeran', 'mercenario']];
 const NORMAL_TRAITS = Object.keys(TRAITS).filter((k) => tierOf(TRAITS[k]) === 'normal');
 const CLASSIC_TRAITS = NORMAL_TRAITS.slice(0, NORMAL_TRAITS.indexOf('guerrero'));
 const hasT = (life, k) => !!life?.traits?.includes(k);
@@ -6625,6 +6640,8 @@ function absorb(state, person, life, log, live) {
   if (row.red) mood -= 6;
   if (mood > 0 && has('fiestero')) mood *= 1.3;
   if (has('lider')) mood *= 0.7;
+  if (has('tempano')) mood *= 0.4;
+  life.lastWin = outcome === 'W';
   const bigName = derby ? 'el clásico' : 'la final';
   const reason = goals >= 3 ? `${HAUL[Math.min(goals, 5)]} ante ${rival}`
     : row.red ? `Lo expulsaron ante ${rival}`
@@ -6650,11 +6667,15 @@ function absorb(state, person, life, log, live) {
   if (gain > 0 && has('hijoDelClub') && originTeam(state, person.id, index) === teamId) gain *= 1.2;
   if (row.red) gain -= big ? 6 : 3;
   moveBond(state, person, life, teamId, gain, seq, live, match.id);
+  // Declarador: cada clásico, la hinchada rival lo odia un poco más.
+  if (derby && has('declarador')) moveBond(state, person, life, opponentId, -4, seq, false, match.id);
 }
 
-function benched(life, seq) {
+// rotated: su DT es Rotador (el banco no le baja el ánimo).
+function benched(life, seq, rotated = false) {
   life.bench++;
-  const delta = (life.traits.includes('ambicioso') ? -5 : life.traits.includes('lider') ? -2 : -3) * (life.traits.includes('caprichoso') ? 3 : 1);
+  if (rotated) return;
+  const delta = (life.traits.includes('ambicioso') ? -5 : life.traits.includes('lider') ? -2 : -3) * (life.traits.includes('caprichoso') ? 3 : 1) * (life.traits.includes('tempano') ? 0.4 : 1);
   shiftMood(life, delta, seq, life.bench === 1 ? 'Se quedó afuera del equipo' : `${life.bench} partidos sin jugar`);
 }
 
@@ -6686,7 +6707,7 @@ function livesAfterMatch(state, match, season) {
         const healing = healStep(person, life, seq);
         if (played.has(person.id) || seq <= life.lastSeq) { if (healing) state.put('persons', person); continue; }
         life.lastSeq = seq;
-        if (!isInjured(person) && !healing) benched(life, seq);
+        if (!isInjured(person) && !healing) benched(life, seq, !!state.persons.get(side.coach?.id)?.coachLife?.traits?.includes('rotador'));
         state.put('persons', person);
       }
       for (const injury of (match.report.injuries ?? []).filter((i) => i.teamId === side.teamId)) {
@@ -6717,6 +6738,7 @@ const RETIRE_TABLE = { 34: 0.03, 35: 0.15, 36: 0.3, 37: 0.5, 38: 0.7, 39: 0.85, 
 // La edad que siente para retirarse: el Precoz se cansa antes; el Inoxidable y el elegido aguantan hasta los 45.
 function retireAge(life) {
   if (hasT(life, 'inoxidable') || hasT(life, 'elegido')) return life.age - 4;
+  if (hasT(life, 'eterno')) return life.age - 3;
   if (hasT(life, 'precoz')) return life.age + 2;
   return life.age;
 }
@@ -6828,7 +6850,10 @@ function noteMove(state, person, fromTeamId, toTeamId) {
   const type = rivalryType(state, fromTeamId, toTeamId);
   const seq = state.meta.seq;
   const from = state.teams.get(fromTeamId)?.name ?? 'su ex club', to = state.teams.get(toTeamId)?.name ?? 'su nuevo club';
-  if (type) {
+  const boomerang = life.traits.includes('bumeran');
+  if (type && boomerang) {
+    milestone(life, { seq, kind: 'move', teamId: toTeamId, text: `Dejó ${from} y llegó a ${to}, el rival… y en ${from} lo siguen queriendo` });
+  } else if (type) {
     const hit = (type === 'principal' ? 120 : 70) * (life.traits.includes('leal') ? 1.3 : 1);
     milestone(life, { seq, kind: 'traitor', teamId: fromTeamId, text: `Se fue de ${from} al rival ${to}` });
     moveBond(state, person, life, fromTeamId, -hit, seq, true);
@@ -6844,6 +6869,8 @@ function noteMove(state, person, fromTeamId, toTeamId) {
   } else {
     milestone(life, { seq, kind: 'move', teamId: toTeamId, text: `Dejó ${from} y llegó a ${to}` });
   }
+  // Bumerán: si vuelve a un club donde ya jugó, lo reciben como mínimo Querido.
+  if (boomerang && life.bonds[toTeamId] !== undefined) life.bonds[toTeamId] = Math.max(life.bonds[toTeamId], BOND_LEVELS[4].min);
   const bigger = (state.teams.get(toTeamId)?.elo ?? 0) > (state.teams.get(fromTeamId)?.elo ?? 0);
   if (life.traits.includes('ambicioso')) shiftMood(life, bigger ? 12 : -6, seq, bigger ? `Cumplió el sueño de llegar a ${to}` : `No le gustó bajar de nivel en ${to}`);
   state.put('persons', person);
@@ -6862,8 +6889,9 @@ function ageCurve(age) {
 
 // Factor de forma entre -1,6 y 1,4 (los rasgos especiales y los poderes pueden pasarse). Los jugadores eternos dependen solo de su suerte.
 // ctx: { big, home (true local · false visitante · undefined neutral), opponentId }.
-const WILD = ['mago', 'caos', 'dosCaras', 'cometa', 'elegido'];
-function formFactor(state, person, { big = false, home, opponentId } = {}) {
+const WILD = ['mago', 'caos', 'dosCaras', 'cometa', 'elegido', 'asesino'];
+// ctx.progress: cuánto va de la temporada (0 a 1) · ctx.final: final o partido decisivo (no clásico).
+function formFactor(state, person, { big = false, home, opponentId, progress, final = false } = {}) {
   if (isEternal(state, person)) return 0;
   const life = lifeOf(state, person);
   const has = (k) => life.traits.includes(k);
@@ -6880,6 +6908,10 @@ function formFactor(state, person, { big = false, home, opponentId } = {}) {
   if (big && has('mago')) traits += 1.6;
   if (has('caos')) traits += createRng(`${state.meta.seed}|${person.id}|caos|${life.apps}`).next() < 0.5 ? -1.5 : 1.7;
   if (has('cometa')) traits += (life.comet ?? 3) > 0 ? 1.6 : -0.2;
+  if (has('diesel') && progress !== undefined) traits += progress < 0.34 ? -0.4 : progress > 0.66 ? 0.4 : 0;
+  if (has('comilon') && life.mood < 40) traits -= 0.4;
+  if (has('cabuleroExtremo') && life.lastWin) traits += 0.8;
+  if (has('asesino') && final) traits += 1.8;
   const wild = WILD.some(has);
   let mood = 0.6 * (life.mood - 55) / 45;
   if (has('elegido')) { mood = Math.max(0, mood); traits += 1.4; }
@@ -6890,7 +6922,7 @@ function formFactor(state, person, { big = false, home, opponentId } = {}) {
   const loose = spell || wild;
   return round1(clamp(mood + ageCurve(fieldAge(life)) + traits, loose ? -3 : -1.6, loose ? 2.8 : 1.4));
 }
-const cardFactor = (person) => (hasT(person.life, 'calenton') ? 1.6 : hasT(person.life, 'caballero') ? 0.35 : 1);
+const cardFactor = (person) => (hasT(person.life, 'calenton') ? 1.6 : hasT(person.life, 'caballero') ? 0.35 : 1) * (hasT(person.life, 'pegador') ? 1.5 : 1);
 const isMufa = (person) => !!person.life?.traits?.includes('mufa') || (person.life?.spell?.kind === 'curse' && person.life.spell.matches > 0);
 const isTalisman = (person) => hasT(person.life, 'talisman');
 
@@ -7006,7 +7038,7 @@ function injuryRisk(state, person) {
   const age = fieldAge(life);
   if (age >= 34) risk *= 1.8;
   else if (age >= 31) risk *= 1.4;
-  if (life.traits.includes('inoxidable') || life.traits.includes('elegido')) return 0;
+  if (life.traits.includes('inoxidable') || life.traits.includes('elegido') || life.traits.includes('fantasma')) return 0;
   if (life.traits.includes('calenton')) risk *= 1.3;
   if (life.traits.includes('fiestero')) risk *= 1.2;
   if (life.traits.includes('guerrero')) risk *= 0.5;
@@ -7465,12 +7497,22 @@ const PRESIDENT_TRAIT_TEXTS = {
   jeque: { label: 'Jeque', emoji: '🛢️', text: 'Pone plata de su bolsillo todas las temporadas.' },
   faraon: { label: 'Faraón', emoji: '🏛️', text: 'Obsesionado con su monumento: agranda el estadio todas las temporadas, cueste lo que cueste.' },
   midas: { label: 'Rey Midas', emoji: '👑', text: 'Todo lo que toca se vuelve oro: sponsors y ventas de jugadores al doble.' },
+  timbero: { label: 'Timbero', emoji: '🎰', text: 'Le gusta apostar: cada temporada hace un negocio que sale muy bien o muy mal.' },
+  negociador: { label: 'Negociador', emoji: '🤝', text: 'Regatea todo: compra jugadores un 20 % más baratos.' },
+  lavarropas: { label: 'Lavarropas', emoji: '🫧', text: 'La caja del club nunca termina una temporada en rojo… pero cada tanto sale en los diarios.' },
+  mecenas: { label: 'Mecenas eterno', emoji: '🏟️', text: 'Banca todo: la caja nunca termina en rojo y las ampliaciones del estadio no le cuestan nada al club.' },
 };
 
 // Plata que mueven ciertos rasgos al cerrar cada temporada.
 const PRESIDENT_MONEY_TEXTS = {
   jeque: 'Aporte del presidente',
   barra: 'Multas por la barra',
+  timberoWin: 'Negocio redondo del presidente',
+  timberoLoss: 'Negocio fallido del presidente',
+  lavarropas: 'Fondos de origen dudoso',
+  mecenas: 'El presidente tapó el rojo',
+  scandalTitle: (team) => `Investigan los fondos de ${team}`,
+  scandalBody: (team, name) => `La caja de ${team} terminó el año en orden gracias a una plata que nadie sabe de dónde salió. ${name} no da explicaciones.`,
 };
 
 const SIDE_TEXTS = { oficialismo: 'Oficialismo', oposicion: 'Oposición', tercera: 'Tercera fuerza' };
@@ -7562,6 +7604,10 @@ const PRESIDENT_TRAITS = {
   jeque: { ...PRESIDENT_TRAIT_TEXTS.jeque, tier: 'raro' },
   faraon: { ...PRESIDENT_TRAIT_TEXTS.faraon, tier: 'extraordinario', build: 5 },
   midas: { ...PRESIDENT_TRAIT_TEXTS.midas, tier: 'legendario', sponsors: 2, sale: 2 },
+  timbero: { ...PRESIDENT_TRAIT_TEXTS.timbero },
+  negociador: { ...PRESIDENT_TRAIT_TEXTS.negociador, tier: 'raro' },
+  lavarropas: { ...PRESIDENT_TRAIT_TEXTS.lavarropas, tier: 'extraordinario' },
+  mecenas: { ...PRESIDENT_TRAIT_TEXTS.mecenas, tier: 'legendario' },
 };
 
 // Universos viejos: estilo → ideal (+ rasgo).
@@ -8341,13 +8387,19 @@ const COACH_TRAITS = {
   tirano: { label: 'Tirano', emoji: '👹', text: 'Exige al máximo: el plantel rinde más, pero el ánimo de los jugadores baja.' },
   tribunero: { label: 'Tribunero', emoji: '📢', text: 'Sabe hablarle a la tribuna: la hinchada se encariña rápido con él.' },
   zorroViejo: { label: 'Zorro viejo', emoji: '🦊', text: 'Cuanto más grande, mejor dirige.' },
+  libretero: { label: 'Libretero', emoji: '📋', text: 'Rinde más cuando su equipo es favorito y menos cuando es el chico.' },
+  rotador: { label: 'Rotador', emoji: '🔄', text: 'Le da minutos a todos: sus suplentes no pierden ánimo por el banco.' },
   // Especiales (solo por la tirada de rareza, traitRarity.js).
   bombero: { tier: 'raro', label: 'Bombero', emoji: '🚒', text: 'Apaga incendios: en sus primeros partidos en un club nuevo, el equipo se agranda.' },
   milagrero: { tier: 'raro', label: 'Milagrero', emoji: '🎩', text: 'Después de tres derrotas seguidas saca un conejo de la galera.' },
+  vendedor: { tier: 'raro', label: 'Vendedor de ilusiones', emoji: '🗣️', text: 'Habla tan lindo que la directiva lo banca mucho más, aunque pierda.' },
+  descubridor: { tier: 'raro', label: 'Descubridor', emoji: '🧭', text: 'Tiene ojo: los juveniles que suben en su club llegan con mucho más nivel.' },
   brujo: { tier: 'extraordinario', label: 'Brujo', emoji: '🔮', text: 'Algo les hace: los jugadores rivales rinden menos contra su equipo.' },
+  reyCopas: { tier: 'extraordinario', label: 'Rey de copas', emoji: '👑', text: 'En los cruces y las finales su equipo se agranda muchísimo.' },
   alquimista: { tier: 'legendario', label: 'Alquimista', emoji: '🧪', text: 'Convierte cualquier cosa en oro: sus jugadores suben de nivel el doble de rápido.' },
+  clon: { tier: 'legendario', label: 'Clon', emoji: '🧬', text: 'Cuando se retira, aparece un DT nuevo igualito a él, con sus mismos rasgos.' },
 };
-const COACH_TRAIT_CLASHES = [['leal', 'mercenario'], ['leal', 'ambicioso'], ['hijoDelClub', 'mercenario'], ['paciente', 'sanguineo'], ['amarrete', 'kamikaze'], ['tirano', 'motivador']];
+const COACH_TRAIT_CLASHES = [['leal', 'mercenario'], ['leal', 'ambicioso'], ['hijoDelClub', 'mercenario'], ['paciente', 'sanguineo'], ['amarrete', 'kamikaze'], ['tirano', 'motivador'], ['tirano', 'rotador']];
 const NORMAL_COACH_TRAITS = Object.keys(COACH_TRAITS).filter((k) => tierOf(COACH_TRAITS[k]) === 'normal');
 const CLASSIC_COACH_TRAITS = NORMAL_COACH_TRAITS.slice(0, NORMAL_COACH_TRAITS.indexOf('amarrete'));
 const MERCENARY_CAP = 89; // justo debajo de "Amado" (BOND_LEVELS[5]; se escribe fijo por el import circular)
@@ -9384,6 +9436,7 @@ const { createPerson } = __req("core/people.js");
 const { canAfford, playerValue } = __req("core/economy.js");
 const { hasDna, clubLifeEnabled, hasPresidentTrait } = __req("core/clubTraits.js");
 const { coachTrait } = __req("core/coachLife.js");
+const { adjustElo } = __req("core/elo.js");
 
 // ---------- Decisiones de los jugadores ----------
 // Después de cada partido, un jugador puede pelearse con su DT o querer irse del club.
@@ -9426,6 +9479,8 @@ function departureWish(state, person, life, team, squad = membersOf(state, team.
 // Elige adónde quiere ir. null = quedar libre.
 function pickDestination(state, person, life, fromTeam, rng) {
   let best = null;
+  // Hijo pródigo: si puede, vuelve a su primer club.
+  const home = has(life, 'hijoProdigo') ? (state.index().stintsByPerson.get(person.id) ?? []).find((s) => isPlayerRole(s.role))?.teamId : null;
   const fee = playerValue(state, person, { team: fromTeam });
   for (const team of state.teams.values()) {
     if (team.archived || team.soloPlayerId || team.id === fromTeam.id || squadFull(state, team.id)) continue;
@@ -9439,6 +9494,7 @@ function pickDestination(state, person, life, fromTeam, rng) {
     if (has(life, 'ambicioso') || has(life, 'mercenario')) score += ((team.elo ?? 500) - (fromTeam.elo ?? 500)) / 60;
     else score += ((team.elo ?? 500) - (fromTeam.elo ?? 500)) / 200;
     if (bond !== undefined && bondIndex(bond) >= 4) score += has(life, 'leal') ? 3 : 2; // vuelve a casa
+    if (home === team.id) score += 20;
     if (sameRole < (person.role === GOALKEEPER ? 2 : 4)) score += 0.6; // ahí lo necesitan
     if (squad.length >= 26) score -= 1.5;
     if (!best || score > best.score) best = { team, score };
@@ -9656,6 +9712,8 @@ function promoteYouth(state, team, rng, seq = state.meta.seq, forcedRole = null)
   life.age = 17 + rng.int(2);
   life.youth = team.id;
   life.bonds[team.id] = Math.max(life.bonds[team.id] ?? 0, 25);
+  // Descubridor (DT): el pibe sube con mucho más nivel.
+  if (coachTrait(state, headCoachOf(state, team.id), 'descubridor')) adjustElo(state, 'player', person.id, 80);
   addMilestone(life, { seq, kind: 'youth', teamId: team.id, text: `Subió a primera desde las inferiores de ${team.name}, a los ${life.age} años` });
   state.put('persons', person);
   publish(state, `vida-${person.id}-juvenil`, 'Inferiores', `${team.name} sube a un pibe de las inferiores`,
@@ -10022,7 +10080,7 @@ const { supporters } = __req("core/prestige.js");
 const { importanceOf } = __req("core/importance.js");
 const { coachLifeOf, coachTrait, coachMilestone, coachTitle, ageCoaches, feticheFollows, originClub, migrateCoachLives } = __req("core/coachLife.js");
 const { movePerson } = __req("core/transfers.js");
-const { appointInterim, interimMatch, refillCoachMarket, userCoach } = __req("core/coachOrigins.js");
+const { appointInterim, interimMatch, refillCoachMarket, userCoach, newCoach } = __req("core/coachOrigins.js");
 const { bondIndex } = __req("core/lives.js");
 const { yearOf } = __req("core/years.js");
 const { isCup, cupGoal, cupReached, cupGap } = __req("core/coachGoals.js");
@@ -10258,7 +10316,8 @@ function evaluateCoaches(state, season, match) {
       if (m.coaches?.some(c=>c?.stintId===stint.id) || m.report?.sides?.some(s=>s.coach?.stintId===stint.id)) recent.push(m);
     }
     const losses=recent.filter(m=>(m.result.home-m.result.away)*(m.homeId===teamId?1:-1)<0).length;
-    const swing=(surprise*13 + gap*3 + (margin<0?-2:1) - (losses>=3?3:0))*(coachTrait(state,person,'sanguineo')?1.5:1);
+    let swing=(surprise*13 + gap*3 + (margin<0?-2:1) - (losses>=3?3:0))*(coachTrait(state,person,'sanguineo')?1.5:1);
+    if (swing<0 && coachTrait(state,person,'vendedor')) swing*=0.4; // Vendedor de ilusiones: la directiva le cree
     // Al hincha del club (o leyenda) la directiva le perdona la mitad de las malas.
     contract.confidence=clamp(round(contract.confidence + (swing<0 && isDevoted(person,teamId) ? swing/2 : swing)),0,100);
     snap.eloAfter=changeRating(state,person,clamp(surprise*3+gap*0.35,-3,3));
@@ -10304,7 +10363,7 @@ function winlessLimit(state,teamId,stability='normal',person=null) {
   const r=ranks.get(teamId) ?? 1;
   const base=r<0.1 ? 5 : r<0.25 ? 6 : r<0.5 ? 7 : 8;
   // Si dirige a su club del corazón (o es leyenda del club), la directiva lo banca más.
-  return Math.max(3,base+(PATIENCE[stability]??0)+(coachTrait(state,person,'paciente')?2:0)+(isDevoted(person,teamId)?FAN_PATIENCE:0));
+  return Math.max(3,base+(PATIENCE[stability]??0)+(coachTrait(state,person,'paciente')?2:0)+(coachTrait(state,person,'vendedor')?3:0)+(isDevoted(person,teamId)?FAN_PATIENCE:0));
 }
 function gloryRanks(state) {
   let finished=0; for (const s of state.seasons.values()) if (s.status==='finished') finished++;
@@ -10459,9 +10518,25 @@ function closeCoachSeason(state,season) {
   }
   pickCoachOfSeason(state,season);
   // Los que se retiran por edad dejan su vacante: fillVacancies la cubre y solo inventa DT si no queda ninguno libre.
-  ageCoaches(state,season);
+  for (const old of ageCoaches(state,season)) cloneCoach(state,old);
   retireIdleCoaches(state);
   state.put('seasons',season);
+}
+
+// Clon (rasgo legendario): cuando se retira, aparece un DT nuevo con sus mismos rasgos.
+function cloneCoach(state,old) {
+  const life=coachLifeOf(state,old);
+  if (!life.traits.includes('clon')) return null;
+  const person=newCoach(state,createRng(`${state.meta.seed}|${old.id}|clon`));
+  person.name=`${old.name} (h)`;
+  const twin=coachLifeOf(state,person);
+  twin.traits=[...life.traits.filter((k)=>!(life.gifted??[]).includes(k))];
+  if (life.philosophy) twin.philosophy=life.philosophy;
+  person.coachRep=Math.max(person.coachRep??0,Math.round((old.coachRep??0)*0.6));
+  state.put('persons',person);
+  publish(state,`dt-clon-${old.id}`,'Banquillos',`Apareció un clon de ${old.name}`,
+    `${old.name} colgó el buzo, pero ya hay otro igualito: ${person.name} llega al mercado de DT con sus mismas mañas.`,null,person.id,{minor:false});
+  return person;
 }
 
 // ---------- Retiro por falta de trabajo ----------
@@ -11595,7 +11670,7 @@ const HINCHA_CORRUPT = 0.3; // si es las dos cosas, la gente duda
 const SCREW_BONUS = 0.15; // el atornillado, si va por la reelección
 const EDGE_ODDS = 1 / 3; // equilibrado que juega al límite
 const THIRD_HINCHA = 0.25; // un hincha de la casa casi nunca va por afuera de los dos grandes
-const TRAIT_ODDS = { corrupto: 0.12, hincha: 0.08, mediatico: 0.1, obras: 0.08, mercader: 0.08, atornillado: 0.08, tacano: 0.07, tuitero: 0.07, barra: 0.07, visionario: 0.07 };
+const TRAIT_ODDS = { corrupto: 0.12, hincha: 0.08, mediatico: 0.1, obras: 0.08, mercader: 0.08, atornillado: 0.08, tacano: 0.07, tuitero: 0.07, barra: 0.07, visionario: 0.07, timbero: 0.06 };
 const TUITERO_SWING = 2.2; // cuánto estira la elección hacia los extremos
 const PRESIDENT_MONEY = { jeque: 0.3, barra: -0.03 }; // por temporada, en partes de la masa salarial
 const MAX_BIRTH_TRAITS = 2;
@@ -11846,6 +11921,27 @@ function presidentMoney(state, team, club, seq) {
     bookClub(state, team, amount > 0 ? 'events' : 'debts', amount, PRESIDENT_MONEY_TEXTS[key], seq);
     total += amount;
   }
+  const traits = presidentTraitsOf(pres);
+  const squad = squadValue(state, team.id);
+  // Timbero: un negocio por temporada, sale muy bien o muy mal.
+  if (traits.includes('timbero')) {
+    const win = createRng(`${state.meta.seed}|${team.id}|${seq}|timba`).next() < 0.5;
+    const amount = Math.round(wageBill(squad) * (win ? 0.35 : -0.3));
+    bookClub(state, team, win ? 'events' : 'debts', amount, win ? PRESIDENT_MONEY_TEXTS.timberoWin : PRESIDENT_MONEY_TEXTS.timberoLoss, seq);
+    total += amount;
+  }
+  // Lavarropas y Mecenas eterno: la caja nunca termina en rojo. El del lavarropas, a veces sale en los diarios.
+  const covers = traits.includes('mecenas') ? 'mecenas' : traits.includes('lavarropas') ? 'lavarropas' : null;
+  const red = covers ? -economyOf(state, team, squad).money : 0;
+  if (covers && red > 0) {
+    bookClub(state, team, 'events', red, PRESIDENT_MONEY_TEXTS[covers], seq);
+    total += red;
+    if (covers === 'lavarropas' && createRng(`${state.meta.seed}|${team.id}|${seq}|lavado`).next() < 0.5) {
+      shiftFans(state, team, -4, seq, 'Escándalo por los fondos del club');
+      publish(state, `lavado-${team.id}-${seq}`, 'Club', PRESIDENT_MONEY_TEXTS.scandalTitle(team.name),
+        PRESIDENT_MONEY_TEXTS.scandalBody(team.name, pres.name ?? 'El presidente'), team.id, pres.personId ?? null, { minor: true });
+    }
+  }
   return total;
 }
 
@@ -12093,7 +12189,8 @@ function expandStadium(state, team, club, rng, seq) {
   if (economyEnabled(state)) {
     const squad = squadValue(state, team.id);
     if (!pharaoh && economyOf(state, team, squad).money - cost < -wageBill(squad) * style.risk) return;
-    bookClub(state, team, 'stadium', -cost, `Ampliación del estadio (+${add.toLocaleString('es-AR')} lugares)`, seq);
+    // Mecenas eterno: la ampliación la paga él.
+    if (!hasPresidentTrait(team, 'mecenas')) bookClub(state, team, 'stadium', -cost, `Ampliación del estadio (+${add.toLocaleString('es-AR')} lugares)`, seq);
   }
   stadium.capacity += add;
   stadium.expansions = (stadium.expansions ?? 0) + 1;
@@ -12721,7 +12818,7 @@ const { rivalryType } = __req("core/rivalries.js");
 const { publish } = __req("core/press.js");
 const { supporters, prestigeOf } = __req("core/prestige.js");
 const { shiftFans } = __req("core/fans.js");
-const { hasDna, presidentStyle } = __req("core/clubTraits.js");
+const { hasDna, presidentStyle, hasPresidentTrait } = __req("core/clubTraits.js");
 const { currentYear } = __req("core/years.js");
 const { contractOf, ensureContract, fairSalary, contractYears } = __req("core/playerContracts.js");
 const { departureMode } = __req("core/decisions.js");
@@ -12823,7 +12920,8 @@ const canSpend = (state, team, price, urgent) => price <= budgetOf(state, team, 
 const moneyTrouble = (state, team) => levelOf(state, team) <= 1;
 
 // ---------- Precio y voluntad del club vendedor ----------
-function sellerView(state, person, seller, sellerSquad, contract, Y) {
+// buyer: el club que compra (el presidente Negociador regatea un 20 %).
+function sellerView(state, person, seller, sellerSquad, contract, Y, buyer = null) {
   const rank = squadRank(sellerSquad, person);
   const surplus = sellerSquad.filter((p) => p.role === person.role).length > (IDEAL[person.role] ?? 4);
   const broke = moneyTrouble(state, seller);
@@ -12845,6 +12943,7 @@ function sellerView(state, person, seller, sellerSquad, contract, Y) {
     : broke ? `${seller.name} necesita la plata`
     : peakSale ? `${seller.name} lo vende antes de que empiece a bajar`
     : surplus ? `a ${seller.name} le sobran jugadores en ese puesto` : null;
+  if (buyer && hasPresidentTrait(buyer, 'negociador')) price *= 0.8;
   return { price: Math.max(10_000, price), accept: Math.min(0.95, Math.max(0.02, accept)), why, key: rank <= 2 };
 }
 
@@ -12934,7 +13033,7 @@ function tryBuy(state, buyer, rng, seq) {
     if (!sellerCache.has(seller.id)) sellerCache.set(seller.id, players(state, seller.id));
     const contract = contractOf(state, person)?.contract;
     let view;
-    if (cheap) view = sellerView(state, person, seller, sellerCache.get(seller.id), contract, Y);
+    if (cheap) view = sellerView(state, person, seller, sellerCache.get(seller.id), contract, Y, buyer);
     let loan = false;
     if (!view || view.price > budget) {
       // No le alcanza para comprarlo: si el dueño no lo usa, lo puede pedir a préstamo (paga solo el sueldo).
@@ -13198,7 +13297,7 @@ function stepRumor(state, r, team, rng, seq) {
       return;
     }
     // El vendedor decide si negocia.
-    const view = sellerView(state, person, seller, players(state, seller.id), contract, Y);
+    const view = sellerView(state, person, seller, players(state, seller.id), contract, Y, team);
     if (!canSpend(state, team, r.sale ? Math.min(r.fee ?? view.price, view.price) : view.price, !completeness(state, team.id).complete)) { endRumor(state, r, 'fell', `a ${team.name} no le alcanza`); return; }
     const tempt = sizeOf(state, team) > sizeOf(state, seller) + 0.5 ? 0.1 : 0;
     const accept = r.sale ? 1 : view.accept + tempt;
@@ -14840,6 +14939,10 @@ function playerFlags(p) {
   if (t.includes('penalero')) out.pen = true;
   if (t.includes('otroPlaneta')) out.floor = 7;
   if (t.includes('pulpo') && p.role === GOALKEEPER) out.wall = 0.7;
+  // Imán de rebotes y Fantasma: sus remates valen más.
+  if (t.includes('fantasma')) out.sharp = 1.4;
+  else if (t.includes('imanRebotes')) out.sharp = 1.25;
+  if (t.includes('pegador')) out.hard = true;
   return out;
 }
 
@@ -14854,6 +14957,11 @@ function coachSideEffects(state, sides) {
     if (coachTrait(state, c, 'brujo')) for (const p of sides[1 - i].players) p.form = round2(p.form - 0.5);
     if (coachTrait(state, c, 'amarrete')) side.pace = (side.pace ?? 1) * 0.8;
     if (coachTrait(state, c, 'kamikaze')) side.pace = (side.pace ?? 1) * 1.25;
+  });
+  // Pegador: los rivales le tienen miedo (hasta tres pegadores cuentan).
+  sides.forEach((side, i) => {
+    const hard = Math.min(3, side.players.filter((p) => p.hard).length);
+    if (hard) for (const p of sides[1 - i].players) p.form = round2(p.form - 0.15 * hard);
   });
 }
 
@@ -14906,7 +15014,7 @@ function playPeriod(rng, sides, strength, events, first, duration, weights = LEG
       const penalty = rng.next() < 0.011;
       const keeper = rivals.find((p) => p.role === GOALKEEPER) ?? rivals[0];
       const baseXg = penalty ? (shooter.pen ? 0.95 : 0.76) : 0.025 + rng.next() ** 2 * 0.23;
-      const xg = baseXg * (1 + 0.003 * weights.luck * luckBias(shooter.eloBefore, keeper.eloBefore)) * (1 + 0.04 * weights.form * shooter.form) * (keeper.wall ?? 1);
+      const xg = baseXg * (1 + 0.003 * weights.luck * luckBias(shooter.eloBefore, keeper.eloBefore)) * (1 + 0.04 * weights.form * shooter.form) * (keeper.wall ?? 1) * (shooter.sharp ?? 1);
       const outcome = rng.next();
       const goal = outcome < xg;
       const onTarget = goal || outcome < (penalty ? 0.92 : 0.34);
@@ -14962,12 +15070,16 @@ function shootout(rng, sides, events, minute, weights = LEGACY) {
 
 // Rasgos del DT (solo con el ajuste de nivel nuevo): el Estratega le saca un 30 % más a su táctica
 // y el Copero se agranda en los mano a mano.
-function traitEdge(state, match, side) {
+function traitEdge(state, match, side, rival) {
   const person = side.coach?.id && state.persons.get(side.coach.id);
   if (!person) return 0;
   let edge = 0;
   if (coachTrait(state, person, 'estratega')) edge += 0.3 * tacticalEdge(side.coach, side.eloBefore);
-  if (coachTrait(state, person, 'copero') && (match.tieId || (match.stage && match.stage !== 'league' && match.stage !== 'group'))) edge += 0.008;
+  const knockout = match.tieId || (match.stage && match.stage !== 'league' && match.stage !== 'group');
+  if (coachTrait(state, person, 'copero') && knockout) edge += 0.008;
+  if (coachTrait(state, person, 'reyCopas') && knockout) edge += 0.025;
+  // Libretero: rinde más de favorito y menos de punto.
+  if (coachTrait(state, person, 'libretero') && rival) { const gap = side.eloBefore - rival.eloBefore; edge += gap > 40 ? 0.01 : gap < -40 ? -0.008 : 0; }
   const life = coachLifeOf(state, person);
   // Zorro viejo: desde los 45, cada año suma un poquito.
   if (life.traits.includes('zorroViejo')) edge += clamp((life.age - 45) * 0.0008, 0, 0.016);
@@ -15085,15 +15197,18 @@ function simulateMatch(state, matchId, { forced = null } = {}) {
   fillVacancies(state);
   const big = bigMatch(state, match, season);
   if (forced) checkForced(forced);
-  const sides = [makeSide(state, match.homeId, rng, big, forced?.scorers?.home?.filter(Boolean) ?? [], { home: match.neutral ? undefined : true, opponentId: match.awayId }),
-    makeSide(state, match.awayId, rng, big, forced?.scorers?.away?.filter(Boolean) ?? [], { home: match.neutral ? undefined : false, opponentId: match.homeId })];
+  // Para los rasgos: cuánto va de la temporada y si es una final (partido grande que no es clásico).
+  const lastDay = Math.max(1, ...seasonMatches(state, season.id).map((m) => m.matchday ?? 1));
+  const shared = { progress: (match.matchday ?? 1) / lastDay, final: big && !rivalryType(state, match.homeId, match.awayId) };
+  const sides = [makeSide(state, match.homeId, rng, big, forced?.scorers?.home?.filter(Boolean) ?? [], { ...shared, home: match.neutral ? undefined : true, opponentId: match.awayId }),
+    makeSide(state, match.awayId, rng, big, forced?.scorers?.away?.filter(Boolean) ?? [], { ...shared, home: match.neutral ? undefined : false, opponentId: match.homeId })];
   const [home, away] = sides;
   coachSideEffects(state, sides);
   const balance = BALANCE_WEIGHTS[matchBalance(state)];
   const weights = balance ?? LEGACY;
   const rps = applyStyles(state, match, sides, balance);
   const individual = tacticalEdge(home.coach, home.eloBefore) - tacticalEdge(away.coach, away.eloBefore)
-    + traitEdge(state, match, home) - traitEdge(state, match, away)
+    + traitEdge(state, match, home, away) - traitEdge(state, match, away, home)
     + 0.006 * (averageForm(home) - averageForm(away)) - 0.003 * (home.mufas - away.mufas);
   const strength = balance
     ? 0.5 + (balance.home && !match.neutral ? expectedScore(HOME_ADVANTAGE_ELO, 0) - 0.5 : 0)
@@ -15178,7 +15293,7 @@ function simulateMatch(state, matchId, { forced = null } = {}) {
   const base=teamEloDelta({eloHome:home.eloBefore,eloAway:away.eloBefore,goalsHome:result.home,goalsAway:result.away,neutral:match.neutral});
   const rivalry=derbyDelta(base.home,rivalryType(state,match.homeId,match.awayId),home.eloBefore,away.eloBefore);
   const injuries = rollInjuries(state, match, sides);
-  for (const side of sides) { delete side.tune; delete side.pace; for (const p of side.players) { delete p.pen; delete p.floor; delete p.wall; } }
+  for (const side of sides) { delete side.tune; delete side.pace; for (const p of side.players) { delete p.pen; delete p.floor; delete p.wall; delete p.sharp; delete p.hard; } }
   // Alquimista: sus jugadores suben de nivel el doble de rápido.
   for (const side of sides) { const c = side.coach?.id && state.persons.get(side.coach.id); if (c && coachTrait(state, c, 'alquimista')) Object.defineProperty(side, 'alchemist', { value: true, enumerable: false }); }
   recordMatchResult(state,match.id,result,{events,sides,minutes,regular,attendance,coachDepartures:[],rivalry,injuries,...(forced?{manual:true}:{})});
@@ -15192,7 +15307,10 @@ function simulateMatch(state, matchId, { forced = null } = {}) {
       const change = state.teams.get(side.teamId).soloPlayerId === p.id
         ? soloEloDelta(p.eloBefore, average, side.stats.goals, opponent.stats.goals, p.rating)
         : agedEloChange(fieldAge(state.persons.get(p.id)?.life), playerEloDelta({ elo: p.eloBefore, opponentAvgElo: average, matchRating: p.rating, minutes: p.minutes }));
-      p.eloAfter = adjustElo(state, 'player', p.id, change > 0 && side.alchemist ? round2(change * 2) : change);
+      // Alquimista (DT) y Tapado (hasta los 22): suben de nivel el doble de rápido.
+      const life = state.persons.get(p.id)?.life;
+      const fast = side.alchemist || (life?.traits?.includes('tapado') && life.age <= 22);
+      p.eloAfter = adjustElo(state, 'player', p.id, change > 0 && fast ? round2(change * 2) : change);
     }
     side.coach = match.coaches[side === home ? 0 : 1];
   }

@@ -37,7 +37,8 @@ test('la hinchada es mucho más exigente con el DT que con los jugadores', async
   recordMatchResult(s, m1.id, win(m1));
   const bond = coachLifeOf(s, coach).bonds[a.id];
   assert.ok(bond >= 6, 'una victoria mueve al DT al menos 6');
-  const player = [...s.persons.values()].find((p) => p.life?.bonds?.[a.id] !== undefined);
+  // Sin Hijo del club: ese arranca con 50 de vínculo y no sirve para comparar lo que mueve un partido.
+  const player = [...s.persons.values()].find((p) => p.life?.bonds?.[a.id] !== undefined && !p.life.traits.includes('hijoDelClub'));
   if (player) assert.ok(bond > lifeOf(s, player).bonds[a.id] + 3);
   const lose = (m) => (m.homeId === a.id ? { home: 0, away: 5 } : { home: 5, away: 0 }); // y B sale campeón
   recordMatchResult(s, m2.id, lose(m2));

@@ -23,12 +23,22 @@ export const PRESIDENT_TRAIT_TEXTS = {
   jeque: { label: 'Jeque', emoji: '🛢️', text: 'Pone plata de su bolsillo todas las temporadas.' },
   faraon: { label: 'Faraón', emoji: '🏛️', text: 'Obsesionado con su monumento: agranda el estadio todas las temporadas, cueste lo que cueste.' },
   midas: { label: 'Rey Midas', emoji: '👑', text: 'Todo lo que toca se vuelve oro: sponsors y ventas de jugadores al doble.' },
+  timbero: { label: 'Timbero', emoji: '🎰', text: 'Le gusta apostar: cada temporada hace un negocio que sale muy bien o muy mal.' },
+  negociador: { label: 'Negociador', emoji: '🤝', text: 'Regatea todo: compra jugadores un 20 % más baratos.' },
+  lavarropas: { label: 'Lavarropas', emoji: '🫧', text: 'La caja del club nunca termina una temporada en rojo… pero cada tanto sale en los diarios.' },
+  mecenas: { label: 'Mecenas eterno', emoji: '🏟️', text: 'Banca todo: la caja nunca termina en rojo y las ampliaciones del estadio no le cuestan nada al club.' },
 };
 
 // Plata que mueven ciertos rasgos al cerrar cada temporada.
 export const PRESIDENT_MONEY_TEXTS = {
   jeque: 'Aporte del presidente',
   barra: 'Multas por la barra',
+  timberoWin: 'Negocio redondo del presidente',
+  timberoLoss: 'Negocio fallido del presidente',
+  lavarropas: 'Fondos de origen dudoso',
+  mecenas: 'El presidente tapó el rojo',
+  scandalTitle: (team) => `Investigan los fondos de ${team}`,
+  scandalBody: (team, name) => `La caja de ${team} terminó el año en orden gracias a una plata que nadie sabe de dónde salió. ${name} no da explicaciones.`,
 };
 
 export const SIDE_TEXTS = { oficialismo: 'Oficialismo', oposicion: 'Oposición', tercera: 'Tercera fuerza' };

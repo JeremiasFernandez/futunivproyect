@@ -180,7 +180,8 @@ function expandStadium(state, team, club, rng, seq) {
   if (economyEnabled(state)) {
     const squad = squadValue(state, team.id);
     if (!pharaoh && economyOf(state, team, squad).money - cost < -wageBill(squad) * style.risk) return;
-    bookClub(state, team, 'stadium', -cost, `Ampliación del estadio (+${add.toLocaleString('es-AR')} lugares)`, seq);
+    // Mecenas eterno: la ampliación la paga él.
+    if (!hasPresidentTrait(team, 'mecenas')) bookClub(state, team, 'stadium', -cost, `Ampliación del estadio (+${add.toLocaleString('es-AR')} lugares)`, seq);
   }
   stadium.capacity += add;
   stadium.expansions = (stadium.expansions ?? 0) + 1;

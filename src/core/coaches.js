@@ -20,7 +20,7 @@ import { supporters } from './prestige.js';
 import { importanceOf } from './importance.js';
 import { coachLifeOf, coachTrait, coachMilestone, coachTitle, ageCoaches, feticheFollows, originClub, migrateCoachLives } from './coachLife.js';
 import { movePerson } from './transfers.js';
-import { appointInterim, interimMatch, refillCoachMarket, userCoach } from './coachOrigins.js';
+import { appointInterim, interimMatch, refillCoachMarket, userCoach, newCoach } from './coachOrigins.js';
 import { bondIndex } from './lives.js';
 import { yearOf } from './years.js';
 import { isCup, cupGoal, cupReached, cupGap } from './coachGoals.js';
@@ -256,7 +256,8 @@ export function evaluateCoaches(state, season, match) {
       if (m.coaches?.some(c=>c?.stintId===stint.id) || m.report?.sides?.some(s=>s.coach?.stintId===stint.id)) recent.push(m);
     }
     const losses=recent.filter(m=>(m.result.home-m.result.away)*(m.homeId===teamId?1:-1)<0).length;
-    const swing=(surprise*13 + gap*3 + (margin<0?-2:1) - (losses>=3?3:0))*(coachTrait(state,person,'sanguineo')?1.5:1);
+    let swing=(surprise*13 + gap*3 + (margin<0?-2:1) - (losses>=3?3:0))*(coachTrait(state,person,'sanguineo')?1.5:1);
+    if (swing<0 && coachTrait(state,person,'vendedor')) swing*=0.4; // Vendedor de ilusiones: la directiva le cree
     // Al hincha del club (o leyenda) la directiva le perdona la mitad de las malas.
     contract.confidence=clamp(round(contract.confidence + (swing<0 && isDevoted(person,teamId) ? swing/2 : swing)),0,100);
     snap.eloAfter=changeRating(state,person,clamp(surprise*3+gap*0.35,-3,3));
@@ -302,7 +303,7 @@ export function winlessLimit(state,teamId,stability='normal',person=null) {
   const r=ranks.get(teamId) ?? 1;
   const base=r<0.1 ? 5 : r<0.25 ? 6 : r<0.5 ? 7 : 8;
   // Si dirige a su club del corazón (o es leyenda del club), la directiva lo banca más.
-  return Math.max(3,base+(PATIENCE[stability]??0)+(coachTrait(state,person,'paciente')?2:0)+(isDevoted(person,teamId)?FAN_PATIENCE:0));
+  return Math.max(3,base+(PATIENCE[stability]??0)+(coachTrait(state,person,'paciente')?2:0)+(coachTrait(state,person,'vendedor')?3:0)+(isDevoted(person,teamId)?FAN_PATIENCE:0));
 }
 export function gloryRanks(state) {
   let finished=0; for (const s of state.seasons.values()) if (s.status==='finished') finished++;
@@ -457,9 +458,25 @@ export function closeCoachSeason(state,season) {
   }
   pickCoachOfSeason(state,season);
   // Los que se retiran por edad dejan su vacante: fillVacancies la cubre y solo inventa DT si no queda ninguno libre.
-  ageCoaches(state,season);
+  for (const old of ageCoaches(state,season)) cloneCoach(state,old);
   retireIdleCoaches(state);
   state.put('seasons',season);
+}
+
+// Clon (rasgo legendario): cuando se retira, aparece un DT nuevo con sus mismos rasgos.
+function cloneCoach(state,old) {
+  const life=coachLifeOf(state,old);
+  if (!life.traits.includes('clon')) return null;
+  const person=newCoach(state,createRng(`${state.meta.seed}|${old.id}|clon`));
+  person.name=`${old.name} (h)`;
+  const twin=coachLifeOf(state,person);
+  twin.traits=[...life.traits.filter((k)=>!(life.gifted??[]).includes(k))];
+  if (life.philosophy) twin.philosophy=life.philosophy;
+  person.coachRep=Math.max(person.coachRep??0,Math.round((old.coachRep??0)*0.6));
+  state.put('persons',person);
+  publish(state,`dt-clon-${old.id}`,'Banquillos',`Apareció un clon de ${old.name}`,
+    `${old.name} colgó el buzo, pero ya hay otro igualito: ${person.name} llega al mercado de DT con sus mismas mañas.`,null,person.id,{minor:false});
+  return person;
 }
 
 // ---------- Retiro por falta de trabajo ----------

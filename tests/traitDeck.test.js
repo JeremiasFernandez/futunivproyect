@@ -43,7 +43,7 @@ async function world() {
 test('catálogo: todos los rasgos arrancan bloqueados y los compartidos son una sola figurita', async () => {
   const { s } = await world();
   const catalog = traitCatalog();
-  assert.equal(Object.keys(TRAITS).length, 35);
+  assert.equal(Object.keys(TRAITS).length, 48);
   for (const k of Object.keys(TRAITS)) assert.ok(catalog[k].player);
   for (const k of Object.keys(COACH_TRAITS)) assert.ok(catalog[k].coach);
   assert.ok(catalog.leal.player && catalog.leal.coach);

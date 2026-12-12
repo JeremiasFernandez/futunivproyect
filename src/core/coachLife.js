@@ -32,13 +32,19 @@ export const COACH_TRAITS = {
   tirano: { label: 'Tirano', emoji: '👹', text: 'Exige al máximo: el plantel rinde más, pero el ánimo de los jugadores baja.' },
   tribunero: { label: 'Tribunero', emoji: '📢', text: 'Sabe hablarle a la tribuna: la hinchada se encariña rápido con él.' },
   zorroViejo: { label: 'Zorro viejo', emoji: '🦊', text: 'Cuanto más grande, mejor dirige.' },
+  libretero: { label: 'Libretero', emoji: '📋', text: 'Rinde más cuando su equipo es favorito y menos cuando es el chico.' },
+  rotador: { label: 'Rotador', emoji: '🔄', text: 'Le da minutos a todos: sus suplentes no pierden ánimo por el banco.' },
   // Especiales (solo por la tirada de rareza, traitRarity.js).
   bombero: { tier: 'raro', label: 'Bombero', emoji: '🚒', text: 'Apaga incendios: en sus primeros partidos en un club nuevo, el equipo se agranda.' },
   milagrero: { tier: 'raro', label: 'Milagrero', emoji: '🎩', text: 'Después de tres derrotas seguidas saca un conejo de la galera.' },
+  vendedor: { tier: 'raro', label: 'Vendedor de ilusiones', emoji: '🗣️', text: 'Habla tan lindo que la directiva lo banca mucho más, aunque pierda.' },
+  descubridor: { tier: 'raro', label: 'Descubridor', emoji: '🧭', text: 'Tiene ojo: los juveniles que suben en su club llegan con mucho más nivel.' },
   brujo: { tier: 'extraordinario', label: 'Brujo', emoji: '🔮', text: 'Algo les hace: los jugadores rivales rinden menos contra su equipo.' },
+  reyCopas: { tier: 'extraordinario', label: 'Rey de copas', emoji: '👑', text: 'En los cruces y las finales su equipo se agranda muchísimo.' },
   alquimista: { tier: 'legendario', label: 'Alquimista', emoji: '🧪', text: 'Convierte cualquier cosa en oro: sus jugadores suben de nivel el doble de rápido.' },
+  clon: { tier: 'legendario', label: 'Clon', emoji: '🧬', text: 'Cuando se retira, aparece un DT nuevo igualito a él, con sus mismos rasgos.' },
 };
-export const COACH_TRAIT_CLASHES = [['leal', 'mercenario'], ['leal', 'ambicioso'], ['hijoDelClub', 'mercenario'], ['paciente', 'sanguineo'], ['amarrete', 'kamikaze'], ['tirano', 'motivador']];
+export const COACH_TRAIT_CLASHES = [['leal', 'mercenario'], ['leal', 'ambicioso'], ['hijoDelClub', 'mercenario'], ['paciente', 'sanguineo'], ['amarrete', 'kamikaze'], ['tirano', 'motivador'], ['tirano', 'rotador']];
 const NORMAL_COACH_TRAITS = Object.keys(COACH_TRAITS).filter((k) => tierOf(COACH_TRAITS[k]) === 'normal');
 const CLASSIC_COACH_TRAITS = NORMAL_COACH_TRAITS.slice(0, NORMAL_COACH_TRAITS.indexOf('amarrete'));
 const MERCENARY_CAP = 89; // justo debajo de "Amado" (BOND_LEVELS[5]; se escribe fijo por el import circular)
