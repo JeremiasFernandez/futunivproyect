@@ -3533,6 +3533,14 @@ body[data-drag-level] .yb-pad { display: none !important; }
 }
 .desk-more { display: flex; flex-wrap: wrap; gap: 8px; } .desk-more [hidden] { display: none; }
 
+/* Mercado entre clubes: ofertas y renovaciones de jugadores */
+.offer-card { border-color: var(--sky); background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(10, 18, 48, 0.85)); }
+.offer-card .request-who { display: inline-flex; align-items: center; gap: 8px; }
+.offer-card .renewal-facts small, .renewal-card .renewal-facts small { color: var(--text-3); font-weight: 600; }
+.offers-toolbar { margin: -4px 0 12px; }
+.offers-toolbar + .request-grid, .request-grid + .section-title { margin-top: 4px; }
+main > p.muted + .section-title { margin-top: 18px; }
+
 </style>
 </head>
 <body>
@@ -4241,7 +4249,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.24.1';
+const APP_VERSION = '0.25.0';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -7057,6 +7065,19 @@ function ensureEconomy(state, team, squad) {
 
 const wageBill = (squad) => squad * WAGE_RATE;
 
+// Sueldos que paga el club por año: la suma de los contratos de su plantel (V0.25). El que todavía no tiene
+// contrato guardado cobra lo justo para su valor, como antes (el 10 % de lo que vale).
+function squadWages(state, teamId, prestige = prestigeOf(state)) {
+  const team = state.teams.get(teamId);
+  let total = 0;
+  for (const p of membersOf(state, teamId)) {
+    if (!isPlayerRole(p.role) || p.retired) continue;
+    const salary = activeStintOf(state, p.id)?.deal?.salary;
+    total += salary ?? playerValue(state, p, { team, prestige }) * WAGE_RATE;
+  }
+  return total;
+}
+
 const ECONOMY_LEVELS = [
   { id: 'inhibido', label: 'Inhibido', emoji: '⛔', text: 'Deuda enorme: no puede fichar a nadie.' },
   { id: 'deuda', label: 'En deuda', emoji: '📉', text: 'Debe plata. La hinchada empieza a preocuparse.' },
@@ -7124,7 +7145,7 @@ function economyAfterMatch(state, match, season) {
       book(eco, 'sponsors', sponsors * team.patron.mult);
       if (--team.patron.matches <= 0) { note(eco, seq, `Se fue el mecenas ${team.patron.name}`, 0); delete team.patron; }
     }
-    book(eco, 'wages', -wageBill(squad) * style.wages / MATCHES_PER_SEASON);
+    book(eco, 'wages', -squadWages(state, team.id, prestige) * style.wages / MATCHES_PER_SEASON);
     const salary = coachSalaryOf(state, team.id);
     if (salary) book(eco, 'coach', -salary / MATCHES_PER_SEASON);
     eco.money = round(eco.money);
@@ -7178,12 +7199,12 @@ function canAfford(state, team, fee) {
 }
 
 // Cobra y paga un pase. Devuelve el precio (0 si no hubo plata de por medio).
-function settleTransfer(state, person, fromTeamId, toTeamId) {
+function settleTransfer(state, person, fromTeamId, toTeamId, agreedFee = null) {
   if (!economyEnabled(state) || !fromTeamId || !toTeamId || !isPlayerRole(person.role)) return 0;
   const seller = state.teams.get(fromTeamId);
   const buyer = state.teams.get(toTeamId);
   if (!seller || !buyer || seller.soloPlayerId || buyer.soloPlayerId) return 0;
-  const fee = sig2(playerValue(state, person, { team: seller }) * (hasDna(seller, 'exportador') ? 1.1 : 1) * presidentStyle(seller).sale);
+  const fee = agreedFee != null ? Math.round(agreedFee) : sig2(playerValue(state, person, { team: seller }) * (hasDna(seller, 'exportador') ? 1.1 : 1) * presidentStyle(seller).sale);
   if (!fee) return 0;
   const record = [...state.transfers.values()].reduce((max, x) => Math.max(max, x.fee ?? 0), 0);
   if (fee > record && record > 0) publish(state, `venta-record-${person.id}-${state.meta.seq}`, 'Mercado', `Venta récord: ${person.name} a ${buyer.name}`,
@@ -7247,7 +7268,7 @@ function money(n) {
   return `${sign}$ ${fmt(Math.round(v), 0)}`;
 }
 
-return { economyEnabled: economyEnabled, FAN_SPEND: FAN_SPEND, CATEGORIES: CATEGORIES, INCOME: INCOME, EXPENSES: EXPENSES, playerValue: playerValue, squadValue: squadValue, mostValuable: mostValuable, economyOf: economyOf, wageBill: wageBill, ECONOMY_LEVELS: ECONOMY_LEVELS, economyLevelIndex: economyLevelIndex, economyLevel: economyLevel, coachSalaryOf: coachSalaryOf, economyAfterMatch: economyAfterMatch, canAfford: canAfford, settleTransfer: settleTransfer, bookClub: bookClub, marketRankings: marketRankings, money: money };
+return { economyEnabled: economyEnabled, FAN_SPEND: FAN_SPEND, WAGE_RATE: WAGE_RATE, CATEGORIES: CATEGORIES, INCOME: INCOME, EXPENSES: EXPENSES, playerValue: playerValue, squadValue: squadValue, mostValuable: mostValuable, economyOf: economyOf, wageBill: wageBill, squadWages: squadWages, ECONOMY_LEVELS: ECONOMY_LEVELS, economyLevelIndex: economyLevelIndex, economyLevel: economyLevel, coachSalaryOf: coachSalaryOf, economyAfterMatch: economyAfterMatch, canAfford: canAfford, settleTransfer: settleTransfer, bookClub: bookClub, marketRankings: marketRankings, money: money };
 };
 __defs["core/coachGoals.js"] = function () {
 const { expectedScore } = __req("core/elo.js");
@@ -8364,6 +8385,7 @@ function updatePerson(state, id, patch) {
       closeStint(state, stint, 'role_change');
       const next=openStint(state, person, stint.teamId, 'role_change');
       if(stint.contract && next.contract) next.contract=structuredClone(stint.contract);
+      if(stint.deal) next.deal=structuredClone(stint.deal); // contrato del jugador (mercado)
     } else if (stint.roleLabel !== roleLabel) {
       stint.roleLabel = roleLabel;
       state.put('stints', stint);
@@ -8391,6 +8413,145 @@ function removePerson(state, id) {
 
 return { getPerson: getPerson, checkHeadCoach: checkHeadCoach, releaseReplacedCoach: releaseReplacedCoach, createPerson: createPerson, createPlayersBulk: createPlayersBulk, MEMBER_COMMANDS: MEMBER_COMMANDS, createMembersFromLines: createMembersFromLines, updatePerson: updatePerson, removePerson: removePerson };
 };
+__defs["core/years.js"] = function () {
+const { DomainError } = __req("core/errors.js");
+
+// ---------- Años del universo ----------
+// Cada competición numera sus ediciones ("Temporada 1, 2, 3…"), pero el universo tiene su propio calendario:
+// el año. Si llevás 6 años con la liga y creás una copa nueva, su "Temporada 1" se juega en el Año 7.
+// El historial de los clubes agrupa por año, así no se mezcla la Temporada 1 de la copa con la de la liga.
+// El año se calcula solo al crear la edición y se puede cambiar a mano (season.year).
+
+const created = (s) => s.createdSeq ?? s.startedSeq ?? 0;
+
+// Año que le toca a una edición nueva, mirando cómo estaba el universo cuando se creó:
+// - nunca antes que la edición anterior de la misma competición + 1;
+// - si había ediciones sin terminar (en juego o en preparación), el año más alto de ellas;
+// - si no había ninguna, el año siguiente al último terminado.
+function computeYear(state, season, others) {
+  const at = created(season);
+  const prior = others.filter((s) => s.id !== season.id && created(s) < at && Number.isInteger(s.year));
+  const prev = prior.filter((s) => s.competitionId === season.competitionId).sort((a, b) => b.number - a.number)[0];
+  const open = prior.filter((s) => (s.finishedSeq ?? Infinity) > at);
+  const base = open.length ? Math.max(...open.map((s) => s.year)) : prior.length ? Math.max(...prior.map((s) => s.year)) + 1 : 1;
+  return Math.max(prev ? prev.year + 1 : 1, base);
+}
+
+function assignYear(state, season) {
+  season.year = computeYear(state, season, [...state.seasons.values()]);
+  return season.year;
+}
+
+// Universos anteriores: se calculan los años en el orden en que se crearon las ediciones.
+function migrateYears(state) {
+  const all = [...state.seasons.values()];
+  if (all.every((s) => Number.isInteger(s.year))) return false;
+  const done = [];
+  for (const s of all.sort((a, b) => created(a) - created(b) || a.number - b.number)) {
+    if (!Number.isInteger(s.year)) s.year = computeYear(state, s, done);
+    done.push(s);
+    state.put('seasons', s);
+  }
+  return true;
+}
+
+const yearOf = (season) => (Number.isInteger(season?.year) ? season.year : season?.number ?? 1);
+
+function setSeasonYear(state, seasonId, year) {
+  const season = state.seasons.get(seasonId);
+  if (!season) throw new DomainError('La temporada no existe.', 'SEASON_NOT_FOUND');
+  const n = Number(year);
+  if (!Number.isInteger(n) || n < 1 || n > 9999) throw new DomainError('Elegí un año entre 1 y 9999.', 'BAD_YEAR');
+  season.year = n;
+  return state.put('seasons', season);
+}
+
+// Año que viene a continuación (para mostrar "Año 7 del universo").
+function currentYear(state) {
+  const all = [...state.seasons.values()];
+  if (!all.length) return 1;
+  const open = all.filter((s) => s.status !== 'finished');
+  return open.length ? Math.max(...open.map(yearOf)) : Math.max(...all.map(yearOf));
+}
+
+return { assignYear: assignYear, migrateYears: migrateYears, yearOf: yearOf, setSeasonYear: setSeasonYear, currentYear: currentYear };
+};
+__defs["core/playerContracts.js"] = function () {
+const { isPlayerRole } = __req("core/constants.js");
+const { createRng } = __req("core/prng.js");
+const { currentYear } = __req("core/years.js");
+const { activeStintOf } = __req("core/selectors.js");
+const { playerValue, WAGE_RATE } = __req("core/economy.js");
+
+// ---------- Contratos de los jugadores (V0.25) ----------
+// Cada jugador de un club tiene un contrato en su etapa actual: stint.deal = { until, salary, signedYear }
+// (stint.contract es el de los DT, con otra forma).
+// until es el último año del universo que cubre (un contrato "hasta el Año 7" vence al empezar el Año 8).
+// salary es lo que cobra por año. Los clubes pagan la suma de los sueldos de su plantel.
+// En universos viejos los contratos no existen: se calcula uno provisorio (siempre el mismo para la misma
+// etapa) y queda guardado la primera vez que el mercado los necesita (ensureContract).
+
+const round1000 = (n) => Math.max(1000, Math.round(n / 1000) * 1000);
+
+// Años de contrato según la edad: los pibes firman largo; los veteranos, de a uno o dos.
+function contractYears(age, rng) {
+  const a = age ?? 25;
+  const [lo, hi] = a <= 21 ? [3, 5] : a <= 29 ? [2, 5] : a <= 32 ? [1, 3] : [1, 2];
+  return lo + rng.int(hi - lo + 1);
+}
+
+// Sueldo por año que le corresponde hoy (el Mercenario pide un 30 % más).
+function fairSalary(state, person, team) {
+  const value = playerValue(state, person, team === undefined ? {} : { team });
+  return round1000(value * WAGE_RATE * (person.life?.traits?.includes('mercenario') ? 1.3 : 1));
+}
+
+// Contrato nuevo para una firma: años según la edad y el sueldo indicado (o el justo).
+function freshContract(state, person, { years, salary, team, rngKey } = {}) {
+  const Y = currentYear(state);
+  const rng = createRng(`${state.meta.seed}|firma|${person.id}|${rngKey ?? state.meta.seq}`);
+  const n = years ?? contractYears(person.life?.age, rng);
+  return { until: Y + n - 1, salary: salary ?? fairSalary(state, person, team), signedYear: Y };
+}
+
+function provisional(state, stint, person) {
+  const rng = createRng(`${state.meta.seed}|contrato-j|${stint.id}`);
+  const years = contractYears(person.life?.age, rng);
+  const Y = currentYear(state);
+  return { until: Y + rng.int(years), salary: fairSalary(state, person, state.teams.get(stint.teamId) ?? null), signedYear: Y };
+}
+
+// Contrato del jugador en su club actual. provisional = todavía no se guardó.
+function contractOf(state, person) {
+  if (!person || !isPlayerRole(person.role)) return null;
+  const stint = activeStintOf(state, person.id);
+  if (!stint) return null;
+  const team = state.teams.get(stint.teamId);
+  if (!team || team.soloPlayerId === person.id) return null;
+  if (stint.deal) return { stint, contract: stint.deal, provisional: false };
+  return { stint, contract: provisional(state, stint, person), provisional: true };
+}
+
+// Deja guardado el contrato (si era provisorio). Devuelve el contrato o null.
+function ensureContract(state, person) {
+  const info = contractOf(state, person);
+  if (!info) return null;
+  if (info.provisional) { info.stint.deal = info.contract; state.put('stints', info.stint); }
+  return info.stint.deal;
+}
+
+// Años que le quedan: 1 = este es el último.
+const yearsLeft = (state, contract) => (contract ? contract.until - currentYear(state) + 1 : 0);
+
+function contractText(state, contract) {
+  if (!contract) return null;
+  const left = yearsLeft(state, contract);
+  if (contract.leaving) return `Se va libre a fin del Año ${contract.until}`;
+  return left <= 1 ? `Último año (vence al terminar el Año ${contract.until})` : `Hasta el Año ${contract.until} · quedan ${left} años`;
+}
+
+return { contractYears: contractYears, fairSalary: fairSalary, freshContract: freshContract, contractOf: contractOf, ensureContract: ensureContract, yearsLeft: yearsLeft, contractText: contractText };
+};
 __defs["core/transfers.js"] = function () {
 const { isCoach } = __req("core/constants.js");
 const { DomainError } = __req("core/errors.js");
@@ -8403,10 +8564,12 @@ const { openStint, closeStint, recordTransfer } = __req("core/stints.js");
 const { noteJoin, noteMove } = __req("core/lives.js");
 const { fansOnMove } = __req("core/fans.js");
 const { settleTransfer } = __req("core/economy.js");
+const { freshContract } = __req("core/playerContracts.js");
 
 // Mueve a una persona de club. toTeamId = null la libera (agente libre).
 // No copia ni borra a la persona: cambia su stint actual y conserva su identidad e historial.
-function movePerson(state, personId, toTeamId, { replaceDT = false } = {}) {
+// fee: precio pactado (mercado entre clubes); contract: el contrato que firma en el club nuevo.
+function movePerson(state, personId, toTeamId, { replaceDT = false, fee: agreedFee = null, contract = null } = {}) {
   const person = getPerson(state, personId);
   if (person.retired) throw new DomainError(`${person.name} está retirado.`, 'RETIRED');
   const stint = activeStintOf(state, personId);
@@ -8429,12 +8592,17 @@ function movePerson(state, personId, toTeamId, { replaceDT = false } = {}) {
 
   if (replaced) releaseReplacedCoach(state, replaced);
   if (stint) fansOnMove(state, person, fromTeamId, toTeam?.id ?? null);
-  const fee = stint && toTeam ? settleTransfer(state, person, fromTeamId, toTeam.id) : 0;
+  const fee = stint && toTeam ? settleTransfer(state, person, fromTeamId, toTeam.id, agreedFee) : 0;
   if (stint && toTeam) noteMove(state, person, fromTeamId, toTeam.id);
   if (stint) closeStint(state, stint, toTeam ? 'transfer' : 'release');
   const kind = toTeam ? (fromTeamId ? 'transfer' : 'signing') : 'release';
   if (toTeam) {
-    openStint(state, person, toTeam.id, kind);
+    const fresh = openStint(state, person, toTeam.id, kind);
+    // Todo jugador que llega a un club firma contrato (años según la edad, sueldo según su valor).
+    if (isPlayerRole(person.role) && toTeam.soloPlayerId !== person.id) {
+      fresh.deal = contract ?? freshContract(state, person, { team: toTeam, rngKey: fresh.id });
+      state.put('stints', fresh);
+    }
     noteJoin(state, person, toTeam.id);
   }
   return recordTransfer(state, { personId, role: person.role, fromTeamId, toTeamId: toTeam ? toTeam.id : null, kind, fee });
@@ -9068,69 +9236,6 @@ function refillCoachMarket(state, vacancies, free) {
 }
 
 return { COACH_CREATION: COACH_CREATION, coachCreation: coachCreation, exPlayerCoaches: exPlayerCoaches, userCoach: userCoach, becomeCoach: becomeCoach, newCoach: newCoach, appointInterim: appointInterim, freeCoaches: freeCoaches, interimMatch: interimMatch, retiredToCoaches: retiredToCoaches, refillCoachMarket: refillCoachMarket };
-};
-__defs["core/years.js"] = function () {
-const { DomainError } = __req("core/errors.js");
-
-// ---------- Años del universo ----------
-// Cada competición numera sus ediciones ("Temporada 1, 2, 3…"), pero el universo tiene su propio calendario:
-// el año. Si llevás 6 años con la liga y creás una copa nueva, su "Temporada 1" se juega en el Año 7.
-// El historial de los clubes agrupa por año, así no se mezcla la Temporada 1 de la copa con la de la liga.
-// El año se calcula solo al crear la edición y se puede cambiar a mano (season.year).
-
-const created = (s) => s.createdSeq ?? s.startedSeq ?? 0;
-
-// Año que le toca a una edición nueva, mirando cómo estaba el universo cuando se creó:
-// - nunca antes que la edición anterior de la misma competición + 1;
-// - si había ediciones sin terminar (en juego o en preparación), el año más alto de ellas;
-// - si no había ninguna, el año siguiente al último terminado.
-function computeYear(state, season, others) {
-  const at = created(season);
-  const prior = others.filter((s) => s.id !== season.id && created(s) < at && Number.isInteger(s.year));
-  const prev = prior.filter((s) => s.competitionId === season.competitionId).sort((a, b) => b.number - a.number)[0];
-  const open = prior.filter((s) => (s.finishedSeq ?? Infinity) > at);
-  const base = open.length ? Math.max(...open.map((s) => s.year)) : prior.length ? Math.max(...prior.map((s) => s.year)) + 1 : 1;
-  return Math.max(prev ? prev.year + 1 : 1, base);
-}
-
-function assignYear(state, season) {
-  season.year = computeYear(state, season, [...state.seasons.values()]);
-  return season.year;
-}
-
-// Universos anteriores: se calculan los años en el orden en que se crearon las ediciones.
-function migrateYears(state) {
-  const all = [...state.seasons.values()];
-  if (all.every((s) => Number.isInteger(s.year))) return false;
-  const done = [];
-  for (const s of all.sort((a, b) => created(a) - created(b) || a.number - b.number)) {
-    if (!Number.isInteger(s.year)) s.year = computeYear(state, s, done);
-    done.push(s);
-    state.put('seasons', s);
-  }
-  return true;
-}
-
-const yearOf = (season) => (Number.isInteger(season?.year) ? season.year : season?.number ?? 1);
-
-function setSeasonYear(state, seasonId, year) {
-  const season = state.seasons.get(seasonId);
-  if (!season) throw new DomainError('La temporada no existe.', 'SEASON_NOT_FOUND');
-  const n = Number(year);
-  if (!Number.isInteger(n) || n < 1 || n > 9999) throw new DomainError('Elegí un año entre 1 y 9999.', 'BAD_YEAR');
-  season.year = n;
-  return state.put('seasons', season);
-}
-
-// Año que viene a continuación (para mostrar "Año 7 del universo").
-function currentYear(state) {
-  const all = [...state.seasons.values()];
-  if (!all.length) return 1;
-  const open = all.filter((s) => s.status !== 'finished');
-  return open.length ? Math.max(...open.map(yearOf)) : Math.max(...all.map(yearOf));
-}
-
-return { assignYear: assignYear, migrateYears: migrateYears, yearOf: yearOf, setSeasonYear: setSeasonYear, currentYear: currentYear };
 };
 __defs["core/coaches.js"] = function () {
 const { seasonTitles, countedTitles } = __req("core/titles.js");
@@ -10181,7 +10286,7 @@ function createUniverseMeta(name, now = Date.now()) {
     schemaVersion: SCHEMA_VERSION,
     seq: 0,
     createdAt: now,
-    config: { departures: 'normal', departureMode: 'ask', matchBalance: 'normal', retirement: true }, federationPrestige: 1,
+    config: { departures: 'normal', departureMode: 'ask', matchBalance: 'normal', retirement: true, market: 'normal' }, federationPrestige: 1,
   };
 }
 
@@ -11442,6 +11547,445 @@ function freeAgentsAfterMatch(state, match) {
 
 return { freeAgentMarketOn: freeAgentMarketOn, marketCanComplete: marketCanComplete, freeAgentWindow: freeAgentWindow, freeAgentsAfterMatch: freeAgentsAfterMatch };
 };
+__defs["core/transferMarket.js"] = function () {
+const { GOALKEEPER, isPlayerRole } = __req("core/constants.js");
+const { createRng } = __req("core/prng.js");
+const { DomainError } = __req("core/errors.js");
+const { membersOf, activeStintOf, completeness, squadFull } = __req("core/selectors.js");
+const { playerValue, canAfford, economyOf, economyLevelIndex, squadValue, money, wageBill, economyEnabled } = __req("core/economy.js");
+const { movePerson } = __req("core/transfers.js");
+const { lifeOf, shiftMood, addMilestone, bondIndex, isEternal } = __req("core/lives.js");
+const { rivalryType } = __req("core/rivalries.js");
+const { publish } = __req("core/press.js");
+const { supporters } = __req("core/prestige.js");
+const { shiftFans } = __req("core/fans.js");
+const { hasDna, presidentStyle } = __req("core/clubTraits.js");
+const { currentYear } = __req("core/years.js");
+const { contractOf, ensureContract, fairSalary, contractYears } = __req("core/playerContracts.js");
+const { departureMode } = __req("core/decisions.js");
+
+// ---------- Mercado de pases entre clubes (V0.25, etapa 1) ----------
+// Los clubes compran y venden solos, todo el año. Después de cada partido, cada uno de los dos clubes tiene una
+// chance de salir a buscar un refuerzo:
+// - Busca lo que le falta (un puesto con pocos jugadores) o, si tiene todo cubierto, alguien mejor que sus titulares.
+// - Cuánto puede gastar depende de su caja: el rico va por los mejores; el que está en deuda no compra.
+// - El club vendedor pide un precio y decide si vende: a sus figuras no las larga salvo que necesite la plata o le
+//   paguen de más; si le sobran jugadores en ese puesto o al jugador le queda poco contrato, vende más fácil.
+// - Otros clubes pueden meterse en la pulseada. El jugador elige según su personalidad (el ambicioso va al más
+//   grande; el mercenario, al que paga más; el leal prefiere quedarse) y puede rechazar a todos.
+// Con "Te piden permiso" (la misma opción que las salidas) la oferta queda en Pedidos hasta que la respondas.
+// Al empezar cada año se repasan los contratos: los que entran en su último año negocian la renovación y los
+// vencidos quedan libres. La renovación de las figuras te la consultan.
+
+const MARKET_LEVELS = { off: 'Desactivado', low: 'Poco', normal: 'Bastante', high: 'Mucho' };
+// Los universos creados antes del mercado no tienen la opción: queda desactivado hasta que lo prendas.
+const marketLevel = (state) => state.meta.config.market ?? 'off';
+const marketOn = (state) => marketLevel(state) !== 'off';
+const CHANCE = { low: 0.03, normal: 0.07, high: 0.14 };
+const askMode = (state) => departureMode(state) === 'ask';
+
+// Plantel ideal por puesto y cuántos juegan de titulares.
+const IDEAL = { arquero: 2, defensor: 6, mediocampista: 6, delantero: 4 };
+const STARTERS = { arquero: 1, defensor: 4, mediocampista: 3, delantero: 3 };
+const ROLE_NAME = { arquero: 'un arquero', defensor: 'un defensor', mediocampista: 'un mediocampista', delantero: 'un delantero' };
+const LINE_NAME = { arquero: 'el arco', defensor: 'la defensa', mediocampista: 'el mediocampo', delantero: 'la delantera' };
+const COOLDOWN = 8; // partidos de calma después de un pase o de un rechazo
+
+// Precios redondos: dos cifras significativas ($ 1,3 M, $ 850 mil).
+const roundFee = (n) => { const m = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1); return Math.round(n / m) * m; };
+const has = (person, k) => !!person.life?.traits?.includes(k);
+const players = (state, teamId) => membersOf(state, teamId).filter((p) => isPlayerRole(p.role) && !p.retired);
+const eloOf = (p) => p.elo ?? 500;
+// Tamaño del club: nivel y cantidad de hinchas.
+const sizeOf = (state, team) => (eloOf(team) - 500) / 100 + Math.log10(1 + supporters(state, team)) / 2;
+
+// Nivel de un puesto: promedio del ELO de los que serían titulares.
+function lineLevel(squad, role) {
+  const top = squad.filter((p) => p.role === role).map(eloOf).sort((a, b) => b - a).slice(0, STARTERS[role] ?? 2);
+  return top.length ? top.reduce((s, x) => s + x, 0) / top.length : 0;
+}
+
+// Puesto en el plantel por ELO (0 = el mejor).
+const squadRank = (squad, person) => squad.filter((p) => eloOf(p) > eloOf(person)).length;
+
+function canSell(state, person, teamId) {
+  if (isEternal(state, person) || person.retired) return false;
+  const after = completeness(state, teamId, person.id);
+  return after.complete && after.players >= 11; // le tiene que quedar un equipo entero
+}
+
+// El mercado no funde a nadie: compra con lo que le sobra, guardando medio año de sueldos (si le falta gente para
+// armar el equipo, puede usar todo lo que canAfford le permite).
+function canSpend(state, team, price, urgent) {
+  if (!canAfford(state, team, price)) return false;
+  if (urgent || !economyEnabled(state)) return true;
+  const squad = squadValue(state, team.id);
+  return economyOf(state, team, squad).money - price >= wageBill(squad) * 0.5;
+}
+
+const moneyTrouble = (state, team) => economyLevelIndex(economyOf(state, team).money, squadValue(state, team.id)) <= 1;
+
+// ---------- Precio y voluntad del club vendedor ----------
+function sellerView(state, person, seller, sellerSquad, contract, Y) {
+  const rank = squadRank(sellerSquad, person);
+  const surplus = sellerSquad.filter((p) => p.role === person.role).length > (IDEAL[person.role] ?? 4);
+  const broke = moneyTrouble(state, seller);
+  const lastYear = contract && contract.until <= Y;
+  let price = playerValue(state, person, { team: seller }) * (hasDna(seller, 'exportador') ? 1.1 : 1) * presidentStyle(seller).sale;
+  let accept = 0.6;
+  if (rank === 0) { price *= 2.1; accept = broke ? 0.35 : 0.08; }
+  else if (rank <= 2) { price *= 1.5; accept = broke ? 0.45 : 0.25; }
+  if (surplus) { price *= 0.85; accept += 0.25; }
+  if (broke) { price *= 0.85; accept += 0.25; }
+  if (contract?.leaving) { price *= 0.35; accept += 0.45; }
+  else if (lastYear) { price *= 0.7; accept += 0.2; }
+  if (person.life?.youth === seller.id && bondIndex(person.life?.bonds?.[seller.id] ?? 0) >= 4) accept -= 0.2;
+  const why = contract?.leaving ? 'se le termina el contrato y se iba a ir gratis'
+    : lastYear ? 'le queda un solo año de contrato'
+    : broke ? `${seller.name} necesita la plata`
+    : surplus ? `a ${seller.name} le sobran jugadores en ese puesto` : null;
+  return { price: Math.max(10_000, price), accept: Math.min(0.95, Math.max(0.02, accept)), why, key: rank <= 2 };
+}
+
+// ---------- Qué busca el comprador ----------
+function buyerPlan(state, team, squad, rng) {
+  const gaps = Object.entries(IDEAL).map(([role, ideal]) => [role, ideal - squad.filter((p) => p.role === role).length]);
+  const urgent = gaps.filter(([, g]) => g > 0).sort((a, b) => b[1] - a[1]);
+  if (urgent.length) return { role: urgent[0][0], min: 0, need: true };
+  const roll = rng.next();
+  const role = roll < 0.1 ? GOALKEEPER : roll < 0.4 ? 'defensor' : roll < 0.7 ? 'mediocampista' : 'delantero';
+  return { role, min: lineLevel(squad, role) + 15, need: false };
+}
+
+// Cuánto ofrece de sueldo un club (los ricos pagan más).
+function salaryOffer(state, person, buyer, current, rng) {
+  const base = Math.max(current?.salary ?? 0, fairSalary(state, person, buyer));
+  const lvl = economyLevelIndex(economyOf(state, buyer).money, squadValue(state, buyer.id));
+  const offer = base * (1.1 + 0.1 * Math.max(0, lvl - 2) + rng.next() * 0.3);
+  // Nadie le duplica más que el doble de lo que cobra (salvo que cobre menos de lo que vale).
+  const cap = Math.max((current?.salary ?? offer) * 2, fairSalary(state, person, buyer) * 1.2);
+  return Math.round(Math.min(offer, cap) / 1000) * 1000;
+}
+
+// ---------- Qué elige el jugador ----------
+// Puntaje de irse a un club comparado con quedarse (> 0 = le gusta más que quedarse).
+function moveScore(state, person, from, to, offerSalary, current, rng) {
+  const life = person.life ?? {};
+  const ambitious = has(person, 'ambicioso'), merc = has(person, 'mercenario'), loyal = has(person, 'leal');
+  // Algunos prefieren hacer crecer a un club chico antes que ser uno más en un grande.
+  const project = !ambitious && !merc && rng.next() < 0.15;
+  let score = (sizeOf(state, to) - sizeOf(state, from)) * (ambitious ? 1.6 : project ? -0.6 : 0.8);
+  score += ((offerSalary / Math.max(1000, current?.salary ?? offerSalary)) - 1) * (merc ? 3 : 1.2);
+  const toSquad = players(state, to.id);
+  score += lineLevel(toSquad, person.role) > eloOf(person) + 40 ? -0.6 : 0.3; // ¿va a jugar?
+  score -= Math.max(0, life.bonds?.[from.id] ?? 0) / 100 * (loyal ? 2 : 1);
+  const bondTo = life.bonds?.[to.id];
+  if (bondTo !== undefined && bondIndex(bondTo) >= 4) score += 1; // volver a casa
+  if (bondTo !== undefined && bondIndex(bondTo) <= 1) score -= 3; // donde lo odian, no
+  if (rivalryType(state, from.id, to.id) && !merc) score -= 3; // al clásico rival, casi nunca
+  if ((life.mood ?? 56) < 35) score += 0.6;
+  if ((life.bench ?? 0) >= 4) score += 0.5;
+  if (current?.leaving) score += 0.6;
+  if (loyal) score -= 0.5;
+  return score + rng.next() * 0.6 - 0.3;
+}
+
+// ---------- Una búsqueda de un club ----------
+function pendingFor(state) {
+  return [...state.persons.values()].filter((p) => !p.archived && p.life?.offer);
+}
+
+function tryBuy(state, buyer, rng, seq) {
+  if (buyer.archived || buyer.soloPlayerId || buyer.national || squadFull(state, buyer.id)) return null;
+  const pending = pendingFor(state);
+  if (pending.some((p) => p.life.offer.toTeamId === buyer.id)) return null; // ya tiene una oferta esperando
+  if (economyLevelIndex(economyOf(state, buyer).money, squadValue(state, buyer.id)) <= 1) return null; // en deuda no compra
+  const squad = players(state, buyer.id);
+  const plan = buyerPlan(state, buyer, squad, rng);
+  const urgent = !completeness(state, buyer.id).complete;
+  const Y = currentYear(state);
+  const lvl = economyLevelIndex(economyOf(state, buyer).money, squadValue(state, buyer.id));
+  const sellerCache = new Map();
+  const candidates = [];
+  for (const person of state.persons.values()) {
+    if (person.archived || person.retired || person.role !== plan.role || person.life?.offer) continue;
+    if ((person.life?.cooldown ?? 0) > 0 || person.life?.request) continue;
+    if (eloOf(person) < plan.min) continue;
+    const st = activeStintOf(state, person.id);
+    if (!st || st.teamId === buyer.id) continue;
+    const seller = state.teams.get(st.teamId);
+    if (!seller || seller.archived || seller.soloPlayerId) continue;
+    if (!sellerCache.has(seller.id)) sellerCache.set(seller.id, players(state, seller.id));
+    const contract = contractOf(state, person)?.contract;
+    const view = sellerView(state, person, seller, sellerCache.get(seller.id), contract, Y);
+    if (!canSpend(state, buyer, view.price, urgent)) continue;
+    // El rico apunta alto; el ajustado busca algo útil y barato.
+    const gain = (eloOf(person) - (plan.need ? lineLevel(squad, plan.role) - 40 : plan.min)) / 25;
+    const score = gain * (lvl >= 4 ? 1.4 : lvl === 3 ? 1 : 0.6) + rng.next() * 1.2 - (lvl <= 2 ? view.price / 2_000_000 : 0);
+    candidates.push({ person, seller, contract, view, score });
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  for (const c of candidates.slice(0, 10)) {
+    if (!canSell(state, c.person, c.seller.id)) continue;
+    // Un club grande que viene a buscar tienta un poco más al vendedor.
+    const tempt = sizeOf(state, buyer) > sizeOf(state, c.seller) + 0.5 ? 0.1 : 0;
+    if (rng.next() >= c.view.accept + tempt) continue;
+    return negotiate(state, buyer, c, plan, rng, seq);
+  }
+  return null;
+}
+
+// Arma la pulseada: el comprador y hasta dos clubes más que también lo quieren. El jugador elige.
+function negotiate(state, buyer, c, plan, rng, seq) {
+  const { person, seller, contract, view } = c;
+  const bidders = [{ team: buyer, fee: view.price }];
+  const rivals = [...state.teams.values()].filter((t) => t.id !== buyer.id && t.id !== seller.id && !t.archived && !t.soloPlayerId && !t.national
+    && !squadFull(state, t.id) && lineLevel(players(state, t.id), person.role) < eloOf(person) && canSpend(state, t, view.price * 1.15, false));
+  for (const t of rng.shuffle(rivals).slice(0, 4)) {
+    if (bidders.length >= 3) break;
+    if (rng.next() < 0.12) bidders.push({ team: t, fee: view.price * (1.05 + rng.next() * 0.15) });
+  }
+  const options = bidders.map((b) => {
+    const salary = salaryOffer(state, person, b.team, contract, rng);
+    return { ...b, salary, score: moveScore(state, person, seller, b.team, salary, contract, rng) + (b.fee - view.price) / Math.max(1, view.price) };
+  }).sort((a, b) => b.score - a.score);
+  const best = options[0];
+  const life = lifeOf(state, person);
+  if (best.score <= 0) {
+    // Rechazó a todos: se queda.
+    life.cooldown = COOLDOWN;
+    state.put('persons', person);
+    publish(state, `mercado-rechazo-${person.id}-${seq}`, 'Mercado', `${person.name} le dijo que no a ${options.map((o) => o.team.name).join(' y ')}`,
+      `${seller.name} había aceptado venderlo, pero ${person.name} prefirió quedarse.`, seller.id, person.id, { minor: true });
+    return { refused: true, personId: person.id };
+  }
+  const reason = view.why ? `${best.team.name} va por ${person.name}: ${view.why}`
+    : plan.need ? `${best.team.name} necesita ${ROLE_NAME[person.role]}` : `${best.team.name} quiere reforzar ${LINE_NAME[person.role]}`;
+  const years = contractYears(person.life?.age, rng);
+  const offer = { seq, fromTeamId: seller.id, toTeamId: best.team.id, fee: roundFee(best.fee), salary: best.salary, years, reason,
+    rivals: options.slice(1).map((o) => o.team.id) };
+  if (askMode(state)) {
+    life.offer = offer;
+    state.put('persons', person);
+    publish(state, `mercado-oferta-${person.id}-${seq}`, 'Mercado', offer.rivals.length ? `Pulseada por ${person.name}` : `${best.team.name} va por ${person.name}`,
+      offer.rivals.length ? `${[best.team, ...offer.rivals.map((id) => state.teams.get(id))].map((t) => t.name).join(', ')} lo quieren. Él se inclina por ${best.team.name}.`
+        : `${reason}. ${seller.name} aceptaría ${money(offer.fee)}.`, best.team.id, person.id, { minor: true });
+    return { offer: true, personId: person.id };
+  }
+  return completeOffer(state, person, offer);
+}
+
+function completeOffer(state, person, offer) {
+  const Y = currentYear(state);
+  const from = state.teams.get(offer.fromTeamId), to = state.teams.get(offer.toTeamId);
+  movePerson(state, person.id, to.id, { fee: offer.fee, contract: { until: Y + offer.years - 1, salary: offer.salary, signedYear: Y } });
+  const fresh = state.persons.get(person.id);
+  const life = lifeOf(state, fresh);
+  life.offer = null;
+  life.cooldown = COOLDOWN;
+  state.put('persons', fresh);
+  const rivals = (offer.rivals ?? []).map((id) => state.teams.get(id)?.name).filter(Boolean);
+  publish(state, `mercado-pase-${person.id}-${offer.seq}`, 'Mercado', `${to.name} se queda con ${person.name}`,
+    `Pagó ${money(offer.fee)} a ${from.name} y le firmó ${offer.years} ${offer.years === 1 ? 'año' : 'años'} de contrato.${rivals.length ? ` Le ganó la pulseada a ${rivals.join(' y ')}.` : ''}`,
+    to.id, person.id, { minor: offer.fee < 3_000_000 });
+  return { moved: true, personId: person.id, toTeamId: to.id, fee: offer.fee };
+}
+
+// ---------- Después de cada partido ----------
+function marketAfterMatch(state, match) {
+  if (!marketOn(state)) return [];
+  contractsYearTick(state);
+  const chance = CHANCE[marketLevel(state)] ?? 0;
+  const seq = match.playedSeq ?? state.meta.seq;
+  const out = [];
+  for (const id of [match.homeId, match.awayId]) {
+    const team = state.teams.get(id);
+    if (!team) continue;
+    const rng = createRng(`${state.meta.seed}|mercado|${id}|${match.id}`);
+    // Los clubes con mucha plata salen más seguido; los que están ajustados, menos.
+    const lvl = team.soloPlayerId ? 0 : economyLevelIndex(economyOf(state, team).money, squadValue(state, team.id));
+    if (rng.next() >= chance * (lvl >= 4 ? 1.5 : lvl === 3 ? 1 : 0.6)) continue;
+    const r = tryBuy(state, team, rng, seq);
+    if (r) out.push(r);
+  }
+  return out;
+}
+
+// ---------- Ofertas pendientes (Pedidos) ----------
+function pendingOffers(state) {
+  return pendingFor(state).sort((a, b) => b.life.offer.seq - a.life.offer.seq);
+}
+
+function offerProblem(state, person, offer) {
+  const from = state.teams.get(offer.fromTeamId), to = state.teams.get(offer.toTeamId);
+  if (!from || !to || to.archived) return 'El club comprador ya no existe.';
+  if (activeStintOf(state, person.id)?.teamId !== from.id) return `${person.name} ya no está en ${from.name}.`;
+  if (squadFull(state, to.id)) return `${to.name} ya tiene el plantel completo.`;
+  if (!canAfford(state, to, offer.fee)) return `A ${to.name} ya no le alcanza la plata.`;
+  if (!canSell(state, person, from.id)) return `${from.name} se quedaría sin jugadores suficientes.`;
+  return null;
+}
+
+function answerOffer(state, personId, accept) {
+  const person = state.persons.get(personId);
+  const offer = person?.life?.offer;
+  if (!offer) throw new DomainError('Esa oferta ya no está vigente.', 'NO_OFFER');
+  const seq = state.meta.seq;
+  if (accept) {
+    const problem = offerProblem(state, person, offer);
+    if (problem) {
+      person.life.offer = null;
+      state.put('persons', person);
+      throw new DomainError(`La oferta se cayó: ${problem}`, 'NO_OFFER');
+    }
+    return completeOffer(state, person, offer);
+  }
+  const to = state.teams.get(offer.toTeamId);
+  person.life.offer = null;
+  person.life.cooldown = COOLDOWN;
+  shiftMood(person.life, -6, seq, `Se le cayó el pase a ${to?.name ?? 'otro club'}`);
+  state.put('persons', person);
+  return { moved: false };
+}
+
+// Aprueba o rechaza todas. Las que ya no se pueden hacer se descartan.
+function answerAllOffers(state, accept) {
+  const out = { moved: 0, rejected: 0, dropped: 0 };
+  for (const person of pendingOffers(state)) {
+    try { const r = answerOffer(state, person.id, accept); if (r.moved) out.moved++; else out.rejected++; }
+    catch (error) { if (!(error instanceof DomainError)) throw error; out.dropped++; }
+  }
+  return out;
+}
+
+// ---------- Contratos: repaso al empezar cada año ----------
+// Se hace una vez por año (meta.contractYear). La primera vez además deja guardados los contratos de todos.
+function contractsYearTick(state) {
+  if (!marketOn(state)) return null;
+  const Y = currentYear(state);
+  const last = state.meta.contractYear;
+  if (last != null && last >= Y) return null;
+  const report = { renewed: [], leaving: [], freed: [], asked: [] };
+  const all = [...state.persons.values()].filter((p) => !p.archived && !p.retired && isPlayerRole(p.role) && contractOf(state, p));
+  for (const p of all) ensureContract(state, p);
+  {
+    const values = all.map((p) => playerValue(state, p)).sort((a, b) => b - a);
+    const starLine = values[Math.min(values.length - 1, 29)] ?? Infinity;
+    for (const person of all) {
+      const st = activeStintOf(state, person.id);
+      const c = st?.deal;
+      if (!c) continue;
+      const team = state.teams.get(st.teamId);
+      if (c.until < Y) expire(state, person, st, team, report);
+      else if (c.until === Y && c.talks !== Y) talk(state, person, st, team, starLine, report);
+    }
+  }
+  state.meta.contractYear = Y;
+  state.touchMeta();
+  return report;
+}
+
+// Figura: la más valiosa de su club o una de las 30 más valiosas del universo.
+function isStar(state, person, team, starLine) {
+  const squad = players(state, team.id);
+  const byValue = squad.map((p) => [p.id, playerValue(state, p, { team })]).sort((a, b) => b[1] - a[1]);
+  return byValue[0]?.[0] === person.id || playerValue(state, person, { team }) >= starLine;
+}
+
+function renewalTerms(state, person, st, team, rng) {
+  const life = lifeOf(state, person);
+  const squad = players(state, team.id);
+  const age = life.age ?? 25;
+  const rank = squadRank(squad, person) / Math.max(1, squad.length - 1); // 0 = el mejor
+  let clubWants = age >= 34 ? 0.4 : rank < 0.5 ? 0.95 : 0.75;
+  if (moneyTrouble(state, team)) clubWants -= 0.2;
+  const bond = life.bonds?.[team.id] ?? 0;
+  let wants = 0.84 + Math.max(-0.3, Math.min(0.25, bond / 300));
+  if ((life.mood ?? 56) < 30) wants -= 0.3;
+  if ((life.bench ?? 0) >= 4) wants -= 0.2;
+  if (has(person, 'leal')) wants += 0.2;
+  if (has(person, 'mercenario')) wants -= 0.1;
+  if (has(person, 'ambicioso') && eloOf(person) > lineLevel(squad, person.role) + 50) wants -= 0.35;
+  const salary = Math.round(Math.max(st.deal.salary, fairSalary(state, person, team)) * (1.05 + rng.next() * 0.3) / 1000) * 1000;
+  return { offer: rng.next() < clubWants, wants: rng.next() < Math.max(0.05, Math.min(0.97, wants)), salary,
+    years: contractYears(age, rng) };
+}
+
+function renew(state, person, st, years, salary) {
+  const Y = currentYear(state);
+  const team = state.teams.get(st.teamId);
+  st.deal = { ...st.deal, until: Y + years, salary, renewal: null, leaving: false, talks: Y };
+  state.put('stints', st);
+  addMilestone(lifeOf(state, person), { seq: state.meta.seq, kind: 'renewal', teamId: team.id, text: `Renovó con ${team.name} hasta el Año ${Y + years}` });
+  state.put('persons', person);
+}
+
+function markLeaving(state, person, st, team, why, star) {
+  st.deal = { ...st.deal, renewal: null, leaving: true, talks: currentYear(state) };
+  state.put('stints', st);
+  publish(state, `contrato-chau-${person.id}-${st.deal.until}`, 'Mercado', `${person.name} no renovará con ${team.name}`,
+    `${why}. Al terminar el Año ${st.deal.until} se va gratis… salvo que alguien pague por él antes.`, team.id, person.id, { minor: !star });
+  if (star && team.fans) shiftFans(state, team, -1.5, state.meta.seq, `${person.name} no quiere renovar`);
+}
+
+function talk(state, person, st, team, starLine, report) {
+  if (!team || team.soloPlayerId) return;
+  const rng = createRng(`${state.meta.seed}|renueva-j|${st.id}|${st.deal.until}`);
+  const terms = renewalTerms(state, person, st, team, rng);
+  const star = isStar(state, person, team, starLine);
+  if (star && terms.wants && askMode(state)) {
+    st.deal = { ...st.deal, talks: currentYear(state), renewal: { seq: state.meta.seq, ...terms } };
+    state.put('stints', st);
+    publish(state, `contrato-charla-${person.id}-${st.deal.until}`, 'Mercado', `Se le vence el contrato a ${person.name}`,
+      `Es su último año en ${team.name}. Pide ${money(terms.salary)} por año para renovar. La decisión está en tus manos.`, team.id, person.id, { minor: true });
+    report.asked.push(person.id);
+    return;
+  }
+  if (terms.offer && terms.wants) { renew(state, person, st, terms.years, terms.salary); report.renewed.push(person.id); return; }
+  markLeaving(state, person, st, team, terms.wants ? `${team.name} decidió no renovarle` : `${person.name} quiere buscar otro destino`, star);
+  report.leaving.push(person.id);
+}
+
+function expire(state, person, st, team, report) {
+  if (!team) return;
+  if (!canSell(state, person, team.id)) { renew(state, person, st, 1, st.deal.salary); report.renewed.push(person.id); return; } // el club lo necesita sí o sí
+  const star = st.deal.renewal || isStar(state, person, team, Infinity);
+  movePerson(state, person.id, null);
+  const life = lifeOf(state, state.persons.get(person.id));
+  addMilestone(life, { seq: state.meta.seq, kind: 'left', teamId: team.id, text: `Se le terminó el contrato con ${team.name} y quedó libre` });
+  state.put('persons', state.persons.get(person.id));
+  publish(state, `contrato-libre-${person.id}-${st.deal.until}`, 'Mercado', `${person.name} se va libre de ${team.name}`,
+    `Se le terminó el contrato y ${team.name} no recibe un peso.`, team.id, person.id, { minor: !star });
+  if (star && team.fans) shiftFans(state, team, -2, state.meta.seq, `Se fue gratis ${person.name}`);
+  report.freed.push(person.id);
+}
+
+// Renovaciones de figuras que esperan tu decisión.
+function pendingPlayerRenewals(state) {
+  return [...state.stints.values()].filter((s) => s.toSeq == null && s.deal?.renewal && !state.persons.get(s.personId)?.archived && isPlayerRole(state.persons.get(s.personId)?.role))
+    .sort((a, b) => b.deal.renewal.seq - a.deal.renewal.seq);
+}
+
+function answerPlayerRenewal(state, stintId, accept) {
+  const st = state.stints.get(stintId);
+  const r = st?.deal?.renewal;
+  if (!r || st.toSeq != null) throw new DomainError('Esa renovación ya no está pendiente.', 'NO_RENEWAL');
+  const person = state.persons.get(st.personId), team = state.teams.get(st.teamId);
+  if (accept) { renew(state, person, st, r.years, r.salary); return { renewed: true }; }
+  markLeaving(state, person, st, team, `${team.name} decidió no renovarle`, true);
+  return { renewed: false };
+}
+
+function answerAllPlayerRenewals(state, accept) {
+  let n = 0;
+  for (const st of pendingPlayerRenewals(state)) { answerPlayerRenewal(state, st.id, accept); n++; }
+  return n;
+}
+
+const marketPendingCount = (state) => (marketOn(state) ? pendingOffers(state).length + pendingPlayerRenewals(state).length : 0);
+
+return { MARKET_LEVELS: MARKET_LEVELS, marketLevel: marketLevel, marketOn: marketOn, marketAfterMatch: marketAfterMatch, pendingOffers: pendingOffers, answerOffer: answerOffer, answerAllOffers: answerAllOffers, contractsYearTick: contractsYearTick, pendingPlayerRenewals: pendingPlayerRenewals, answerPlayerRenewal: answerPlayerRenewal, answerAllPlayerRenewals: answerAllPlayerRenewals, marketPendingCount: marketPendingCount };
+};
 __defs["core/seasons.js"] = function () {
 const { assignYear, yearOf } = __req("core/years.js");
 const { recopaEntrants } = __req("core/recopa.js");
@@ -11461,6 +12005,7 @@ const { clubAfterMatch } = __req("core/clubLife.js");
 const { fanClubsAfterMatch } = __req("core/fanClubs.js");
 const { fillVacancies, coachSnapshot, evaluateCoaches, closeCoachSeason } = __req("core/coaches.js");
 const { marketCanComplete, freeAgentWindow, freeAgentsAfterMatch } = __req("core/freeAgentMarket.js");
+const { marketAfterMatch } = __req("core/transferMarket.js");
 const { newId } = __req("core/ids.js");
 const { DomainError } = __req("core/errors.js");
 const { createRng } = __req("core/prng.js");
@@ -12027,6 +12572,7 @@ function recordMatchResult(state, matchId, result, report = null) {
   clubAfterMatch(state,match,season);
   fanClubsAfterMatch(state,match,season);
   decisionsAfterMatch(state,match);
+  marketAfterMatch(state,match);
   youthAfterMatch(state,match,season);
   replaceRetiring(state,match,season);
   return { seasonFinished: season.status === 'finished' };
@@ -12328,6 +12874,7 @@ const { divisionLevels, divisionPreview } = __req("core/divisions.js");
 const { yearOf, currentYear: universeYear } = __req("core/years.js");
 const { seasonTitles } = __req("core/titles.js");
 const { DomainError } = __req("core/errors.js");
+const { contractsYearTick } = __req("core/transferMarket.js");
 
 // ---------- Calendario del año ----------
 // Cada competición dice cuándo arranca dentro del año del universo:
@@ -12580,6 +13127,7 @@ function startNewYear(state) {
   // Lo que quedó armado sin jugarse el año pasado pasa al año nuevo.
   for (const season of open) if (season.status === 'setup' && yearOf(season) < Y) { season.year = Y; delete season.calendarBlocked; state.put('seasons', season); }
   startTriggered(state, Y, report);
+  report.contracts = contractsYearTick(state); // vencen contratos y arrancan las charlas de renovación
   state.meta.calendarYear = Y;
   state.touchMeta();
   return report;
@@ -13103,6 +13651,7 @@ const { sfx } = __req("ui/sound.js");
 const { icon } = __req("ui/icons.js");
 const { openCredits } = __req("ui/credits.js");
 const { APP_NAME, APP_VERSION } = __req("core/constants.js");
+const { MARKET_LEVELS, marketLevel } = __req("core/transferMarket.js");
 
 const KEY = 'tuligaza-settings-v1';
 const DEFAULTS = { sound: true, volume: 60, hover: false, motion: 'auto', statistics: 'dynamic', teamCards: 'original' };
@@ -13239,8 +13788,11 @@ function peopleTab(state) {
       option('Facilidad para irse de un club',
         'Los bajoneados, los odiados por la hinchada, los peleados con el DT o los que se sienten grandes para su club pueden querer irse. Con las salidas prendidas, cada club sube en promedio un juvenil cada dos temporadas. Desactivado: nadie se mueve, no hay peleas con el DT ni juveniles nuevos.',
         select('Facilidad para irse de un club', Object.entries(DEPARTURE_RATES), departureRate(state), (v) => saveUniverse((s) => { s.meta.config.departures = v; }, { refresh: true })), { wide: true }),
-      option('Quién decide las salidas', 'Con "Te piden permiso" aparecen en Transferencias → Pedidos de salida. Un club nunca se queda incompleto por una salida.',
-        select('Quién decide las salidas', Object.entries(DEPARTURE_MODES), departureMode(state), (v) => saveUniverse((s) => { s.meta.config.departureMode = v; }))),
+      option('Quién decide las salidas y los pases', 'Con "Te piden permiso" las salidas, los pases entre clubes y las renovaciones de figuras aparecen en Mercado → Pedidos. Un club nunca se queda incompleto por una salida.',
+        select('Quién decide las salidas y los pases', Object.entries(DEPARTURE_MODES), departureMode(state), (v) => saveUniverse((s) => { s.meta.config.departureMode = v; }))),
+      option('Mercado entre clubes',
+        'Los clubes compran y venden jugadores solos durante todo el año, según su plata, los puestos que les faltan y su ambición. Los jugadores tienen contrato por años: al vencer se renueva o se van libres. Con "Te piden permiso" (la opción de arriba), cada pase y cada renovación de una figura te llega a Pedidos.',
+        select('Mercado entre clubes', Object.entries(MARKET_LEVELS), marketLevel(state), (v) => saveUniverse((s) => { s.meta.config.market = v; }, { refresh: true })), { wide: true }),
       option('Fichajes de agentes libres', 'Los clubes que compiten fichan jugadores sin club cuando les faltan: al empezar cada temporada eligen por turnos (los grandes van por los de mejor media, los chicos apuestan por los nuevos) y durante la temporada pueden sumar a alguien suelto. Un club incompleto se completa solo.',
         configToggle(state, 'freeAgents', 'Fichajes de agentes libres')),
       option('Retiro de jugadores', 'Cada jugador cumple un año por cada año del universo. Desde los 32 baja su nivel; desde los 35 puede colgar los botines, y a los 40 casi todos ya se retiraron (también los libres). Los de clubes de jugador único son eternos.',
@@ -13373,6 +13925,7 @@ const { icon } = __req("ui/icons.js");
 const { openSettings } = __req("ui/settings.js");
 const { pendingRequests } = __req("core/decisions.js");
 const { pendingRenewals } = __req("core/coaches.js");
+const { marketPendingCount } = __req("core/transferMarket.js");
 const { veteransWaiting } = __req("core/lives.js");
 const { inboxButton } = __req("ui/inbox.js");
 const { infoTip } = __req("ui/infoTip.js");
@@ -13469,7 +14022,7 @@ function universeShell({ active, content }) {
     ),
     h('nav', { class: 'nav', 'aria-label': 'Secciones' },
       NAV.map(([key, label, ic, short]) => h('a', { href: `#/u/${uid}/${key}`, class: `nav-link${active === key ? ' is-active' : ''}`, 'aria-label': label, 'aria-current': active === key ? 'page' : null }, icon(ic, 22), h('span', { class: 'lbl-long' }, label), h('span', { class: 'lbl-short' }, short))),
-      transferNav(uid, active, false, pendingRequests(session.state).length + pendingRenewals(session.state).length),transferNav(uid,active,true)),
+      transferNav(uid, active, false, pendingRequests(session.state).length + pendingRenewals(session.state).length + marketPendingCount(session.state)),transferNav(uid,active,true)),
     h('main', { class: 'main' }, retirementNotice(session), content),
   );
 }
@@ -20116,6 +20669,9 @@ const { coachLifeOf } = __req("core/coachLife.js");
 const { coachTrajectoryView, coachEvolutionView } = __req("ui/coachCareerView.js");
 const { favoriteButton, moodChip, bondChip, traitChips, moodPanel, bondPanel, traitsPanel, ageText, milestoneList, relationsPanel, requestCard, injuryChip, injuryPanel } = __req("ui/lifeParts.js");
 const { playerYearMatches, coachYearMatches } = __req("ui/yearMatches.js");
+const { contractOf, contractText } = __req("core/playerContracts.js");
+const { marketOn } = __req("core/transferMarket.js");
+const { money } = __req("core/economy.js");
 
 const KIND_TEXT = { transfer: 'Transferencia', signing: 'Fichaje', release: 'Baja' };
 const START_TEXT = { created: 'Alta en el club', transfer: 'Transferencia', signing: 'Fichaje', role_change: 'Cambio de rol' };
@@ -20170,6 +20726,7 @@ function personView(personId, tab) {
         quickFact('Club', team ? h('span', { class: 'stat-team' }, crest(state, team, 'sm'), teamLink(state, team.id)) : person.retired ? retiredText : 'Agente libre', true),
         life ? quickFact('Edad', ageText(state, person, life)) : null,
         life && valueText(state, person) ? quickFact('Valor', valueText(state, person)) : null,
+        life && marketOn(state) && contractOf(state, person) ? quickFact('Contrato', contractFact(state, person)) : null,
         life ? quickFact('Ánimo', [moodChip(life), life.request ? h('span', { class: 'life-chip chip-wants-out' }, h('b', null, '🧳'), 'Quiere irse') : null]) : null,
         life && injuryChip(life) ? quickFact('Físico', injuryChip(life)) : null,
         life && team ? quickFact('Con la hinchada', bondChip(life.bonds[team.id] ?? 0)) : null,
@@ -20256,6 +20813,15 @@ function personView(personId, tab) {
   return universeShell({ active: '', content: [banner, tabs, body] });
 }
 
+// Contrato del jugador: hasta cuándo y cuánto cobra (y si se va libre o espera una oferta).
+function contractFact(state, person) {
+  const { contract } = contractOf(state, person);
+  const offer = person.life?.offer;
+  const to = offer && state.teams.get(offer.toTeamId);
+  return [h('span', null, contractText(state, contract)), h('small', { class: 'muted' }, ` · ${money(contract.salary)}/año`),
+    contract.renewal ? h('span', { class: 'life-chip chip-wants-out' }, h('b', null, '✍️'), 'Negociando renovación') : null,
+    to ? h('span', { class: 'life-chip chip-wants-out' }, h('b', null, '💼'), `Lo quiere ${to.name}`) : null];
+}
 
 return { personView: personView };
 };
@@ -26096,6 +26662,89 @@ function renewalCard(state, stint) {
 
 return { renewalCard: renewalCard };
 };
+__defs["ui/marketParts.js"] = function () {
+const { h, toast } = __req("ui/dom.js");
+const { app } = __req("ui/app-context.js");
+const { crest, personLink, avatar } = __req("ui/components.js");
+const { answerOffer, answerAllOffers, answerPlayerRenewal, answerAllPlayerRenewals } = __req("core/transferMarket.js");
+const { contractOf, contractText } = __req("core/playerContracts.js");
+const { money } = __req("core/economy.js");
+const { moodChip } = __req("ui/lifeParts.js");
+
+// Tarjetas del mercado entre clubes (Pedidos): ofertas por jugadores y renovaciones de figuras.
+
+async function act(fn, ok) {
+  try { const r = await app.session.run(fn); toast(ok(r), 'ok'); }
+  catch (error) { toast(error.message, 'error'); }
+  app.refresh();
+}
+
+const club = (state, id) => { const t = state.teams.get(id); return t ? h('span', { class: 'request-club' }, crest(state, t, 'sm'), t.name) : null; };
+
+function offerCard(state, person) {
+  const o = person.life.offer;
+  const from = state.teams.get(o.fromTeamId), to = state.teams.get(o.toTeamId);
+  const current = contractOf(state, person)?.contract;
+  const rivals = (o.rivals ?? []).map((id) => state.teams.get(id)).filter(Boolean);
+  return h('section', { class: 'panel request-card offer-card' },
+    h('p', { class: 'life-card-kicker' }, rivals.length ? '🤼 Pulseada por un jugador' : '💼 Oferta de compra'),
+    h('div', { class: 'request-route' },
+      h('strong', { class: 'request-who' }, avatar(state, person, 'sm'), personLink(state, person.id), ' ', moodChip(person.life)),
+      club(state, o.fromTeamId), h('span', { class: 'request-arrow', 'aria-hidden': 'true' }, '→'), club(state, o.toTeamId)),
+    h('p', null, `${o.reason}.`),
+    h('dl', { class: 'renewal-facts' },
+      h('div', null, h('dt', null, 'Pase'), h('dd', null, money(o.fee))),
+      h('div', null, h('dt', null, 'Sueldo nuevo'), h('dd', null, `${money(o.salary)}/año`, current?.salary ? h('small', null, ` (cobraba ${money(current.salary)})`) : null)),
+      h('div', null, h('dt', null, 'Contrato'), h('dd', null, `${o.years} ${o.years === 1 ? 'año' : 'años'}`)),
+      current ? h('div', null, h('dt', null, `En ${from?.name ?? 'su club'}`), h('dd', null, contractText(state, current))) : null),
+    rivals.length ? h('p', { class: 'muted small' }, `También lo querían ${rivals.map((t) => t.name).join(' y ')}, pero él eligió ${to?.name}.`) : null,
+    h('div', { class: 'actions' },
+      h('button', { type: 'button', class: 'btn btn-primary btn-small', onclick: () => act((s) => answerOffer(s, person.id, true), () => `${person.name} es nuevo jugador de ${to?.name}.`) }, 'Aprobar pase'),
+      h('button', { type: 'button', class: 'btn btn-small', onclick: () => act((s) => answerOffer(s, person.id, false), () => `Pase cancelado: ${person.name} sigue en ${from?.name}.`) }, 'Rechazar')));
+}
+
+function offersToolbar(count) {
+  if (count < 2) return null;
+  const all = (accept) => act((s) => answerAllOffers(s, accept), (r) => accept
+    ? `${r.moved} ${r.moved === 1 ? 'pase aprobado' : 'pases aprobados'}${r.dropped ? ` · ${r.dropped} ya no se podían hacer` : ''}.`
+    : `${r.rejected} ${r.rejected === 1 ? 'oferta rechazada' : 'ofertas rechazadas'}.`);
+  return h('div', { class: 'actions offers-toolbar' },
+    h('button', { type: 'button', class: 'btn btn-primary btn-small', onclick: () => all(true) }, `Aprobar todas (${count})`),
+    h('button', { type: 'button', class: 'btn btn-small', onclick: () => all(false) }, 'Rechazar todas'));
+}
+
+function renewalsToolbar(count) {
+  if (count < 2) return null;
+  const all = (accept) => act((s) => answerAllPlayerRenewals(s, accept), (n) => accept ? `${n} ${n === 1 ? 'renovación firmada' : 'renovaciones firmadas'}.` : `${n} ${n === 1 ? 'jugador se va' : 'jugadores se van'} a fin de año.`);
+  return h('div', { class: 'actions offers-toolbar' },
+    h('button', { type: 'button', class: 'btn btn-primary btn-small', onclick: () => all(true) }, `Renovar a todos (${count})`),
+    h('button', { type: 'button', class: 'btn btn-small', onclick: () => all(false) }, 'Dejar ir a todos'));
+}
+
+function playerRenewalCard(state, stint) {
+  const r = stint.deal.renewal;
+  const person = state.persons.get(stint.personId), team = state.teams.get(stint.teamId);
+  const raise = stint.deal.salary ? Math.round((r.salary / stint.deal.salary - 1) * 100) : 0;
+  return h('section', { class: `panel renewal-card${r.offer ? ' is-wanted' : ''}` },
+    h('p', { class: 'life-card-kicker' }, '✍️ Renovación de una figura'),
+    h('div', { class: 'renewal-head' }, avatar(state, person, 'md'),
+      h('div', null, h('strong', null, personLink(state, person.id), ' ', moodChip(person.life)), club(state, team.id))),
+    h('dl', { class: 'renewal-facts' },
+      h('div', null, h('dt', null, 'Cobra hoy'), h('dd', null, `${money(stint.deal.salary)}/año`)),
+      h('div', null, h('dt', null, 'Pide'), h('dd', null, `${money(r.salary)}/año`, raise > 0 ? h('small', null, ` (+${raise} %)`) : null)),
+      h('div', null, h('dt', null, 'Por'), h('dd', null, `${r.years} ${r.years === 1 ? 'año' : 'años'}`)),
+      h('div', null, h('dt', null, 'Vence'), h('dd', null, `Al terminar el Año ${stint.deal.until}`))),
+    h('p', { class: 'renewal-verdict' },
+      h('span', { class: r.offer ? 'is-up' : 'is-down' }, r.offer ? '👍 La directiva quiere renovarle' : '👎 La directiva tiene dudas'),
+      h('span', { class: 'is-up' }, '✍️ Él quiere seguir')),
+    h('p', { class: 'muted small' }, 'Si no lo renovás, se va gratis al terminar el año (o lo venden antes, barato).'),
+    h('div', { class: 'actions' },
+      h('button', { type: 'button', class: 'btn btn-primary btn-small', onclick: () => act((s) => answerPlayerRenewal(s, stint.id, true), () => `${person.name} renovó con ${team.name}.`) }, `Renovar ${r.years} ${r.years === 1 ? 'año' : 'años'}`),
+      h('button', { type: 'button', class: 'btn btn-small', onclick: () => act((s) => answerPlayerRenewal(s, stint.id, false), () => `${person.name} se irá de ${team.name} a fin de año.`) }, 'Dejarlo ir')));
+}
+
+return { offerCard: offerCard, offersToolbar: offersToolbar, renewalsToolbar: renewalsToolbar, playerRenewalCard: playerRenewalCard };
+};
 __defs["ui/views/requests.js"] = function () {
 const { h } = __req("ui/dom.js");
 const { app } = __req("ui/app-context.js");
@@ -26106,25 +26755,33 @@ const { requestCard } = __req("ui/lifeParts.js");
 const { openSettings } = __req("ui/settings.js");
 const { pendingRenewals } = __req("core/coaches.js");
 const { renewalCard } = __req("ui/renewalParts.js");
+const { pendingOffers, pendingPlayerRenewals, marketOn } = __req("core/transferMarket.js");
+const { offerCard, offersToolbar, playerRenewalCard, renewalsToolbar } = __req("ui/marketParts.js");
 
 function requestsView() {
   const state = app.session.state;
   const list = pendingRequests(state);
   const renewals = pendingRenewals(state);
+  const offers = marketOn(state) ? pendingOffers(state) : [];
+  const playerRenewals = marketOn(state) ? pendingPlayerRenewals(state) : [];
   const rate = departureRate(state), mode = departureMode(state);
   const status = h('p', { class: 'muted' }, `Facilidad para irse: ${DEPARTURE_RATES[rate]} · ${DEPARTURE_MODES[mode]}. `,
     h('button', { type: 'button', class: 'text-link link-button', onclick: () => openSettings() }, 'Cambiar en Configuración'));
   return universeShell({
     active: 'requests',
     content: [
-      h('div', { class: 'page-head' }, h('div', null, h('p', { class: 'kicker' }, 'Decisiones que esperan por vos'), h('h1', null, `Pedidos (${list.length + renewals.length})`))),
+      h('div', { class: 'page-head' }, h('div', null, h('p', { class: 'kicker' }, 'Decisiones que esperan por vos'), h('h1', null, `Pedidos (${list.length + renewals.length + offers.length + playerRenewals.length})`))),
       status,
+      offers.length ? [h('h2', { class: 'section-title' }, `Ofertas por jugadores (${offers.length})`), offersToolbar(offers.length),
+        h('div', { class: 'request-grid' }, offers.map((p) => h('div', { class: 'request-slot' }, offerCard(state, p))))] : null,
+      playerRenewals.length ? [h('h2', { class: 'section-title' }, `Renovaciones de jugadores (${playerRenewals.length})`), renewalsToolbar(playerRenewals.length),
+        h('div', { class: 'request-grid' }, playerRenewals.map((st) => h('div', { class: 'request-slot' }, playerRenewalCard(state, st))))] : null,
       renewals.length ? [h('h2', { class: 'section-title' }, `Renovaciones de DT (${renewals.length})`),
         h('div', { class: 'request-grid' }, renewals.map((st) => h('div', { class: 'request-slot' }, renewalCard(state, st))))] : null,
-      renewals.length ? h('h2', { class: 'section-title' }, `Pedidos de salida (${list.length})`) : null,
+      renewals.length || offers.length || playerRenewals.length ? h('h2', { class: 'section-title' }, `Pedidos de salida (${list.length})`) : null,
       list.length
         ? h('div', { class: 'request-grid' }, list.map((p) => h('div', { class: 'request-slot' }, requestCard(state, p, { withPerson: true }))))
-        : emptyState('No hay pedidos', rate === 'off' ? 'Las salidas están desactivadas: nadie se va a ir de su club.' : mode === 'auto' ? 'Los jugadores deciden solos: cuando alguien se va, aparece en Noticias y en su biografía.' : 'Cuando un jugador quiera irse o se le venza el contrato a un DT, vas a poder decidir acá.', null, 'transfer'),
+        : offers.length || playerRenewals.length ? h('p', { class: 'muted' }, 'Ningún jugador pidió irse.') : emptyState('No hay pedidos', rate === 'off' ? 'Las salidas están desactivadas: nadie se va a ir de su club.' : mode === 'auto' ? 'Los jugadores deciden solos: cuando alguien se va, aparece en Noticias y en su biografía.' : 'Cuando un jugador quiera irse o se le venza el contrato a un DT, vas a poder decidir acá.', null, 'transfer'),
     ],
   });
 }
@@ -26627,6 +27284,7 @@ class Library {
     if(kind==='full')return this.importGame(file,name);
     const data=startingSetup(this.unpack(file));
     data.meta.config.retirement??=true;
+    data.meta.config.market??='normal';
     validateSnapshot(data);
     return this.saveCopy(data,cleanUniverseName(name??data.meta.name));
   }
@@ -26643,6 +27301,7 @@ class Library {
     const data=startingSetup(this.unpack(file));
     data.meta.seed=newSeed();
     data.meta.config.retirement??=true; // universo nuevo: retiro por edad activado salvo que la plantilla diga otra cosa
+    data.meta.config.market??='normal'; // y con mercado entre clubes (V0.25), salvo que la plantilla diga otra cosa
     validateSnapshot(data);
     return this.saveCopy(data,cleanUniverseName(name));
   }

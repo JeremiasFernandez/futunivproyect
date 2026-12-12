@@ -20,7 +20,7 @@ export const economyEnabled = (state) => state.meta.config.economy !== false;
 // Cuánto deja cada hincha por partido (cuota, camiseta, merchandising) según el humor de la tribuna.
 export const FAN_SPEND = [2, 5, 9, 13, 18, 22, 25]; // crisis → extasiada
 const TICKET = 15; // precio de la entrada
-const WAGE_RATE = 0.10; // los sueldos de los jugadores en una temporada son ~10% del valor del plantel (el DT cobra aparte)
+export const WAGE_RATE = 0.10; // los sueldos de los jugadores en una temporada son ~10% del valor del plantel (el DT cobra aparte)
 const MATCHES_PER_SEASON = 38;
 const START_SHARE = 0.3; // caja inicial: 30% del valor del plantel…
 const START_PER_FAN = 20; // …más 20 dólares por hincha
@@ -105,6 +105,19 @@ function ensureEconomy(state, team, squad) {
 
 export const wageBill = (squad) => squad * WAGE_RATE;
 
+// Sueldos que paga el club por año: la suma de los contratos de su plantel (V0.25). El que todavía no tiene
+// contrato guardado cobra lo justo para su valor, como antes (el 10 % de lo que vale).
+export function squadWages(state, teamId, prestige = prestigeOf(state)) {
+  const team = state.teams.get(teamId);
+  let total = 0;
+  for (const p of membersOf(state, teamId)) {
+    if (!isPlayerRole(p.role) || p.retired) continue;
+    const salary = activeStintOf(state, p.id)?.deal?.salary;
+    total += salary ?? playerValue(state, p, { team, prestige }) * WAGE_RATE;
+  }
+  return total;
+}
+
 export const ECONOMY_LEVELS = [
   { id: 'inhibido', label: 'Inhibido', emoji: '⛔', text: 'Deuda enorme: no puede fichar a nadie.' },
   { id: 'deuda', label: 'En deuda', emoji: '📉', text: 'Debe plata. La hinchada empieza a preocuparse.' },
@@ -172,7 +185,7 @@ export function economyAfterMatch(state, match, season) {
       book(eco, 'sponsors', sponsors * team.patron.mult);
       if (--team.patron.matches <= 0) { note(eco, seq, `Se fue el mecenas ${team.patron.name}`, 0); delete team.patron; }
     }
-    book(eco, 'wages', -wageBill(squad) * style.wages / MATCHES_PER_SEASON);
+    book(eco, 'wages', -squadWages(state, team.id, prestige) * style.wages / MATCHES_PER_SEASON);
     const salary = coachSalaryOf(state, team.id);
     if (salary) book(eco, 'coach', -salary / MATCHES_PER_SEASON);
     eco.money = round(eco.money);
@@ -226,12 +239,12 @@ export function canAfford(state, team, fee) {
 }
 
 // Cobra y paga un pase. Devuelve el precio (0 si no hubo plata de por medio).
-export function settleTransfer(state, person, fromTeamId, toTeamId) {
+export function settleTransfer(state, person, fromTeamId, toTeamId, agreedFee = null) {
   if (!economyEnabled(state) || !fromTeamId || !toTeamId || !isPlayerRole(person.role)) return 0;
   const seller = state.teams.get(fromTeamId);
   const buyer = state.teams.get(toTeamId);
   if (!seller || !buyer || seller.soloPlayerId || buyer.soloPlayerId) return 0;
-  const fee = sig2(playerValue(state, person, { team: seller }) * (hasDna(seller, 'exportador') ? 1.1 : 1) * presidentStyle(seller).sale);
+  const fee = agreedFee != null ? Math.round(agreedFee) : sig2(playerValue(state, person, { team: seller }) * (hasDna(seller, 'exportador') ? 1.1 : 1) * presidentStyle(seller).sale);
   if (!fee) return 0;
   const record = [...state.transfers.values()].reduce((max, x) => Math.max(max, x.fee ?? 0), 0);
   if (fee > record && record > 0) publish(state, `venta-record-${person.id}-${state.meta.seq}`, 'Mercado', `Venta récord: ${person.name} a ${buyer.name}`,

@@ -25,6 +25,9 @@ import { coachLifeOf } from '../../core/coachLife.js';
 import { coachTrajectoryView, coachEvolutionView } from '../coachCareerView.js';
 import { favoriteButton, moodChip, bondChip, traitChips, moodPanel, bondPanel, traitsPanel, ageText, milestoneList, relationsPanel, requestCard, injuryChip, injuryPanel } from '../lifeParts.js';
 import { playerYearMatches, coachYearMatches } from '../yearMatches.js';
+import { contractOf, contractText } from '../../core/playerContracts.js';
+import { marketOn } from '../../core/transferMarket.js';
+import { money } from '../../core/economy.js';
 
 const KIND_TEXT = { transfer: 'Transferencia', signing: 'Fichaje', release: 'Baja' };
 const START_TEXT = { created: 'Alta en el club', transfer: 'Transferencia', signing: 'Fichaje', role_change: 'Cambio de rol' };
@@ -79,6 +82,7 @@ export function personView(personId, tab) {
         quickFact('Club', team ? h('span', { class: 'stat-team' }, crest(state, team, 'sm'), teamLink(state, team.id)) : person.retired ? retiredText : 'Agente libre', true),
         life ? quickFact('Edad', ageText(state, person, life)) : null,
         life && valueText(state, person) ? quickFact('Valor', valueText(state, person)) : null,
+        life && marketOn(state) && contractOf(state, person) ? quickFact('Contrato', contractFact(state, person)) : null,
         life ? quickFact('Ánimo', [moodChip(life), life.request ? h('span', { class: 'life-chip chip-wants-out' }, h('b', null, '🧳'), 'Quiere irse') : null]) : null,
         life && injuryChip(life) ? quickFact('Físico', injuryChip(life)) : null,
         life && team ? quickFact('Con la hinchada', bondChip(life.bonds[team.id] ?? 0)) : null,
@@ -165,3 +169,12 @@ export function personView(personId, tab) {
   return universeShell({ active: '', content: [banner, tabs, body] });
 }
 
+// Contrato del jugador: hasta cuándo y cuánto cobra (y si se va libre o espera una oferta).
+function contractFact(state, person) {
+  const { contract } = contractOf(state, person);
+  const offer = person.life?.offer;
+  const to = offer && state.teams.get(offer.toTeamId);
+  return [h('span', null, contractText(state, contract)), h('small', { class: 'muted' }, ` · ${money(contract.salary)}/año`),
+    contract.renewal ? h('span', { class: 'life-chip chip-wants-out' }, h('b', null, '✍️'), 'Negociando renovación') : null,
+    to ? h('span', { class: 'life-chip chip-wants-out' }, h('b', null, '💼'), `Lo quiere ${to.name}`) : null];
+}

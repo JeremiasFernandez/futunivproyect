@@ -9,10 +9,12 @@ import { openStint, closeStint, recordTransfer } from './stints.js';
 import { noteJoin, noteMove } from './lives.js';
 import { fansOnMove } from './fans.js';
 import { settleTransfer } from './economy.js';
+import { freshContract } from './playerContracts.js';
 
 // Mueve a una persona de club. toTeamId = null la libera (agente libre).
 // No copia ni borra a la persona: cambia su stint actual y conserva su identidad e historial.
-export function movePerson(state, personId, toTeamId, { replaceDT = false } = {}) {
+// fee: precio pactado (mercado entre clubes); contract: el contrato que firma en el club nuevo.
+export function movePerson(state, personId, toTeamId, { replaceDT = false, fee: agreedFee = null, contract = null } = {}) {
   const person = getPerson(state, personId);
   if (person.retired) throw new DomainError(`${person.name} está retirado.`, 'RETIRED');
   const stint = activeStintOf(state, personId);
@@ -35,12 +37,17 @@ export function movePerson(state, personId, toTeamId, { replaceDT = false } = {}
 
   if (replaced) releaseReplacedCoach(state, replaced);
   if (stint) fansOnMove(state, person, fromTeamId, toTeam?.id ?? null);
-  const fee = stint && toTeam ? settleTransfer(state, person, fromTeamId, toTeam.id) : 0;
+  const fee = stint && toTeam ? settleTransfer(state, person, fromTeamId, toTeam.id, agreedFee) : 0;
   if (stint && toTeam) noteMove(state, person, fromTeamId, toTeam.id);
   if (stint) closeStint(state, stint, toTeam ? 'transfer' : 'release');
   const kind = toTeam ? (fromTeamId ? 'transfer' : 'signing') : 'release';
   if (toTeam) {
-    openStint(state, person, toTeam.id, kind);
+    const fresh = openStint(state, person, toTeam.id, kind);
+    // Todo jugador que llega a un club firma contrato (años según la edad, sueldo según su valor).
+    if (isPlayerRole(person.role) && toTeam.soloPlayerId !== person.id) {
+      fresh.deal = contract ?? freshContract(state, person, { team: toTeam, rngKey: fresh.id });
+      state.put('stints', fresh);
+    }
     noteJoin(state, person, toTeam.id);
   }
   return recordTransfer(state, { personId, role: person.role, fromTeamId, toTeamId: toTeam ? toTeam.id : null, kind, fee });

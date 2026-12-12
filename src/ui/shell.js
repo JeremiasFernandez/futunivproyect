@@ -6,6 +6,7 @@ import { icon } from './icons.js';
 import { openSettings } from './settings.js';
 import { pendingRequests } from '../core/decisions.js';
 import { pendingRenewals } from '../core/coaches.js';
+import { marketPendingCount } from '../core/transferMarket.js';
 import { veteransWaiting } from '../core/lives.js';
 import { inboxButton } from './inbox.js';
 import { infoTip } from './infoTip.js';
@@ -102,7 +103,7 @@ export function universeShell({ active, content }) {
     ),
     h('nav', { class: 'nav', 'aria-label': 'Secciones' },
       NAV.map(([key, label, ic, short]) => h('a', { href: `#/u/${uid}/${key}`, class: `nav-link${active === key ? ' is-active' : ''}`, 'aria-label': label, 'aria-current': active === key ? 'page' : null }, icon(ic, 22), h('span', { class: 'lbl-long' }, label), h('span', { class: 'lbl-short' }, short))),
-      transferNav(uid, active, false, pendingRequests(session.state).length + pendingRenewals(session.state).length),transferNav(uid,active,true)),
+      transferNav(uid, active, false, pendingRequests(session.state).length + pendingRenewals(session.state).length + marketPendingCount(session.state)),transferNav(uid,active,true)),
     h('main', { class: 'main' }, retirementNotice(session), content),
   );
 }

@@ -3517,3 +3517,11 @@ body[data-drag-level] .yb-pad { display: none !important; }
   .app .match .match-side.is-through > .team-cell { overflow: hidden; }
 }
 .desk-more { display: flex; flex-wrap: wrap; gap: 8px; } .desk-more [hidden] { display: none; }
+
+/* Mercado entre clubes: ofertas y renovaciones de jugadores */
+.offer-card { border-color: var(--sky); background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(10, 18, 48, 0.85)); }
+.offer-card .request-who { display: inline-flex; align-items: center; gap: 8px; }
+.offer-card .renewal-facts small, .renewal-card .renewal-facts small { color: var(--text-3); font-weight: 600; }
+.offers-toolbar { margin: -4px 0 12px; }
+.offers-toolbar + .request-grid, .request-grid + .section-title { margin-top: 4px; }
+main > p.muted + .section-title { margin-top: 18px; }

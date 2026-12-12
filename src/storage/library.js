@@ -245,6 +245,7 @@ export class Library {
     if(kind==='full')return this.importGame(file,name);
     const data=startingSetup(this.unpack(file));
     data.meta.config.retirement??=true;
+    data.meta.config.market??='normal';
     validateSnapshot(data);
     return this.saveCopy(data,cleanUniverseName(name??data.meta.name));
   }
@@ -261,6 +262,7 @@ export class Library {
     const data=startingSetup(this.unpack(file));
     data.meta.seed=newSeed();
     data.meta.config.retirement??=true; // universo nuevo: retiro por edad activado salvo que la plantilla diga otra cosa
+    data.meta.config.market??='normal'; // y con mercado entre clubes (V0.25), salvo que la plantilla diga otra cosa
     validateSnapshot(data);
     return this.saveCopy(data,cleanUniverseName(name));
   }

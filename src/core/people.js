@@ -200,6 +200,7 @@ export function updatePerson(state, id, patch) {
       closeStint(state, stint, 'role_change');
       const next=openStint(state, person, stint.teamId, 'role_change');
       if(stint.contract && next.contract) next.contract=structuredClone(stint.contract);
+      if(stint.deal) next.deal=structuredClone(stint.deal); // contrato del jugador (mercado)
     } else if (stint.roleLabel !== roleLabel) {
       stint.roleLabel = roleLabel;
       state.put('stints', stint);

@@ -58,6 +58,7 @@ test('Una temporada actualiza ánimo, vínculo, hitos y edad; la historia se pue
   const s = session.state;
   s.meta.seed = 'temporada-viva';
   s.meta.config.departures = 'off';
+  s.meta.config.market = 'off';
   const teams = ['A', 'B', 'C', 'D'].map((n) => fullTeam(s, 'Club ' + n, 500, 12));
   const ages = new Map(teams.flatMap((t) => membersOf(s, t.id)).map((p) => [p.id, lifeOf(s, p).age]));
   playLeague(s, teams);

@@ -10,6 +10,7 @@ import { sfx } from './sound.js';
 import { icon } from './icons.js';
 import { openCredits } from './credits.js';
 import { APP_NAME, APP_VERSION } from '../core/constants.js';
+import { MARKET_LEVELS, marketLevel } from '../core/transferMarket.js';
 
 const KEY = 'tuligaza-settings-v1';
 const DEFAULTS = { sound: true, volume: 60, hover: false, motion: 'auto', statistics: 'dynamic', teamCards: 'original' };
@@ -146,8 +147,11 @@ function peopleTab(state) {
       option('Facilidad para irse de un club',
         'Los bajoneados, los odiados por la hinchada, los peleados con el DT o los que se sienten grandes para su club pueden querer irse. Con las salidas prendidas, cada club sube en promedio un juvenil cada dos temporadas. Desactivado: nadie se mueve, no hay peleas con el DT ni juveniles nuevos.',
         select('Facilidad para irse de un club', Object.entries(DEPARTURE_RATES), departureRate(state), (v) => saveUniverse((s) => { s.meta.config.departures = v; }, { refresh: true })), { wide: true }),
-      option('Quién decide las salidas', 'Con "Te piden permiso" aparecen en Transferencias → Pedidos de salida. Un club nunca se queda incompleto por una salida.',
-        select('Quién decide las salidas', Object.entries(DEPARTURE_MODES), departureMode(state), (v) => saveUniverse((s) => { s.meta.config.departureMode = v; }))),
+      option('Quién decide las salidas y los pases', 'Con "Te piden permiso" las salidas, los pases entre clubes y las renovaciones de figuras aparecen en Mercado → Pedidos. Un club nunca se queda incompleto por una salida.',
+        select('Quién decide las salidas y los pases', Object.entries(DEPARTURE_MODES), departureMode(state), (v) => saveUniverse((s) => { s.meta.config.departureMode = v; }))),
+      option('Mercado entre clubes',
+        'Los clubes compran y venden jugadores solos durante todo el año, según su plata, los puestos que les faltan y su ambición. Los jugadores tienen contrato por años: al vencer se renueva o se van libres. Con "Te piden permiso" (la opción de arriba), cada pase y cada renovación de una figura te llega a Pedidos.',
+        select('Mercado entre clubes', Object.entries(MARKET_LEVELS), marketLevel(state), (v) => saveUniverse((s) => { s.meta.config.market = v; }, { refresh: true })), { wide: true }),
       option('Fichajes de agentes libres', 'Los clubes que compiten fichan jugadores sin club cuando les faltan: al empezar cada temporada eligen por turnos (los grandes van por los de mejor media, los chicos apuestan por los nuevos) y durante la temporada pueden sumar a alguien suelto. Un club incompleto se completa solo.',
         configToggle(state, 'freeAgents', 'Fichajes de agentes libres')),
       option('Retiro de jugadores', 'Cada jugador cumple un año por cada año del universo. Desde los 32 baja su nivel; desde los 35 puede colgar los botines, y a los 40 casi todos ya se retiraron (también los libres). Los de clubes de jugador único son eternos.',

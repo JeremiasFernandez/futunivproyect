@@ -16,6 +16,7 @@ import { clubAfterMatch } from './clubLife.js';
 import { fanClubsAfterMatch } from './fanClubs.js';
 import { fillVacancies, coachSnapshot, evaluateCoaches, closeCoachSeason } from './coaches.js';
 import { marketCanComplete, freeAgentWindow, freeAgentsAfterMatch } from './freeAgentMarket.js';
+import { marketAfterMatch } from './transferMarket.js';
 import { newId } from './ids.js';
 import { DomainError } from './errors.js';
 import { createRng } from './prng.js';
@@ -582,6 +583,7 @@ export function recordMatchResult(state, matchId, result, report = null) {
   clubAfterMatch(state,match,season);
   fanClubsAfterMatch(state,match,season);
   decisionsAfterMatch(state,match);
+  marketAfterMatch(state,match);
   youthAfterMatch(state,match,season);
   replaceRetiring(state,match,season);
   return { seasonFinished: season.status === 'finished' };

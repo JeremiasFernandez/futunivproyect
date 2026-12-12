@@ -5,6 +5,7 @@ import { divisionLevels, divisionPreview } from './divisions.js';
 import { yearOf, currentYear as universeYear } from './years.js';
 import { seasonTitles } from './titles.js';
 import { DomainError } from './errors.js';
+import { contractsYearTick } from './transferMarket.js';
 
 // ---------- Calendario del año ----------
 // Cada competición dice cuándo arranca dentro del año del universo:
@@ -257,6 +258,7 @@ export function startNewYear(state) {
   // Lo que quedó armado sin jugarse el año pasado pasa al año nuevo.
   for (const season of open) if (season.status === 'setup' && yearOf(season) < Y) { season.year = Y; delete season.calendarBlocked; state.put('seasons', season); }
   startTriggered(state, Y, report);
+  report.contracts = contractsYearTick(state); // vencen contratos y arrancan las charlas de renovación
   state.meta.calendarYear = Y;
   state.touchMeta();
   return report;
