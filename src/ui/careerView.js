@@ -1,4 +1,5 @@
 import { yearOf } from '../core/years.js';
+import { personAwards } from './awardsParts.js';
 import { h, replace } from './dom.js';
 import { crest, teamLink, link } from './components.js';
 import { icon } from './icons.js';
@@ -153,10 +154,13 @@ function seasonHonors(state, id, career) {
 }
 
 function showcase(state, id, career) {
+  const prizes = personAwards(state, id);
   const honors = seasonHonors(state, id, career);
   return h('section', { class: 'panel cv-showcase' },
-    h('div', { class: 'panel-head' }, h('h2', null, 'Vitrina'), h('small', { class: 'muted' }, `${plural(career.titles.length, 'título', 'títulos')}${career.titles.length ? ` · ${fmt(gloryOf(state, career.titles), 0)} de gloria` : ''} · ${plural(honors.length, 'distinción', 'distinciones')}`)),
-    career.titles.length || honors.length ? h('div', { class: 'cv-shelf' },
+    h('div', { class: 'panel-head' }, h('h2', null, 'Vitrina'), h('small', { class: 'muted' }, `${plural(career.titles.length, 'título', 'títulos')}${career.titles.length ? ` · ${fmt(gloryOf(state, career.titles), 0)} de gloria` : ''} · ${plural(honors.length + prizes.length, 'distinción', 'distinciones')}`)),
+    career.titles.length || honors.length || prizes.length ? h('div', { class: 'cv-shelf' },
+      prizes.map((x) => h('div', { class: 'cv-trophy cv-honor cv-prize' }, h('span', { class: 'cv-trophy-cup', 'aria-hidden': 'true' }, x.emoji),
+        h('strong', null, x.label), h('small', null, `Año ${x.year}`))),
       orderedHonors(state, career.titles).map(({ season: title, importance: imp }) => h('div', { class: `cv-trophy tier-${imp.level}` }, h('span', { class: 'cv-trophy-cup' }, trophyCup(imp.level, { size: imp.level === 5 ? 'lg' : 'md' })),
         h('span', { class: 'tier-label' }, imp.label), h('strong', null, state.competitions.get(title.competitionId)?.name ?? 'Título'),
         h('small', null, title.label), h('span', { class: 'cv-trophy-club' }, crest(state, state.teams.get(title.championId), 'sm'), teamLink(state, title.championId)))),

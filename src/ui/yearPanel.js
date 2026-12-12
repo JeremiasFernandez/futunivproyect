@@ -1,6 +1,7 @@
 // Panel del año del universo (en Competiciones): qué se está jugando, qué espera y qué terminó,
 // con los botones para avanzar todo el año junto y el cierre con campeones, ascensos y descensos.
 import { h, toast } from './dom.js';
+import { wrappedButton } from './awardsParts.js';
 import { app } from './app-context.js';
 import { icon } from './icons.js';
 import { crest } from './components.js';
@@ -116,6 +117,7 @@ function closing(state, Y) {
       h('span', { 'aria-hidden': 'true' }, m.up ? '⬆️' : '⬇️'), crest(state, team(m.teamId), 'sm'),
       h('span', null, team(m.teamId).name, m.up ? ' asciende' : ' desciende', m.toId ? ' a ' + compName(state, m.toId) : '')) : null)) : null,
     divisionsBox(),
+    wrappedButton(app.session, Y),
     h('p', { class: 'muted small' }, 'Antes de seguir podés fichar, cambiar planteles o ajustar las competiciones.'));
 }
 

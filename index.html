@@ -3669,6 +3669,116 @@ main > p.muted + .section-title { margin-top: 18px; }
 @media (max-width: 720px) { .tour-missions { left: 10px; right: 10px; width: auto; bottom: 76px; } }
 [data-motion='off'] .tour-mission.just-done .tour-check { animation: none; }
 
+/* ---------- Resumen del año (Wrapped) ---------- */
+.wrapped { position: fixed; inset: 0; z-index: 96; display: grid; place-items: center; background: rgba(3, 6, 18, 0.88); backdrop-filter: blur(6px); animation: fade 0.25s both; padding: 12px; }
+.wrapped.is-leaving { animation: fade-out 0.25s both; }
+.wr-card { --tone-a: #16235a; --tone-b: #050a1c; --accent: var(--yellow); position: relative; width: min(440px, 100%); height: min(800px, calc(100vh - 24px)); border-radius: 22px; overflow: hidden; display: flex; flex-direction: column;
+  background: radial-gradient(120% 70% at 50% 0%, var(--tone-a), var(--tone-b) 70%); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.08); cursor: pointer; user-select: none; transition: background 0.4s; }
+.wr-card::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.06; background: repeating-linear-gradient(-12deg, #fff 0 60px, transparent 60px 140px); }
+.wr-card[data-tone='blue'] { --tone-a: #1d4fa8; --tone-b: #071433; --accent: var(--sky); }
+.wr-card[data-tone='gold'] { --tone-a: #7a5a00; --tone-b: #120d02; --accent: var(--yellow); }
+.wr-card[data-tone='green'] { --tone-a: #0f6b3a; --tone-b: #03140b; --accent: var(--grass); }
+.wr-card[data-tone='violet'] { --tone-a: #4b2d9e; --tone-b: #0d0724; --accent: var(--violet); }
+.wr-card[data-tone='red'] { --tone-a: #8d1d2c; --tone-b: #18040a; --accent: var(--red); }
+.wr-card[data-tone='teal'] { --tone-a: #0d6b72; --tone-b: #021416; --accent: #3fe0d0; }
+.wr-card[data-tone='orange'] { --tone-a: #9a4a06; --tone-b: #1a0b02; --accent: var(--orange); }
+.wr-card[data-tone='ballon'] { --tone-a: #b88a10; --tone-b: #0d0a03; --accent: #ffe08a; }
+.wr-bars { display: flex; gap: 4px; padding: 12px 14px 0; position: relative; z-index: 1; }
+.wr-bars i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+.wr-bars i b { display: block; height: 100%; width: 0; background: #fff; transition: width 0.35s; }
+.wr-bars i.is-done b { width: 100%; }
+.wr-top { display: flex; align-items: center; gap: 6px; padding: 8px 10px 0 16px; position: relative; z-index: 1; }
+.wr-brand { margin-right: auto; font: 800 italic 1rem var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.wr-tool { width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.1); color: #fff; display: grid; place-items: center; font-size: 1rem; cursor: pointer; }
+.wr-tool:hover { background: rgba(255, 255, 255, 0.2); }
+.wr-body { flex: 1; min-height: 0; position: relative; z-index: 1; overflow-y: auto; }
+.wr-page { min-height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 14px; padding: 18px 24px 30px; }
+.wr-in { animation: wr-up 0.55s cubic-bezier(.2, .9, .3, 1.2) both; animation-delay: calc(var(--i, 0) * 0.12s); max-width: 100%; }
+.wr-page.from-left .wr-in { animation-name: wr-left; }
+@keyframes wr-up { from { opacity: 0; transform: translateY(26px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes wr-left { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
+.wr-kicker { margin: 0; font: 700 0.95rem var(--font-display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); }
+.wr-huge { font-size: clamp(3rem, 14vw, 4.6rem); line-height: 0.92; }
+.wr-big { font-size: clamp(2rem, 9vw, 2.8rem); overflow-wrap: anywhere; }
+.wr-award { font-size: 1.7rem; color: var(--accent); }
+.wr-lead { margin: 0; font-size: 1.08rem; color: var(--text); }
+.wr-small { margin: 0; font-size: 0.92rem; color: var(--text-2); }
+.wr-hint { margin: 18px 0 0; color: var(--text-2); font-size: 0.9rem; animation: wr-blink 1.6s ease-in-out infinite; }
+@keyframes wr-blink { 50% { opacity: 0.35; } }
+.wr-dim { color: var(--text-3) !important; }
+.wr-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+.wr-stat { display: grid; padding: 16px 8px; border-radius: 14px; background: rgba(255, 255, 255, 0.07); }
+.wr-stat strong { font: 800 italic 2.5rem/1 var(--font-display); color: var(--accent); }
+.wr-stat span { font-size: 0.85rem; color: var(--text-2); }
+.wr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; width: 100%; text-align: left; }
+.wr-list li { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.07); }
+.wr-list li > div { display: grid; min-width: 0; flex: 1; }
+.wr-list li b { font-size: 1.02rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-list li small { color: var(--text-2); font-size: 0.82rem; }
+.wr-list li .crest { width: 40px; height: 44px; flex: none; }
+.wr-list li > svg { color: var(--accent); flex: none; }
+.wr-list-sm li { padding: 7px 10px; }
+.wr-list-sm li .crest { width: 30px; height: 32px; }
+.wr-emoji { font-size: 1.4rem; }
+.wr-up { color: var(--grass); font-size: 1.2rem; margin: 6px 0; text-align: left; }
+.wr-down { color: var(--red); font-size: 1.2rem; margin: 12px 0 6px; text-align: left; }
+.wr-page > div:not(.wr-in) { width: 100%; }
+.wr-swing { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.07); text-align: left; }
+.wr-swing > div { display: grid; min-width: 0; }
+.wr-swing small { text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.75rem; font-weight: 700; }
+.wr-swing.is-good small { color: var(--grass); }
+.wr-swing.is-bad small { color: var(--red); }
+.wr-swing b { font: 800 italic 1.5rem/1.05 var(--font-display); overflow-wrap: anywhere; }
+.wr-swing span { color: var(--text-2); font-size: 0.9rem; }
+.wr-swing .crest-lg { width: 64px; height: 70px; flex: none; }
+.wr-match { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; width: 100%; }
+.wr-match > div { display: grid; justify-items: center; gap: 6px; min-width: 0; }
+.wr-match b { font-size: 0.95rem; overflow-wrap: anywhere; }
+.wr-match .crest-lg { width: 72px; height: 78px; }
+.wr-score { font: 800 italic 3.4rem/1 var(--font-display); color: var(--accent); }
+.wr-route { display: flex; align-items: center; gap: 10px; justify-content: center; font-size: 1.4rem; }
+.wr-money { font: 800 italic 3rem/1 var(--font-display); color: var(--accent); }
+.wr-stage { min-height: 260px; display: grid; place-items: center; width: 100%; }
+.wr-envelope { display: grid; justify-items: center; gap: 10px; padding: 34px 40px; border-radius: 20px; border: 2px dashed color-mix(in srgb, var(--accent) 60%, transparent); background: rgba(255, 255, 255, 0.05); color: var(--text); font: 700 1rem var(--font-body); cursor: pointer; animation: wr-breathe 1.8s ease-in-out infinite; }
+.wr-trophy { font-size: 4rem; filter: drop-shadow(0 6px 18px color-mix(in srgb, var(--accent) 60%, transparent)); }
+@keyframes wr-breathe { 50% { transform: scale(1.04); } }
+.wr-winner { display: grid; justify-items: center; gap: 10px; }
+.wr-winner.is-revealed { animation: wr-reveal 0.7s cubic-bezier(.2, .9, .3, 1.3) both; }
+@keyframes wr-reveal { from { opacity: 0; transform: scale(0.6) rotate(-4deg); } to { opacity: 1; transform: none; } }
+.wr-winner .avatar-xl { box-shadow: 0 0 0 4px var(--accent), 0 0 40px color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 50%; overflow: hidden; }
+.wr-team { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-2); }
+.wr-cands { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; width: 100%; text-align: left; }
+.wr-cand { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.08); transition: opacity 0.5s, transform 0.5s, filter 0.5s, background 0.4s; animation: wr-up 0.5s both; animation-delay: calc(0.3s + var(--i) * 0.12s); }
+.wr-cand-rank { font: 800 italic 1.3rem var(--font-display); color: var(--text-3); width: 18px; text-align: center; }
+.wr-cand-main { display: grid; flex: 1; min-width: 0; }
+.wr-cand-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-cand-main small { color: var(--text-2); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-bar { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); margin-top: 4px; overflow: hidden; }
+.wr-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.wr-chance { font: 800 italic 1.3rem var(--font-display); color: var(--accent); min-width: 54px; text-align: right; }
+.wr-cand.is-out { opacity: 0.22; transform: scale(0.96); filter: grayscale(1); }
+.wr-cand.is-winner { background: color-mix(in srgb, var(--accent) 28%, transparent); box-shadow: 0 0 0 2px var(--accent), 0 0 30px color-mix(in srgb, var(--accent) 45%, transparent); transform: scale(1.04); }
+.wr-ballon-result { display: grid; gap: 6px; justify-items: center; }
+.wr-ballon-result:empty { display: none; }
+.wr-ballon-result > * { animation: wr-reveal 0.7s both; }
+.wr-upset { margin: 0; font: 800 italic 2rem var(--font-display); color: var(--red); text-transform: uppercase; letter-spacing: 0.06em; }
+.wr-reveal { margin-top: 4px; }
+html[data-motion='off'] .wr-in, html[data-motion='off'] .wr-cand, html[data-motion='off'] .wr-envelope, html[data-motion='off'] .wr-hint { animation: none; }
+@media (max-width: 720px) {
+  .wrapped { padding: 0; }
+  .wr-card { width: 100%; height: calc(100vh / 0.88); border-radius: 0; }
+}
+/* Premios en Estadísticas */
+.awards-table { width: 100%; border-collapse: collapse; }
+.awards-table th, .awards-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.awards-table td a { color: var(--text); }
+.awards-table .award-cell { display: flex; align-items: center; gap: 8px; }
+.awards-table .award-cell small { color: var(--text-3); display: block; }
+.awards-wrap { overflow-x: auto; }
+.awards-leaders { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.cv-prize { border-color: color-mix(in srgb, var(--yellow) 55%, transparent); background: linear-gradient(160deg, rgba(255, 201, 40, 0.14), transparent); }
+.wr-page > .wr-in:has(> .wr-swing, > .wr-match) { align-self: stretch; }
+
 </style>
 </head>
 <body>
@@ -4562,7 +4672,7 @@ __defs["core/constants.js"] = function () {
 
 const APP_NAME = 'Futuniv';
 // Tiene que coincidir con la version de package.json (lo cubre tests/credits.test.js).
-const APP_VERSION = '0.25.9';
+const APP_VERSION = '0.26.0';
 
 const SCHEMA_VERSION = 3;
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -15921,7 +16031,7 @@ function initTilt() {
   });
 }
 
-return { celebrate: celebrate, achievement: achievement, initTilt: initTilt };
+return { confetti: confetti, celebrate: celebrate, achievement: achievement, initTilt: initTilt };
 };
 __defs["ui/actions.js"] = function () {
 const { DomainError } = __req("core/errors.js");
@@ -19924,6 +20034,1253 @@ function ranking(state,kind,rows,key,title,{limit=3,ascending=false,unit=''}={})
 
 return { blank: blank, categories: categories, picker: picker, marquee: marquee, ranking: ranking };
 };
+__defs["core/records.js"] = function () {
+const { seasonTitles, countedTitles } = __req("core/titles.js");
+const { isPlayerRole } = __req("core/constants.js");
+const { groupHistory, playerTotals, statsByEntity, teamTotals, generalView } = __req("core/statistics.js");
+
+function record(name, kind, candidates, { unit = '', minimum = 1 } = {}) {
+  const eligible = candidates.filter((r) => Number.isFinite(r.value) && r.value >= minimum);
+  const value = eligible.reduce((max, r) => Math.max(max, r.value), -Infinity);
+  return { name, kind, unit, holders: eligible.filter((r) => r.value === value) };
+}
+
+const context = (log) => log ? { season: log.season, match: log.match } : {};
+
+function progression(entries, kind, fields, valueOf) {
+  const totals = new Map();
+  const changes = [];
+  let max = 0;
+  for (const entry of entries) {
+    for (const raw of entry[kind]) {
+      const log = kind === 'players' ? generalView(raw) : raw;
+      const id = kind === 'players' ? log.player.id : log.teamId;
+      const previous = totals.get(id) ?? {};
+      const delta = valueOf(log);
+      const values = fields.map((key) => [key, (previous[key] ?? 0) + (delta[key] ?? 0)]);
+      const next = Object.fromEntries(values);
+      totals.set(id, next);
+      const value = Object.values(next).reduce((total, amount) => total + amount, 0);
+      if (value > max) {
+        max = value;
+        changes.push({ id, value, ...context(log) });
+      }
+    }
+  }
+  return changes.reverse();
+}
+
+function titleCandidates(state, seasons) {
+  const team = new Map();
+  const person = new Map();
+  const stintsByTeam = new Map();
+  for (const stint of state.stints.values()) {
+    if (!stintsByTeam.has(stint.teamId)) stintsByTeam.set(stint.teamId, []);
+    stintsByTeam.get(stint.teamId).push(stint);
+  }
+  for (const season of seasons.flatMap((s) => countedTitles(state, s)).sort((a, b) => a.finishedSeq - b.finishedSeq)) {
+    const id = season.championId;
+    team.set(id, { id, value: (team.get(id)?.value ?? 0) + 1, season });
+    const holders = new Set((stintsByTeam.get(id) ?? []).filter((s) => isPlayerRole(s.role)
+      && s.fromSeq <= season.finishedSeq && (s.toSeq == null || s.toSeq > season.finishedSeq)).map((s) => s.personId));
+    for (const holder of holders) person.set(holder, { id: holder, value: (person.get(holder)?.value ?? 0) + 1, season });
+  }
+  return { teams: [...team.values()], players: [...person.values()] };
+}
+
+function seriesRecord(entries, qualifies) {
+  const current = new Map();
+  const all = new Map();
+  const changes = [];
+  let max = 0;
+  for (const entry of entries) {
+    for (const log of entry.teams) {
+      const id = log.teamId;
+      if (!qualifies(log)) { current.delete(id); continue; }
+      const prev = current.get(id);
+      const next = { id, value: (prev?.value ?? 0) + 1, from: prev?.from ?? log, ...context(log) };
+      current.set(id, next);
+      if (next.value > (all.get(id)?.value ?? 0)) all.set(id, next);
+      if (next.value > max) { max = next.value; changes.push(next); }
+    }
+  }
+  return { rows: [...all.values()], changes: changes.reverse() };
+}
+
+function universeRecords(state, entries, seasons) {
+  const teams = statsByEntity(entries, 'teams');
+  const players = statsByEntity(entries, 'players');
+  const titles = titleCandidates(state, seasons);
+  const seasonsByPlayer = players.flatMap((row) => groupHistory(row.logs, (log) => log.season.id, playerTotals)
+    .map((seasonRow) => ({ ...seasonRow, id: row.id })));
+  const candidates = (rows, metric, condition = () => true, achieves = () => true) => rows.filter(condition).map((row) => ({
+    id: row.id, value: row[metric], ...context(row.logs.findLast(achieves) ?? row.logs.at(-1)),
+  }));
+  const streaks = seriesRecord(entries, (log) => log.outcome === 'win');
+  const undefeated = seriesRecord(entries, (log) => log.outcome !== 'loss');
+  const blowouts = entries.flatMap((entry) => entry.teams.filter((log) => log.gf > log.ga).map((log) => ({
+    id: log.teamId, value: log.gf - log.ga, score: `${log.gf}–${log.ga}`, ...context(log),
+  })));
+  let bestMargin = 0;
+  const blowoutSteps = blowouts.filter((row) => {
+    if (row.value <= bestMargin) return false;
+    bestMargin = row.value;
+    return true;
+  }).reverse();
+  const goalRecord = record('Máximo goleador histórico', 'players', candidates(players, 'goals', undefined, (log) => log.player.goals > 0));
+  const assistRecord = record('Máximo asistidor histórico', 'players', candidates(players, 'assists', undefined, (log) => log.player.assists > 0));
+  const wins = record('Mayor racha de victorias', 'teams', streaks.rows, { unit: 'partidos' });
+  const inv = record('Mayor racha invicta', 'teams', undefeated.rows, { unit: 'partidos' });
+  const blowout = record('Mayor goleada', 'teams', blowouts, { unit: 'de diferencia' });
+  const seasonTeams = teams.flatMap((row) => groupHistory(row.logs, (log) => log.season.id, teamTotals)
+    .map((seasonRow) => ({ id: row.id, value: seasonRow.gf, ...context(seasonRow.logs.at(-1)) })));
+  return [
+    ...[['goals','Más goles en un partido'],['assists','Más asistencias en un partido'],['rating','Mejor nota en un partido']].map(([key,name])=>
+      record(name,'players',entries.flatMap(e=>e.players.map(generalView).map(log=>({id:log.player.id,value:log.player[key],...context(log)}))))),
+    { ...goalRecord, changes: progression(entries, 'players', ['goals'], (log) => log.player) },
+    { ...assistRecord, changes: progression(entries, 'players', ['assists'], (log) => log.player) },
+    record('Más goles en una temporada', 'players', candidates(seasonsByPlayer, 'goals')),
+    record('Más asistencias en una temporada', 'players', candidates(seasonsByPlayer, 'assists')),
+    record('Más G+A en una temporada', 'players', candidates(seasonsByPlayer, 'involvement')),
+    { ...blowout, changes: blowoutSteps },
+    { ...wins, changes: streaks.changes },
+    { ...inv, changes: undefeated.changes },
+    record('Equipo con más títulos', 'teams', titles.teams),
+    record('Jugador con más títulos', 'players', titles.players),
+    record('Más tarjetas', 'players', candidates(players, 'cards', undefined, (log) => log.player.yellows || log.player.red)),
+    record('Mejor promedio de calificación', 'players', candidates(players, 'rating', (row) => row.played >= Math.min(3, Math.max(1, ...players.map((p) => p.played))))),
+    record('Más minutos jugados', 'players', candidates(players, 'minutes')),
+    record('Más vallas invictas', 'players', candidates(players, 'cleanSheets')),
+    record('Mejor porcentaje de atajadas', 'players', candidates(players, 'savePercentage'), { unit: '%' }),
+    record('Más penales atajados', 'players', candidates(players, 'penaltiesSaved')),
+    record('Más goles por un equipo en una temporada', 'teams', seasonTeams),
+  ].filter((r) => r.holders.length);
+}
+
+return { universeRecords: universeRecords };
+};
+__defs["core/awards.js"] = function () {
+// Premios individuales y resumen del año (el «Wrapped»).
+// Cuando terminan todas las temporadas de un año, se calcula una sola vez lo que pasó: Balón de Oro (con sus
+// 5 candidatos y las chances de cada uno), Bota de Oro, Guante de Oro, DT del año, Revelación y las tarjetas
+// del resumen. Todo queda guardado en state.meta.awards[año], con los nombres de ese momento, para poder
+// volver a verlo aunque después cambien los planteles. El ganador del Balón de Oro se sortea con la semilla
+// del universo: la misma partida da siempre el mismo resultado.
+const { createRng } = __req("core/prng.js");
+const { isPlayerRole } = __req("core/constants.js");
+const { historyIndex, statsByEntity, playerTotals } = __req("core/statistics.js");
+const { countedTitles } = __req("core/titles.js");
+const { importanceOf } = __req("core/importance.js");
+const { shownTeamElo } = __req("core/elo.js");
+const { lifeOf } = __req("core/lives.js");
+const { yearOf, currentYear } = __req("core/years.js");
+const { yearStatus, yearSummary } = __req("core/calendar.js");
+const { universeRecords } = __req("core/records.js");
+
+const AWARD_KINDS = {
+  ballon: { emoji: '🏆', label: 'Balón de Oro' },
+  boot: { emoji: '👟', label: 'Bota de Oro' },
+  glove: { emoji: '🧤', label: 'Guante de Oro' },
+  coach: { emoji: '📋', label: 'DT del año' },
+  rookie: { emoji: '🌱', label: 'Revelación del año' },
+};
+const ROOKIE_AGE = 21;
+// Peso de cada puesto en el Balón de Oro: el favorito (mejor nota) gana unas 7 u 8 de cada 10 veces, pero el 4.º
+// o el 5.º todavía pueden dar el batacazo.
+const RANK_WEIGHT = [1, 0.24, 0.12, 0.07, 0.05];
+
+const ballonName = (state) => `Balón de Oro de ${state.meta.name}`;
+const awardLabel = (state, kind) => (kind === 'ballon' ? ballonName(state) : AWARD_KINDS[kind].label);
+const awardsOf = (state) => state.meta.awards ?? {};
+
+const round1 = (v) => Math.round(v * 10) / 10;
+const sum = (list, read) => list.reduce((t, x) => t + read(x), 0);
+const personName = (state, id, fallback = '—') => state.persons.get(id)?.name ?? fallback;
+const teamName = (state, id) => state.teams.get(id)?.name ?? '—';
+
+// ---------- ¿Terminó el año? ----------
+function yearDone(state, Y) {
+  const seasons = [...state.seasons.values()].filter((s) => yearOf(s) === Y);
+  if (!seasons.some((s) => s.status === 'finished') || seasons.some((s) => s.status === 'active')) return false;
+  const status = yearStatus(state);
+  if (status.rows.length && status.year === Y) return status.done;
+  return seasons.every((s) => s.status !== 'setup' || !s.participantIds?.length || Y < currentYear(state));
+}
+
+// Años terminados que todavía no tienen premios. Los universos que ya existían empiezan a premiar desde el año
+// en el que estaban al llegar esta versión (no se inventan premios de años viejos).
+function pendingAwardYears(state) {
+  const from = state.meta.awardsFrom ?? currentYear(state);
+  const given = awardsOf(state);
+  const out = [];
+  for (let Y = from; Y <= currentYear(state); Y++) if (!given[Y] && yearDone(state, Y)) out.push(Y);
+  return out;
+}
+
+// Marca desde qué año se premia (una sola vez por universo).
+function ensureAwardsStart(state) {
+  if (state.meta.awardsFrom != null) return false;
+  state.meta.awardsFrom = currentYear(state);
+  state.meta.awards ??= {};
+  state.touchMeta();
+  return true;
+}
+
+// ---------- Datos del año ----------
+function yearRange(state, Y) {
+  const seasons = [...state.seasons.values()];
+  const mine = seasons.filter((s) => yearOf(s) === Y);
+  const before = seasons.filter((s) => yearOf(s) < Y && s.finishedSeq != null);
+  return {
+    from: before.length ? Math.max(...before.map((s) => s.finishedSeq)) : 0,
+    to: Math.max(...mine.map((s) => s.finishedSeq ?? 0), 0),
+    seasons: mine,
+  };
+}
+
+// Lo mínimo para competir por un premio: haber jugado la mitad de los partidos de su club en el año.
+function regularFilter(players, teamPlayed) {
+  return players.filter((p) => {
+    const clubs = new Set(p.logs.map((l) => l.teamId));
+    const games = Math.max(...[...clubs].map((id) => teamPlayed.get(id) ?? 0), 1);
+    return p.played >= Math.max(1, Math.ceil(games / 2)) && Number.isFinite(p.rating);
+  });
+}
+
+// Títulos del año que ganó el club de un jugador mientras él estaba (jugó esa temporada para el campeón).
+function titlesOfPlayer(row, titles) {
+  return titles.filter((t) => row.logs.some((l) => l.teamId === t.championId && l.season.id === t.id));
+}
+
+const lastTeam = (row) => row.logs.at(-1)?.teamId ?? null;
+
+function playerPick(state, row, extra = {}) {
+  return { id: row.id, name: personName(state, row.id), teamId: lastTeam(row), teamName: teamName(state, lastTeam(row)),
+    played: row.played, goals: row.goals, assists: row.assists, rating: row.rating, ...extra };
+}
+
+// Balón de Oro: los 5 de mejor nota. El favorito arranca con ~70 % de chances y los títulos del año
+// (según su importancia) suben las de cada uno, así un campeón puede pasar al de mejor nota.
+function ballon(state, Y, regular, titles) {
+  const top = [...regular].sort((a, b) => b.rating - a.rating || b.played - a.played).slice(0, 5);
+  if (top.length < 2) return top.length ? { candidates: [{ ...playerPick(state, top[0]), chance: 100, titles: 0 }], winnerId: top[0].id, rank: 1 } : null;
+  // Peso por puesto (el 1.º arranca con ~70 %) y, encima, cuánto le saca en nota: a más diferencia, menos chances.
+  const gaps = top.map((r) => top[0].rating - r.rating);
+  const k = 2.5;
+  const won = top.map((r) => titlesOfPlayer(r, titles));
+  const weight = top.map((r, i) => RANK_WEIGHT[i] * Math.exp(-k * gaps[i]) * Math.min(2.2, 1 + 0.3 * sum(won[i], (t) => importanceOf(state, t.competitionId).level)));
+  const total = sum(weight, (w) => w);
+  const rng = createRng(`${state.meta.seed}|balon|${Y}`);
+  let roll = rng.next() * total, pick = 0;
+  for (; pick < weight.length - 1; pick++) { roll -= weight[pick]; if (roll < 0) break; }
+  return {
+    candidates: top.map((r, i) => playerPick(state, r, { chance: Math.round(100 * weight[i] / total), titles: won[i].length,
+      titleNames: won[i].map((t) => state.competitions.get(t.competitionId)?.name ?? '').filter(Boolean) })),
+    winnerId: top[pick].id, rank: pick + 1,
+  };
+}
+
+function boot(state, players) {
+  const best = [...players].filter((p) => p.goals > 0).sort((a, b) => b.goals - a.goals || a.played - b.played || (b.rating ?? 0) - (a.rating ?? 0))[0];
+  return best ? playerPick(state, best, { value: round1(best.goals) }) : null;
+}
+
+function glove(state, players, teamPlayed) {
+  const keepers = players.filter((p) => p.goalkeepingMatches > 0 && Number.isFinite(p.rating)).filter((p) => {
+    const games = Math.max(...[...new Set(p.logs.map((l) => l.teamId))].map((id) => teamPlayed.get(id) ?? 0), 1);
+    return p.goalkeepingMatches >= Math.max(1, Math.ceil(games / 2));
+  });
+  const score = (p) => p.rating + 1.5 * p.cleanSheets / p.goalkeepingMatches;
+  const best = keepers.sort((a, b) => score(b) - score(a))[0];
+  return best ? playerPick(state, best, { cleanSheets: best.cleanSheets, saves: best.saves, value: best.cleanSheets }) : null;
+}
+
+function rookie(state, regular) {
+  const young = regular.filter((p) => {
+    const person = state.persons.get(p.id);
+    if (!person || !isPlayerRole(person.role)) return false;
+    try { return lifeOf(state, person).age <= ROOKIE_AGE; } catch { return false; }
+  });
+  const best = young.sort((a, b) => b.rating - a.rating || b.played - a.played)[0];
+  return best ? playerPick(state, best, { age: lifeOf(state, state.persons.get(best.id)).age }) : null;
+}
+
+// DT del año: rendimiento (puntos por partido sobre lo posible) más los títulos y el «DT de la temporada».
+function coachOfYear(state, entries, titles, seasons) {
+  const rows = new Map();
+  for (const entry of entries) for (const log of entry.teams) {
+    const coach = log.side?.coach;
+    if (!coach?.id) continue;
+    const row = rows.get(coach.id) ?? { id: coach.id, name: coach.name, teams: new Map(), played: 0, won: 0, drawn: 0 };
+    row.played++;
+    if (log.outcome === 'win') row.won++;
+    if (log.outcome === 'draw') row.drawn++;
+    row.teams.set(log.teamId, (row.teams.get(log.teamId) ?? 0) + 1);
+    rows.set(coach.id, row);
+  }
+  const teamGames = new Map();
+  for (const entry of entries) for (const log of entry.teams) teamGames.set(log.teamId, (teamGames.get(log.teamId) ?? 0) + 1);
+  let best = null;
+  for (const row of rows.values()) {
+    const teamId = [...row.teams].sort((a, b) => b[1] - a[1])[0][0];
+    if (row.played < Math.max(1, Math.ceil((teamGames.get(teamId) ?? 0) / 2))) continue;
+    const won = titles.filter((t) => t.winningCoachId === row.id);
+    const season = seasons.filter((s) => s.coachOfSeason?.id === row.id).length;
+    const score = (3 * row.won + row.drawn) / (3 * row.played) + 0.18 * sum(won, (t) => importanceOf(state, t.competitionId).level) + 0.12 * season;
+    if (!best || score > best.score) best = { score, row, teamId, won };
+  }
+  if (!best) return null;
+  const { row, teamId, won } = best;
+  return { id: row.id, name: personName(state, row.id, row.name), teamId, teamName: teamName(state, teamId), played: row.played, won: row.won,
+    drawn: row.drawn, lost: row.played - row.won - row.drawn, titles: won.length };
+}
+
+// ---------- Tarjetas del resumen ----------
+function numbers(entries, players) {
+  const scores = new Map();
+  let goals = 0, attendance = 0, attended = 0;
+  for (const { match, teams } of entries) {
+    const r = match.result;
+    goals += r.home + r.away;
+    const key = `${Math.max(r.home, r.away)}–${Math.min(r.home, r.away)}`;
+    scores.set(key, (scores.get(key) ?? 0) + 1);
+    const att = teams[0]?.attendance;
+    if (Number.isFinite(att)) { attendance += att; attended++; }
+  }
+  const common = [...scores].sort((a, b) => b[1] - a[1])[0];
+  return { matches: entries.length, goals, average: entries.length ? round1(goals / entries.length) : 0,
+    yellows: Math.round(sum(players, (p) => p.yellows)), reds: Math.round(sum(players, (p) => p.reds)),
+    commonScore: common?.[0] ?? null, commonCount: common?.[1] ?? 0, attendance: attended ? Math.round(attendance) : null };
+}
+
+function champions(state, titles, entries) {
+  return titles.map((t) => {
+    const logs = entries.filter((e) => e.season.id === t.id).flatMap((e) => e.players.filter((p) => p.teamId === t.championId));
+    const rows = statsByEntity([{ players: logs }], 'players');
+    const figure = rows.filter((r) => Number.isFinite(r.rating)).sort((a, b) => b.rating - a.rating || b.played - a.played)[0];
+    return { teamId: t.championId, teamName: teamName(state, t.championId), compId: t.competitionId,
+      compName: state.competitions.get(t.competitionId)?.name ?? '', label: t.tournament ?? null, third: !!t.third,
+      coachId: t.winningCoachId ?? null, coachName: t.winningCoachId ? personName(state, t.winningCoachId) : null,
+      figureId: figure?.id ?? null, figureName: figure ? personName(state, figure.id) : null, level: importanceOf(state, t.competitionId).level };
+  }).sort((a, b) => b.level - a.level || Number(a.third) - Number(b.third));
+}
+
+function eloSwings(state, entries) {
+  const first = new Map(), last = new Map();
+  for (const entry of entries) for (const log of entry.teams) {
+    if (!Number.isFinite(log.side?.eloBefore) || !Number.isFinite(log.side?.eloAfter)) continue;
+    if (!first.has(log.teamId)) first.set(log.teamId, log.side.eloBefore);
+    last.set(log.teamId, log.side.eloAfter);
+  }
+  const rows = [...first].map(([id, from]) => ({ id, from: Math.round(shownTeamElo(from)), to: Math.round(shownTeamElo(last.get(id))) }))
+    .map((r) => ({ ...r, delta: r.to - r.from, teamName: teamName(state, r.id) })).sort((a, b) => b.delta - a.delta);
+  if (rows.length < 3) return null;
+  return { up: rows[0].delta > 0 ? rows[0] : null, down: rows.at(-1).delta < 0 ? rows.at(-1) : null };
+}
+
+// Partido del año: muchos goles, un batacazo (ganó el de menos ELO por mucho) o una final.
+function matchOfYear(state, entries) {
+  let best = null;
+  for (const entry of entries) {
+    const { match, season } = entry;
+    const r = match.result;
+    const [home, away] = entry.teams;
+    const winner = r.home > r.away ? home : r.away > r.home ? away : null;
+    const loser = winner === home ? away : winner === away ? home : null;
+    const upset = winner && Number.isFinite(winner.side?.eloBefore) && Number.isFinite(loser.side?.eloBefore) ? Math.max(0, loser.side.eloBefore - winner.side.eloBefore) : 0;
+    const total = r.home + r.away;
+    const score = total + Math.min(4, upset / 60) + (r.pens ? 1.5 : 0) + 0.6 * importanceOf(state, season.competitionId).level - (Math.abs(r.home - r.away) > 4 ? 1 : 0);
+    if (!best || score > best.score) best = { score, entry, upset };
+  }
+  if (!best) return null;
+  const { match, season } = best.entry;
+  return { matchId: match.id, homeId: match.homeId, awayId: match.awayId, homeName: teamName(state, match.homeId), awayName: teamName(state, match.awayId),
+    home: match.result.home, away: match.result.away, pens: match.result.pens ?? null, compName: state.competitions.get(season.competitionId)?.name ?? '',
+    upset: best.upset >= 120 };
+}
+
+function transferOfYear(state, range) {
+  const best = [...state.transfers.values()].filter((t) => t.fee > 0 && t.seq > range.from && t.seq <= range.to && isPlayerRole(t.role))
+    .sort((a, b) => b.fee - a.fee)[0];
+  return best ? { personId: best.personId, name: personName(state, best.personId), fee: best.fee, fromId: best.fromTeamId, toId: best.toTeamId,
+    fromName: best.fromTeamId ? teamName(state, best.fromTeamId) : null, toName: best.toTeamId ? teamName(state, best.toTeamId) : null } : null;
+}
+
+function streakOfYear(state, entries) {
+  const run = new Map(), best = new Map();
+  for (const entry of entries) for (const log of entry.teams) {
+    const n = log.outcome === 'loss' ? 0 : (run.get(log.teamId) ?? 0) + 1;
+    run.set(log.teamId, n);
+    if (n > (best.get(log.teamId) ?? 0)) best.set(log.teamId, n);
+  }
+  const top = [...best].sort((a, b) => b[1] - a[1])[0];
+  return top && top[1] >= 3 ? { teamId: top[0], teamName: teamName(state, top[0]), value: top[1] } : null;
+}
+
+// Récords del universo que se rompieron (o se igualaron) este año.
+function recordsOfYear(state, Y) {
+  const index = historyIndex(state);
+  const list = universeRecords(state, index.matches, [...state.seasons.values()]);
+  const out = [];
+  for (const rec of list) {
+    if (/títulos|Mejor promedio|Más minutos|Más tarjetas|histórico/.test(rec.name)) continue;
+    const holder = rec.holders.find((h) => h.season && yearOf(h.season) === Y);
+    if (!holder) continue;
+    const name = rec.kind === 'players' ? personName(state, holder.id) : teamName(state, holder.id);
+    out.push({ name: rec.name, holder: name, holderId: holder.id, kind: rec.kind, value: round1(holder.value), unit: rec.unit });
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
+function farewells(state, range) {
+  const index = historyIndex(state);
+  const out = [];
+  for (const person of state.persons.values()) {
+    if (!person.retired || !isPlayerRole(person.role)) continue;
+    const m = person.life?.milestones?.find((x) => x.kind === 'retired');
+    if (!m || m.seq <= range.from || m.seq > range.to + 400) continue;
+    const logs = index.byPlayer.get(person.id) ?? [];
+    if (!logs.length) continue;
+    const t = playerTotals(logs);
+    out.push({ id: person.id, name: person.name, age: person.life.age, played: t.played, goals: t.goals, assists: t.assists, rating: t.rating,
+      teamId: logs.at(-1).teamId, teamName: teamName(state, logs.at(-1).teamId) });
+  }
+  return out.sort((a, b) => b.played - a.played).slice(0, 3);
+}
+
+// ---------- Entrega ----------
+function computeYearAwards(state, Y) {
+  const range = yearRange(state, Y);
+  const entries = historyIndex(state).matches.filter((e) => yearOf(e.season) === Y);
+  const players = statsByEntity(entries, 'players');
+  const teamPlayed = new Map(statsByEntity(entries, 'teams').map((t) => [t.id, t.played]));
+  const regular = regularFilter(players, teamPlayed);
+  const titles = range.seasons.flatMap((s) => countedTitles(state, s));
+  const sum2 = yearSummary(state, Y);
+  return {
+    year: Y, seen: false, seq: state.meta.seq,
+    awards: {
+      ballon: ballon(state, Y, regular, titles),
+      boot: boot(state, players),
+      glove: glove(state, players, teamPlayed),
+      coach: coachOfYear(state, entries, titles, range.seasons),
+      rookie: rookie(state, regular),
+    },
+    numbers: numbers(entries, players),
+    champions: champions(state, titles, entries),
+    moves: sum2.moves.map((m) => ({ ...m, teamName: teamName(state, m.teamId), toName: m.toId ? state.competitions.get(m.toId)?.name ?? null : null })),
+    swings: eloSwings(state, entries),
+    match: matchOfYear(state, entries),
+    transfer: transferOfYear(state, range),
+    streak: streakOfYear(state, entries),
+    records: recordsOfYear(state, Y),
+    farewells: farewells(state, range),
+  };
+}
+
+// Calcula y guarda los premios de los años terminados. Devuelve el último año entregado (o null).
+function giveYearAwards(state) {
+  ensureAwardsStart(state);
+  const years = pendingAwardYears(state);
+  if (!years.length) return null;
+  const awards = { ...awardsOf(state) };
+  for (const Y of years) {
+    const record = computeYearAwards(state, Y);
+    if (!record.numbers.matches) continue;
+    record.seen = Y !== years.at(-1);
+    awards[Y] = record;
+  }
+  state.meta.awards = awards;
+  state.touchMeta();
+  return years.at(-1);
+}
+
+function markAwardsSeen(state, Y) {
+  const rec = awardsOf(state)[Y];
+  if (!rec || rec.seen) return;
+  state.meta.awards = { ...awardsOf(state), [Y]: { ...rec, seen: true } };
+  state.touchMeta();
+}
+
+// Los premios de una persona (para su vitrina): [{ year, kind }].
+function awardsOfPerson(state, personId) {
+  const out = [];
+  for (const rec of Object.values(awardsOf(state))) {
+    for (const [kind, a] of Object.entries(rec.awards)) {
+      const id = kind === 'ballon' ? a?.winnerId : a?.id;
+      if (id === personId) out.push({ year: rec.year, kind, award: a });
+    }
+  }
+  return out.sort((a, b) => b.year - a.year);
+}
+
+// El ganador de un premio en un año (para tablas y ceremonias).
+function winnerOf(rec, kind) {
+  const a = rec.awards[kind];
+  if (!a) return null;
+  return kind === 'ballon' ? a.candidates.find((c) => c.id === a.winnerId) : a;
+}
+
+
+return { AWARD_KINDS: AWARD_KINDS, ROOKIE_AGE: ROOKIE_AGE, ballonName: ballonName, awardLabel: awardLabel, awardsOf: awardsOf, pendingAwardYears: pendingAwardYears, ensureAwardsStart: ensureAwardsStart, computeYearAwards: computeYearAwards, giveYearAwards: giveYearAwards, markAwardsSeen: markAwardsSeen, awardsOfPerson: awardsOfPerson, winnerOf: winnerOf };
+};
+__defs["ui/placas.js"] = function () {
+// Placas para compartir: dibuja una imagen cuadrada (1080×1080) con los resultados de
+// una fecha o con la tabla de posiciones. Todo se dibuja en el navegador, sin servidor.
+const { imageOf } = __req("core/selectors.js");
+const { automaticArt } = __req("core/identityArt.js");
+const { APP_NAME } = __req("core/constants.js");
+
+const S = 1080;
+const PAD = 72;
+const DISPLAY = "'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif";
+const BODY = "'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const YELLOW = '#ffc928';
+const TEXT = '#f3f6ff';
+const DIM = '#a8b5d9';
+
+// Carga una imagen sin "manchar" el canvas: los escudos por enlace se piden con CORS,
+// y si el servidor no lo permite se usa el escudo automático del club.
+function loadImage(src) {
+  return new Promise((resolve) => {
+    if (!src) return resolve(null);
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    if (!src.startsWith('data:')) img.crossOrigin = 'anonymous';
+    img.src = src;
+  });
+}
+
+// Primero el escudo que puso el usuario; si no se puede dibujar, el automático.
+async function loadCrest(state, team) {
+  const own = team && imageOf(state, team);
+  return (own && await loadImage(own)) || loadImage(automaticArt(team, true));
+}
+
+function ellipsize(ctx, text, maxWidth) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let cut = text;
+  while (cut.length > 1 && ctx.measureText(cut + '…').width > maxWidth) cut = cut.slice(0, -1);
+  return cut + '…';
+}
+
+// Dibuja un nombre achicando la letra antes de cortarlo con puntos suspensivos.
+function fitName(ctx, text, maxWidth, size, weight = 600) {
+  for (let f = size; f >= size * 0.68; f -= 1) {
+    setFont(ctx, { size: f, weight });
+    if (ctx.measureText(text).width <= maxWidth) return text;
+  }
+  return ellipsize(ctx, text, maxWidth);
+}
+
+function setFont(ctx, { size, weight = 400, italic = false, family = BODY, spacing = null }) {
+  ctx.font = `${italic ? 'italic ' : ''}${weight} ${size}px ${family}`;
+  try { ctx.letterSpacing = spacing ? `${spacing}px` : '0px'; } catch { /* navegador sin letterSpacing */ }
+}
+
+function background(ctx) {
+  const grad = ctx.createLinearGradient(0, 0, 0, S);
+  grad.addColorStop(0, '#16235a');
+  grad.addColorStop(0.55, '#0a1230');
+  grad.addColorStop(1, '#050a1c');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, S, S);
+  // Franjas diagonales suaves, como el fondo del juego.
+  ctx.save();
+  ctx.globalAlpha = 0.05;
+  ctx.fillStyle = '#ffffff';
+  ctx.translate(S / 2, 0);
+  ctx.rotate(-0.22);
+  for (let i = -12; i < 12; i++) ctx.fillRect(i * 150, -S, 70, S * 3);
+  ctx.restore();
+}
+
+function header(ctx, kicker, title) {
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = YELLOW;
+  ctx.textAlign = 'left';
+  setFont(ctx, { size: 30, weight: 700, family: DISPLAY, spacing: 5 });
+  ctx.fillText(ellipsize(ctx, kicker.toUpperCase(), S - PAD * 2), PAD, 108);
+  ctx.fillStyle = TEXT;
+  setFont(ctx, { size: 86, weight: 800, italic: true, family: DISPLAY });
+  ctx.fillText(ellipsize(ctx, title.toUpperCase(), S - PAD * 2), PAD, 196);
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillRect(PAD, 228, S - PAD * 2, 2);
+}
+
+function footer(ctx, universeName) {
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillRect(PAD, S - 108, S - PAD * 2, 2);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = DIM;
+  setFont(ctx, { size: 28, weight: 600 });
+  ctx.fillText(ellipsize(ctx, universeName, 620), PAD, S - 54);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = YELLOW;
+  setFont(ctx, { size: 38, weight: 800, italic: true, family: DISPLAY, spacing: 2 });
+  ctx.fillText(APP_NAME.toUpperCase(), S - PAD, S - 50);
+}
+
+function drawCrest(ctx, img, x, y, size) {
+  if (img) { ctx.drawImage(img, x, y, size, size); return; }
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.beginPath();
+  ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function newCanvas() {
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  return canvas;
+}
+
+// Comparte la imagen con el menú del celular; si no está, la descarga.
+async function deliver(canvas, fileName) {
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('No se pudo generar la imagen.');
+  const file = new File([blob], fileName, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return 'compartida';
+    } catch (err) {
+      if (err?.name === 'AbortError') return 'cancelada';
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return 'descargada';
+}
+
+const safeName = (text) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'placa';
+
+async function ready() {
+  try { await document.fonts?.ready; } catch { /* sin API de fuentes */ }
+}
+
+// Placa de una fecha: un renglón por partido, con escudos y marcador.
+async function placaFecha(state, { kicker, title, matches }) {
+  await ready();
+  const teams = matches.flatMap((m) => [state.teams.get(m.homeId), state.teams.get(m.awayId)]);
+  const images = await Promise.all(teams.map((t) => loadCrest(state, t)));
+  const canvas = newCanvas();
+  const ctx = canvas.getContext('2d');
+  background(ctx);
+  header(ctx, kicker, title);
+
+  const top = 268;
+  const bottom = S - 150;
+  const rowH = Math.min(118, (bottom - top) / Math.max(1, matches.length));
+  const crestSize = Math.min(64, rowH - 26);
+  matches.forEach((m, i) => {
+    const y = top + rowH * i;
+    const mid = y + rowH / 2;
+    const home = state.teams.get(m.homeId);
+    const away = state.teams.get(m.awayId);
+    const r = m.result;
+    ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)';
+    ctx.fillRect(PAD, y + 4, S - PAD * 2, rowH - 8);
+
+    drawCrest(ctx, images[i * 2], PAD + 18, mid - crestSize / 2, crestSize);
+    drawCrest(ctx, images[i * 2 + 1], S - PAD - 18 - crestSize, mid - crestSize / 2, crestSize);
+
+    const nameSize = Math.min(36, rowH * 0.33);
+    ctx.textBaseline = 'middle';
+    setFont(ctx, { size: nameSize, weight: 600 });
+    const nameWidth = S / 2 - 86 - (PAD + 18 + crestSize + 18);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = !r || r.home >= r.away ? TEXT : DIM;
+    ctx.fillText(fitName(ctx, home?.name ?? '—', nameWidth, nameSize), PAD + 18 + crestSize + 18, mid);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = !r || r.away >= r.home ? TEXT : DIM;
+    ctx.fillText(fitName(ctx, away?.name ?? '—', nameWidth, nameSize), S - PAD - 18 - crestSize - 18, mid);
+
+    ctx.textAlign = 'center';
+    setFont(ctx, { size: Math.min(46, rowH * 0.42), weight: 800, italic: true, family: DISPLAY });
+    ctx.fillStyle = r ? TEXT : DIM;
+    ctx.fillText(r ? `${r.home} – ${r.away}` : 'vs', S / 2, mid);
+    if (r?.pens) {
+      setFont(ctx, { size: 20, weight: 600 });
+      ctx.fillStyle = DIM;
+      ctx.fillText(`pen. ${r.pens.home}–${r.pens.away}`, S / 2, mid + rowH * 0.3);
+    }
+  });
+
+  footer(ctx, state.meta.name);
+  return deliver(canvas, `${safeName(title)}.png`);
+}
+
+// Placa de la tabla: posición, escudo, nombre, PJ, DG y puntos.
+async function placaTabla(state, { kicker, title, rows }) {
+  await ready();
+  const images = await Promise.all(rows.map((r) => loadCrest(state, state.teams.get(r.teamId))));
+  const canvas = newCanvas();
+  const ctx = canvas.getContext('2d');
+  background(ctx);
+  header(ctx, kicker, title);
+
+  const top = 300;
+  const bottom = S - 150;
+  const rowH = Math.min(68, (bottom - top) / Math.max(1, rows.length));
+  const crestSize = Math.min(42, rowH - 16);
+  const colPj = S - PAD - 250;
+  const colDg = S - PAD - 140;
+  const colPts = S - PAD - 18;
+
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = DIM;
+  setFont(ctx, { size: 24, weight: 700, spacing: 2 });
+  ctx.textAlign = 'right';
+  ctx.fillText('PJ', colPj, top - 26);
+  ctx.fillText('DG', colDg, top - 26);
+  ctx.fillStyle = YELLOW;
+  ctx.fillText('PTS', colPts, top - 26);
+
+  rows.forEach((row, i) => {
+    const y = top + rowH * i;
+    const mid = y + rowH / 2;
+    const leader = i === 0;
+    ctx.fillStyle = leader ? 'rgba(255,201,40,0.16)' : i % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)';
+    ctx.fillRect(PAD, y + 2, S - PAD * 2, rowH - 4);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = leader ? YELLOW : DIM;
+    setFont(ctx, { size: Math.min(30, rowH * 0.42), weight: 800, italic: true, family: DISPLAY });
+    ctx.fillText(String(i + 1), PAD + 52, mid);
+
+    drawCrest(ctx, images[i], PAD + 70, mid - crestSize / 2, crestSize);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = TEXT;
+    const teamName = state.teams.get(row.teamId)?.name ?? row.name ?? '—';
+    const nameX = PAD + 70 + crestSize + 16;
+    ctx.fillText(fitName(ctx, teamName, colPj - nameX - 24, Math.min(30, rowH * 0.42)), nameX, mid);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = DIM;
+    setFont(ctx, { size: Math.min(28, rowH * 0.4), weight: 500 });
+    ctx.fillText(String(row.played ?? 0), colPj, mid);
+    ctx.fillText(row.gd > 0 ? `+${row.gd}` : String(row.gd ?? 0), colDg, mid);
+    ctx.fillStyle = leader ? YELLOW : TEXT;
+    setFont(ctx, { size: Math.min(32, rowH * 0.46), weight: 800, italic: true, family: DISPLAY });
+    ctx.fillText(String(row.points ?? 0), colPts, mid);
+  });
+
+  footer(ctx, state.meta.name);
+  return deliver(canvas, `${safeName(title)}.png`);
+}
+
+// Placa de una tarjeta del resumen del año: un renglón por dato (con escudo si es de un club) y su valor.
+async function placaWrapped(state, { kicker, title, lines }) {
+  await ready();
+  const images = await Promise.all(lines.map((l) => (l.teamId ? loadCrest(state, state.teams.get(l.teamId)) : null)));
+  const canvas = newCanvas();
+  const ctx = canvas.getContext('2d');
+  background(ctx);
+  header(ctx, kicker, title);
+  const top = 280;
+  const bottom = S - 150;
+  const rowH = Math.min(120, (bottom - top) / Math.max(1, lines.length));
+  const crestSize = Math.min(64, rowH - 24);
+  lines.forEach((l, i) => {
+    const y = top + rowH * i;
+    const mid = y + rowH / 2;
+    ctx.fillStyle = i === 0 ? 'rgba(255,201,40,0.14)' : i % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)';
+    ctx.fillRect(PAD, y + 4, S - PAD * 2, rowH - 8);
+    let x = PAD + 22;
+    if (l.teamId) { drawCrest(ctx, images[i], x, mid - crestSize / 2, crestSize); x += crestSize + 20; }
+    ctx.textBaseline = 'middle';
+    const size = Math.min(38, rowH * 0.34);
+    const valueWidth = l.value ? 260 : 0;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = TEXT;
+    ctx.fillText(fitName(ctx, l.text, S - PAD - 22 - valueWidth - x, size), x, mid);
+    if (l.value) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = i === 0 ? YELLOW : TEXT;
+      setFont(ctx, { size: Math.min(44, rowH * 0.4), weight: 800, italic: true, family: DISPLAY });
+      ctx.fillText(ellipsize(ctx, l.value, valueWidth), S - PAD - 22, mid);
+    }
+  });
+  footer(ctx, state.meta.name);
+  return deliver(canvas, `${safeName(kicker + ' ' + title)}.png`);
+}
+
+return { placaFecha: placaFecha, placaTabla: placaTabla, placaWrapped: placaWrapped };
+};
+__defs["core/leagueBatch.js"] = function () {
+const { activeCompetitions, currentMatchday, openSeasonOf, seasonsOf } = __req("core/compQueries.js");
+const { createSeason, startSeason, suggestParticipants, validateStart } = __req("core/seasons.js");
+const { simulateMatchday } = __req("core/simulation.js");
+
+const running = new WeakSet();
+const leagueBatchRunning = session => running.has(session);
+
+async function runLeagueBatch(session, action, progress = () => {}, isCurrent = () => true) {
+  if (running.has(session)) return null;
+  running.add(session);
+  try {
+    const starting = action === 'start';
+    const state = session.state;
+    const jobs = [];
+    for (const league of activeCompetitions(state)) {
+      if (league.kind !== 'league') continue;
+      const season = openSeasonOf(state, league.id);
+      if (starting ? season?.status === 'setup' || !seasonsOf(state, league.id).length : season?.status === 'active') {
+        jobs.push({ league, season, day: season && !starting ? currentMatchday(state, season) : null });
+      }
+    }
+    const pending = [];
+    let count = 0;
+    const report = message => ({ message, pending, count });
+    if (!jobs.length) return report(starting ? 'No hay ligas inactivas para comenzar' : 'No hay ligas activas para simular');
+    if (!starting && jobs.every(job => job.day === null)) return report('No hay fechas pendientes para simular');
+    for (const [index, { league, season, day }] of jobs.entries()) {
+      progress(index, jobs.length);
+      if (!isCurrent()) break;
+      try {
+        await session.run(s => {
+          if (starting) {
+            let edition = season && s.seasons.get(season.id);
+            if (!edition) {
+              const participantIds = suggestParticipants(s, league.id).ids;
+              validateStart(s, { competitionId: league.id, config: league.config, participantIds });
+              edition = createSeason(s, league.id, { participantIds });
+            }
+            startSeason(s, edition.id);
+          } else {
+            const edition = s.seasons.get(season.id);
+            if (day === null) throw new Error('Sin fechas pendientes.');
+            if (edition?.status !== 'active' || currentMatchday(s, edition) !== day) throw new Error('La fecha ya cambió.');
+            simulateMatchday(s, edition.id);
+          }
+        });
+        count++;
+      } catch (error) {
+        pending.push(league.name + ': ' + error.message);
+        if (session.status === 'error') throw error;
+      }
+    }
+    return report(count + (starting ? ' ligas iniciadas' : ' ligas avanzaron una fecha') + ' · ' + pending.length + ' pendientes');
+  } finally {
+    running.delete(session);
+  }
+}
+
+return { leagueBatchRunning: leagueBatchRunning, runLeagueBatch: runLeagueBatch };
+};
+__defs["ui/wrapped.js"] = function () {
+// El resumen del año («Wrapped»): historias a pantalla completa, una tarjeta por vez. Tocás a la derecha para
+// seguir y a la izquierda para volver. Cierra con la gala de premios: Revelación, Guante, Bota, DT y el Balón
+// de Oro con suspenso (se van descartando los candidatos hasta que queda uno).
+// Los datos salen de state.meta.awards[año] (core/awards.js), que se calculan una sola vez al cerrar el año.
+const { h, toast } = __req("ui/dom.js");
+const { crest, avatar } = __req("ui/components.js");
+const { icon } = __req("ui/icons.js");
+const { sfx } = __req("ui/sound.js");
+const { confetti } = __req("ui/fx.js");
+const { motion } = __req("ui/settings.js");
+const { app } = __req("ui/app-context.js");
+const { placaWrapped } = __req("ui/placas.js");
+const { awardsOf, awardLabel, AWARD_KINDS, giveYearAwards, markAwardsSeen, winnerOf } = __req("core/awards.js");
+const { leagueBatchRunning } = __req("core/leagueBatch.js");
+
+const fmt = (n, d = 0) => Number(n ?? 0).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
+const money = (n) => `$${fmt(n)}`;
+const still = () => motion() === 'off';
+
+function teamCrest(state, id, name, size = 'md') {
+  return crest(state, state.teams.get(id) ?? { id: id ?? 'x', name: name ?? '?' }, size);
+}
+function personPic(state, id, name, size = 'lg') {
+  return avatar(state, state.persons.get(id) ?? { id: id ?? 'x', name: name ?? '?' }, size);
+}
+const line = (i, ...children) => h('div', { class: 'wr-in', style: `--i:${i}` }, ...children);
+
+// ---------- Tarjetas ----------
+function intro(state, rec) {
+  return { tone: 'night', el: [
+    line(0, h('p', { class: 'wr-kicker' }, state.meta.name)),
+    line(1, h('h2', { class: 'wr-huge' }, `Tu Año ${rec.year}`)),
+    line(2, h('p', { class: 'wr-lead' }, 'Lo que pasó, quién la rompió y quién se lleva los premios.')),
+    line(4, h('p', { class: 'wr-hint' }, 'Tocá para seguir ›')),
+  ], share: null };
+}
+
+function numbersCard(state, rec) {
+  const n = rec.numbers;
+  const stat = (i, value, label) => line(i, h('div', { class: 'wr-stat' }, h('strong', null, value), h('span', null, label)));
+  return { tone: 'blue', el: [
+    line(0, h('p', { class: 'wr-kicker' }, 'El año en números')),
+    h('div', { class: 'wr-stats' },
+      stat(1, fmt(n.matches), n.matches === 1 ? 'partido' : 'partidos'),
+      stat(2, fmt(n.goals), n.goals === 1 ? 'gol' : 'goles'),
+      stat(3, fmt(n.average, 1), 'goles por partido'),
+      stat(4, fmt(n.yellows + n.reds), `tarjetas (${fmt(n.reds)} rojas)`)),
+    n.commonScore ? line(5, h('p', { class: 'wr-lead' }, 'El resultado que más se repitió: ', h('b', null, n.commonScore), `\u00a0(${plural(n.commonCount, 'vez', 'veces')}).`)) : null,
+    n.attendance ? line(6, h('p', { class: 'wr-small' }, `${fmt(n.attendance)} personas pasaron por las canchas.`)) : null,
+  ], share: { kicker: `Año ${rec.year} en números`, title: `${fmt(n.goals)} goles`, lines: [
+    { text: 'Partidos', value: fmt(n.matches) }, { text: 'Goles por partido', value: fmt(n.average, 1) },
+    { text: 'Tarjetas', value: fmt(n.yellows + n.reds) }, ...(n.commonScore ? [{ text: 'Resultado más repetido', value: n.commonScore }] : [])] } };
+}
+
+function championsCard(state, rec) {
+  const list = rec.champions.slice(0, 6);
+  return { tone: 'gold', el: [
+    line(0, h('p', { class: 'wr-kicker' }, rec.champions.length === 1 ? 'El campeón del año' : 'Los campeones del año')),
+    h('ul', { class: 'wr-list' }, list.map((c, i) => line(i + 1, h('li', null, teamCrest(state, c.teamId, c.teamName),
+      h('div', null, h('b', null, c.teamName), h('small', null, c.third ? `${c.compName} · Tercer puesto` : c.compName + (c.label ? ` · ${c.label}` : '')),
+        c.figureName || c.coachName ? h('small', { class: 'wr-dim' }, [c.coachName ? `DT ${c.coachName}` : null, c.figureName ? `figura ${c.figureName}` : null].filter(Boolean).join(' · ')) : null),
+      icon('trophy', 22))))),
+    rec.champions.length > list.length ? line(8, h('p', { class: 'wr-small' }, `…y ${plural(rec.champions.length - list.length, 'título más', 'títulos más')}.`)) : null,
+  ], sound: 'achievement',
+  share: { kicker: `Año ${rec.year}`, title: rec.champions.length === 1 ? 'El campeón' : 'Los campeones', lines: list.map((c) => ({ teamId: c.teamId, text: c.teamName, value: c.compName })) } };
+}
+
+function movesCard(state, rec) {
+  const up = rec.moves.filter((m) => m.up), down = rec.moves.filter((m) => !m.up);
+  const row = (m, i) => line(i, h('li', null, teamCrest(state, m.teamId, m.teamName, 'sm'), h('div', null, h('b', null, m.teamName), m.toName ? h('small', null, `a ${m.toName}`) : null)));
+  return { tone: 'green', el: [
+    line(0, h('p', { class: 'wr-kicker' }, 'Subidas y bajadas')),
+    up.length ? h('div', null, line(1, h('h3', { class: 'wr-up' }, '⬆️ Festejan el ascenso')), h('ul', { class: 'wr-list wr-list-sm' }, up.slice(0, 5).map((m, i) => row(m, i + 2)))) : null,
+    down.length ? h('div', null, line(5, h('h3', { class: 'wr-down' }, '⬇️ Se van a la B')), h('ul', { class: 'wr-list wr-list-sm' }, down.slice(0, 5).map((m, i) => row(m, i + 6)))) : null,
+  ], share: { kicker: `Año ${rec.year}`, title: 'Ascensos y descensos', lines: [...up.slice(0, 4).map((m) => ({ teamId: m.teamId, text: m.teamName, value: '⬆ Asciende' })),
+    ...down.slice(0, 4).map((m) => ({ teamId: m.teamId, text: m.teamName, value: '⬇ Desciende' }))] } };
+}
+
+function swingsCard(state, rec) {
+  const { up, down } = rec.swings;
+  const block = (i, r, good) => line(i, h('div', { class: `wr-swing ${good ? 'is-good' : 'is-bad'}` }, teamCrest(state, r.id, r.teamName, 'lg'),
+    h('div', null, h('small', null, good ? 'La sorpresa' : 'La decepción'), h('b', null, r.teamName),
+      h('span', null, `${good ? '+' : ''}${fmt(r.delta)} de ELO (${fmt(r.from)} → ${fmt(r.to)})`))));
+  return { tone: 'violet', el: [
+    line(0, h('p', { class: 'wr-kicker' }, 'Para arriba y para abajo')),
+    up ? block(1, up, true) : null,
+    down ? block(3, down, false) : null,
+  ], share: { kicker: `Año ${rec.year}`, title: 'Sorpresa y decepción', lines: [
+    ...(up ? [{ teamId: up.id, text: `La sorpresa: ${up.teamName}`, value: `+${fmt(up.delta)}` }] : []),
+    ...(down ? [{ teamId: down.id, text: `La decepción: ${down.teamName}`, value: fmt(down.delta) }] : [])] } };
+}
+
+function matchCard(state, rec) {
+  const m = rec.match;
+  return { tone: 'red', el: [
+    line(0, h('p', { class: 'wr-kicker' }, 'El partido del año')),
+    line(1, h('div', { class: 'wr-match' },
+      h('div', null, teamCrest(state, m.homeId, m.homeName, 'lg'), h('b', null, m.homeName)),
+      h('strong', { class: 'wr-score' }, `${m.home}–${m.away}`),
+      h('div', null, teamCrest(state, m.awayId, m.awayName, 'lg'), h('b', null, m.awayName)))),
+    m.pens ? line(2, h('p', { class: 'wr-small' }, `Penales ${m.pens.home}–${m.pens.away}`)) : null,
+    line(3, h('p', { class: 'wr-lead' }, m.compName, m.upset ? ' · ¡Batacazo!' : '')),
+    line(4, h('a', { class: 'btn btn-small wr-link', href: `#/u/${state.meta.id}/match/${m.matchId}`, onclick: () => closeWrapped() }, 'Ver el partido')),
+  ], share: { kicker: `Año ${rec.year} · El partido del año`, title: `${m.home}–${m.away}`, lines: [
+    { teamId: m.homeId, text: m.homeName, value: String(m.home) }, { teamId: m.awayId, text: m.awayName, value: String(m.away) }, { text: m.compName, value: '' }] } };
+}
+
+function transferCard(state, rec) {
+  const t = rec.transfer;
+  return { tone: 'teal', el: [
+    line(0, h('p', { class: 'wr-kicker' }, 'El fichaje del año')),
+    line(1, personPic(state, t.personId, t.name, 'xl')),
+    line(2, h('h2', { class: 'wr-big' }, t.name)),
+    line(3, h('div', { class: 'wr-route' }, t.fromName ? teamCrest(state, t.fromId, t.fromName, 'sm') : null, h('span', null, '→'), teamCrest(state, t.toId, t.toName, 'sm'))),
+    line(4, h('p', { class: 'wr-lead' }, t.fromName ? `De ${t.fromName} a ${t.toName}` : `Llegó a ${t.toName}`)),
+    line(5, h('strong', { class: 'wr-money' }, money(t.fee))),
+  ], share: { kicker: `Año ${rec.year} · El fichaje del año`, title: t.name, lines: [{ teamId: t.toId, text: t.fromName ? `${t.fromName} → ${t.toName}` : t.toName, value: money(t.fee) }] } };
+}
+
+function recordsCard(state, rec) {
+  const s = rec.streak;
+  return { tone: 'orange', el: [
+    line(0, h('p', { class: 'wr-kicker' }, 'Récords y rachas')),
+    h('ul', { class: 'wr-list wr-list-sm' }, rec.records.map((r, i) => line(i + 1, h('li', null, h('span', { class: 'wr-emoji' }, '📈'),
+      h('div', null, h('b', null, r.name), h('small', null, `${r.holder} · ${fmt(r.value, Number.isInteger(r.value) ? 0 : 1)} ${r.unit}`.trim())))))),
+    s ? line(5, h('div', { class: 'wr-swing is-good' }, teamCrest(state, s.teamId, s.teamName, 'md'),
+      h('div', null, h('small', null, 'La racha invicta más larga'), h('b', null, s.teamName), h('span', null, `${s.value} partidos sin perder`)))) : null,
+  ], share: { kicker: `Año ${rec.year}`, title: 'Récords y rachas', lines: [...rec.records.map((r) => ({ text: `${r.name}: ${r.holder}`, value: `${fmt(r.value, Number.isInteger(r.value) ? 0 : 1)}` })),
+    ...(s ? [{ teamId: s.teamId, text: `Invicto: ${s.teamName}`, value: `${s.value} PJ` }] : [])] } };
+}
+
+function farewellCard(state, rec) {
+  return { tone: 'night', el: [
+    line(0, h('p', { class: 'wr-kicker' }, 'Gracias por tanto')),
+    h('ul', { class: 'wr-list' }, rec.farewells.map((f, i) => line(i + 1, h('li', null, personPic(state, f.id, f.name, 'md'),
+      h('div', null, h('b', null, f.name), h('small', null, `Se retiró a los ${f.age} en ${f.teamName}`),
+        h('small', { class: 'wr-dim' }, `${plural(f.played, 'partido', 'partidos')} · ${plural(f.goals, 'gol', 'goles')} · ${plural(f.assists, 'asistencia', 'asistencias')}`)))))),
+  ], share: { kicker: `Año ${rec.year}`, title: 'Las despedidas', lines: rec.farewells.map((f) => ({ text: f.name, value: `${f.played} PJ · ${f.goals} G` })) } };
+}
+
+// Premio simple: sobre cerrado, tocás y aparece el ganador.
+function awardCard(state, rec, kind) {
+  const a = rec.awards[kind];
+  const info = AWARD_KINDS[kind];
+  const detail = {
+    rookie: () => `${a.age} años · nota ${fmt(a.rating, 2)} en ${plural(a.played, 'partido', 'partidos')}`,
+    glove: () => `${plural(a.cleanSheets, 'valla invicta', 'vallas invictas')} · nota ${fmt(a.rating, 2)}`,
+    boot: () => `${plural(a.goals, 'gol', 'goles')} en ${plural(a.played, 'partido', 'partidos')}`,
+    coach: () => `${a.won} G · ${a.drawn} E · ${a.lost} P${a.titles ? ` · ${plural(a.titles, 'título', 'títulos')}` : ''}`,
+  }[kind]();
+  const winner = h('div', { class: 'wr-winner' },
+    kind === 'coach' ? personPic(state, a.id, a.name, 'xl') : personPic(state, a.id, a.name, 'xl'),
+    h('h2', { class: 'wr-big' }, a.name),
+    h('p', { class: 'wr-team' }, teamCrest(state, a.teamId, a.teamName, 'sm'), a.teamName),
+    h('p', { class: 'wr-lead' }, detail));
+  const card = { tone: 'gold', locked: true, el: null, share: { kicker: `Año ${rec.year} · ${info.label}`, title: a.name, lines: [{ teamId: a.teamId, text: a.teamName, value: '' }, { text: detail, value: '' }] } };
+  const envelope = h('button', { class: 'wr-envelope', type: 'button', onclick: (e) => { e.stopPropagation(); card.reveal(); } },
+    h('span', { class: 'wr-trophy' }, info.emoji), h('span', null, 'Tocá para revelar'));
+  const stage = h('div', { class: 'wr-stage' }, envelope);
+  card.reveal = () => {
+    if (!card.locked) return false;
+    card.locked = false;
+    sfx.play('reveal');
+    setTimeout(() => sfx.play('achievement'), 180);
+    stage.replaceChildren(winner);
+    winner.classList.add('is-revealed');
+    return true;
+  };
+  card.el = [line(0, h('p', { class: 'wr-kicker' }, 'Premios del año')), line(1, h('h2', { class: 'wr-award' }, `${info.emoji} ${info.label}`)), stage];
+  return card;
+}
+
+function ballonCard(state, rec) {
+  const a = rec.awards.ballon;
+  const title = awardLabel(state, 'ballon');
+  const winner = winnerOf(rec, 'ballon');
+  const rows = a.candidates.map((c, i) => h('li', { class: 'wr-cand', style: `--i:${i}` },
+    h('span', { class: 'wr-cand-rank' }, i + 1),
+    personPic(state, c.id, c.name, 'sm'),
+    h('div', { class: 'wr-cand-main' }, h('b', null, c.name),
+      h('small', null, `${c.teamName} · nota ${fmt(c.rating, 2)}${c.titles ? ` · ${plural(c.titles, 'título', 'títulos')}` : ''}`),
+      h('div', { class: 'wr-bar' }, h('i', { style: `width:${Math.max(3, c.chance)}%` }))),
+    h('strong', { class: 'wr-chance' }, `${c.chance} %`)));
+  const upset = a.rank >= 4;
+  const result = h('div', { class: 'wr-ballon-result' });
+  const card = { tone: 'ballon', locked: true, el: null,
+    share: { kicker: `Año ${rec.year}`, title, lines: [{ teamId: winner.teamId, text: `🏆 ${winner.name}`, value: `${winner.chance} %` },
+      ...a.candidates.filter((c) => c.id !== winner.id).map((c) => ({ teamId: c.teamId, text: c.name, value: `${c.chance} %` }))] } };
+  const button = h('button', { class: 'btn btn-primary wr-reveal', type: 'button', onclick: (e) => { e.stopPropagation(); card.reveal(); } }, '🥁 Revelar al ganador');
+  card.reveal = () => {
+    if (!card.locked || card.revealing) return false;
+    card.revealing = true;
+    button.disabled = true;
+    button.textContent = 'Y el ganador es…';
+    const losers = a.candidates.map((c, i) => i).filter((i) => a.candidates[i].id !== a.winnerId).reverse();
+    const step = still() ? 250 : 950;
+    losers.forEach((i, k) => setTimeout(() => {
+      rows[i].classList.add('is-out');
+      sfx.play('stadiumHeart');
+    }, step * (k + 1)));
+    setTimeout(() => {
+      card.locked = false;
+      rows[a.rank - 1].classList.add('is-winner');
+      button.remove();
+      sfx.play(upset ? 'stadiumUpset' : 'stadiumGoal');
+      setTimeout(() => sfx.play('achievement'), 350);
+      if (!still()) confetti(2400);
+      result.replaceChildren(...[
+        upset ? h('p', { class: 'wr-upset' }, '¡Batacazo!') : null,
+        h('h2', { class: 'wr-big' }, winner.name),
+        h('p', { class: 'wr-lead' }, upset ? `Nadie lo esperaba: tenía ${winner.chance} % de chances.` : `Se lo lleva con ${fmt(winner.rating, 2)} de nota media${winner.titles ? ` y ${plural(winner.titles, 'título', 'títulos')}` : ''}.`)].filter(Boolean));
+      setTimeout(() => result.scrollIntoView({ block: 'end', behavior: still() ? 'auto' : 'smooth' }), 120);
+    }, step * (losers.length + 1) + 300);
+    return true;
+  };
+  card.el = [
+    line(0, h('p', { class: 'wr-kicker' }, 'El gran premio')),
+    line(1, h('h2', { class: 'wr-award' }, `🏆 ${title}`)),
+    line(2, h('p', { class: 'wr-small' }, 'Los 5 con mejor nota media del año. Los títulos suman chances.')),
+    h('ol', { class: 'wr-cands' }, rows),
+    result, button,
+  ];
+  return card;
+}
+
+function outro(state, rec) {
+  return { tone: 'night', el: [
+    line(0, h('p', { class: 'wr-kicker' }, state.meta.name)),
+    line(1, h('h2', { class: 'wr-huge' }, `Fin del Año ${rec.year}`)),
+    line(2, h('p', { class: 'wr-lead' }, 'Los premios quedan en la vitrina de cada uno y en Estadísticas → Premios.')),
+    line(3, h('button', { class: 'btn btn-primary', type: 'button', onclick: (e) => { e.stopPropagation(); closeWrapped(); } }, '¡A por el próximo año!')),
+  ], share: null };
+}
+
+function buildCards(state, rec) {
+  const out = [intro(state, rec), numbersCard(state, rec)];
+  if (rec.champions.length) out.push(championsCard(state, rec));
+  if (rec.moves.length) out.push(movesCard(state, rec));
+  if (rec.swings && (rec.swings.up || rec.swings.down)) out.push(swingsCard(state, rec));
+  if (rec.match) out.push(matchCard(state, rec));
+  if (rec.transfer) out.push(transferCard(state, rec));
+  if (rec.records.length || rec.streak) out.push(recordsCard(state, rec));
+  if (rec.farewells.length) out.push(farewellCard(state, rec));
+  for (const kind of ['rookie', 'glove', 'boot', 'coach']) if (rec.awards[kind]) out.push(awardCard(state, rec, kind));
+  if (rec.awards.ballon) out.push(ballonCard(state, rec));
+  out.push(outro(state, rec));
+  return out;
+}
+
+// ---------- Visor ----------
+let open = null;
+
+function wrappedOpen() { return !!open; }
+
+function closeWrapped() {
+  if (!open) return;
+  const { root, onKey, session, year } = open;
+  open = null;
+  document.removeEventListener('keydown', onKey, true);
+  root.classList.add('is-leaving');
+  setTimeout(() => root.remove(), still() ? 0 : 260);
+  sfx.play('close');
+  if (session && app.session === session) session.run((s) => markAwardsSeen(s, year)).catch(() => {});
+}
+
+function openWrapped(session, year) {
+  const state = session.state;
+  const rec = awardsOf(state)[year];
+  if (!rec || open) return false;
+  const cards = buildCards(state, rec);
+  let at = 0;
+  const bars = h('div', { class: 'wr-bars' }, cards.map(() => h('i', null, h('b'))));
+  const body = h('div', { class: 'wr-body' });
+  const share = h('button', { class: 'wr-tool', type: 'button', title: 'Compartir esta tarjeta', 'aria-label': 'Compartir esta tarjeta', onclick: async (e) => {
+    e.stopPropagation();
+    const data = cards[at].share;
+    if (!data) return;
+    share.disabled = true;
+    try {
+      const how = await placaWrapped(state, data);
+      if (how === 'descargada') toast('Imagen descargada.', 'ok');
+      else if (how === 'compartida') toast('Imagen compartida.', 'ok');
+    } catch (err) { toast(err?.message || 'No se pudo generar la imagen.', 'error'); } finally { share.disabled = false; }
+  } }, icon('share', 18));
+  const close = h('button', { class: 'wr-tool', type: 'button', title: 'Cerrar', 'aria-label': 'Cerrar el resumen', onclick: (e) => { e.stopPropagation(); closeWrapped(); } }, '✕');
+  const card = h('div', { class: 'wr-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Resumen del Año ${year}` }, bars,
+    h('div', { class: 'wr-top' }, h('span', { class: 'wr-brand' }, `Año ${year}`), share, close), body);
+  const root = h('div', { class: 'wrapped' }, card);
+  const show = (i, dir = 1) => {
+    at = Math.max(0, Math.min(cards.length - 1, i));
+    const c = cards[at];
+    card.dataset.tone = c.tone;
+    body.replaceChildren(h('div', { class: `wr-page ${dir < 0 ? 'from-left' : ''}` }, c.el));
+    [...bars.children].forEach((b, k) => b.classList.toggle('is-done', k <= at));
+    share.hidden = !c.share;
+    if (c.sound) setTimeout(() => sfx.play(c.sound), 200);
+  };
+  const next = () => {
+    const c = cards[at];
+    if (c.locked && c.reveal) { c.reveal(); return; }
+    if (c.revealing && c.locked) return;
+    if (at === cards.length - 1) { closeWrapped(); return; }
+    sfx.play('nav');
+    show(at + 1);
+  };
+  const back = () => { if (at > 0) { sfx.play('nav'); show(at - 1, -1); } };
+  card.addEventListener('click', (e) => {
+    if (e.target.closest('a, button')) return;
+    const r = card.getBoundingClientRect();
+    if (e.clientX - r.left < r.width * 0.3) back(); else next();
+  });
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); closeWrapped(); }
+    else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { if (e.target.closest?.('button') && e.key !== 'ArrowRight') return; e.preventDefault(); next(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
+  };
+  document.addEventListener('keydown', onKey, true);
+  open = { root, onKey, session, year };
+  document.body.append(root);
+  sfx.play('open');
+  show(0);
+  return true;
+}
+
+// Después de cada pantalla: si terminó un año, se entregan los premios y se abre el resumen (una sola vez).
+// Espera a que no haya festejos, ventanas ni partidos en vivo encima.
+let checking = false;
+async function maybeWrapped(session) {
+  if (checking || open || !session) return;
+  checking = true;
+  try {
+    let year = null;
+    await session.run((s) => { year = giveYearAwards(s); });
+    const rec = awardsOf(session.state);
+    const pending = year ?? Object.values(rec).filter((r) => !r.seen).map((r) => r.year).sort((a, b) => b - a)[0];
+    if (pending == null) return;
+    const busy = () => leagueBatchRunning(session) || document.querySelector('.modal-backdrop, .celebrate, .broadcast, .tour-dim, .tour-offer, .tour-end');
+    const start = Date.now();
+    while (busy()) {
+      if (app.session !== session || Date.now() - start > 10 * 60 * 1000) return;
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    if (app.session !== session || open) return;
+    await new Promise((r) => setTimeout(r, still() ? 0 : 500));
+    if (app.session === session && !busy()) openWrapped(session, pending);
+  } catch (error) {
+    console.error(error);
+  } finally {
+    checking = false;
+  }
+}
+
+return { wrappedOpen: wrappedOpen, closeWrapped: closeWrapped, openWrapped: openWrapped, maybeWrapped: maybeWrapped };
+};
+__defs["ui/awardsParts.js"] = function () {
+// Premios individuales del año: la sección «Premios» de Estadísticas y los renglones de la vitrina.
+const { h } = __req("ui/dom.js");
+const { app } = __req("ui/app-context.js");
+const { avatar } = __req("ui/components.js");
+const { icon } = __req("ui/icons.js");
+const { awardsOf, awardLabel, AWARD_KINDS, winnerOf, awardsOfPerson } = __req("core/awards.js");
+const { openWrapped } = __req("ui/wrapped.js");
+
+const KINDS = ['ballon', 'boot', 'glove', 'coach', 'rookie'];
+
+function who(state, a) {
+  if (!a) return h('span', { class: 'muted' }, '—');
+  const person = state.persons.get(a.id);
+  const name = person ? h('a', { href: `#/u/${state.meta.id}/person/${a.id}` }, person.name) : h('span', null, a.name);
+  return h('div', { class: 'award-cell' }, avatar(state, person ?? { id: a.id, name: a.name }, 'sm'), h('div', null, name, h('small', null, a.teamName)));
+}
+
+function wrappedButton(session, year, label = '🎬 Ver el resumen del año') {
+  if (!awardsOf(session.state)[year]) return null;
+  return h('button', { class: 'btn btn-small', type: 'button', onclick: () => openWrapped(session, year) }, label);
+}
+
+function awardsPanel(state) {
+  const years = Object.values(awardsOf(state)).sort((a, b) => b.year - a.year);
+  const counts = new Map();
+  for (const rec of years) { const w = winnerOf(rec, 'ballon'); if (w) counts.set(w.id, { a: w, n: (counts.get(w.id)?.n ?? 0) + 1 }); }
+  const leaders = [...counts.values()].sort((a, b) => b.n - a.n).slice(0, 5);
+  return h('section', { class: 'panel awards-panel' },
+    h('div', { class: 'panel-head' }, h('h2', null, icon('trophy', 24), ' Premios'), h('small', { class: 'muted' }, 'Se entregan al terminar cada año.')),
+    years.length ? [
+      leaders.length ? h('div', null, h('h3', null, `Más ${awardLabel(state, 'ballon')}`),
+        h('div', { class: 'awards-leaders' }, leaders.map((l) => h('div', { class: 'award-cell' }, who(state, l.a), h('b', null, `× ${l.n}`))))) : null,
+      h('div', { class: 'awards-wrap' }, h('table', { class: 'awards-table' },
+        h('thead', null, h('tr', null, h('th', null, 'Año'), KINDS.map((k) => h('th', null, `${AWARD_KINDS[k].emoji} ${AWARD_KINDS[k].label}`)), h('th', null, ''))),
+        h('tbody', null, years.map((rec) => h('tr', null, h('td', null, h('b', null, rec.year)),
+          KINDS.map((k) => h('td', null, who(state, winnerOf(rec, k)))),
+          h('td', null, wrappedButton(app.session, rec.year, '🎬 Resumen'))))))),
+    ] : h('p', { class: 'muted' }, 'Todavía no se entregó ningún premio. Al terminar el año llegan el Balón de Oro, la Bota, el Guante, el DT del año y la Revelación.'));
+}
+
+// Para la vitrina de un jugador o DT: [{ season-like, emoji, label, detail }].
+function personAwards(state, personId) {
+  return awardsOfPerson(state, personId).map(({ year, kind }) => ({ year, emoji: AWARD_KINDS[kind].emoji, label: awardLabel(state, kind) }));
+}
+
+return { wrappedButton: wrappedButton, awardsPanel: awardsPanel, personAwards: personAwards };
+};
 __defs["ui/trophyParts.js"] = function () {
 const { h } = __req("ui/dom.js");
 const { stars } = __req("core/importance.js");
@@ -19956,6 +21313,7 @@ return { trophyCup: trophyCup, tierClass: tierClass, metalName: metalName, level
 };
 __defs["ui/coachCareerView.js"] = function () {
 const { h, replace } = __req("ui/dom.js");
+const { personAwards } = __req("ui/awardsParts.js");
 const { crest, teamLink, personLink, avatar } = __req("ui/components.js");
 const { seasonLink } = __req("ui/statsParts.js");
 const { bondChip, milestoneList } = __req("ui/lifeParts.js");
@@ -20040,10 +21398,13 @@ function coachLogs(state, personId) {
 function showcase(state, person, career) {
   const awards = [...state.seasons.values()].filter((s) => s.coachOfSeason?.id === person.id).sort((a, b) => (b.finishedSeq ?? 0) - (a.finishedSeq ?? 0));
   const titles = career?.titles ?? [];
+  const prizes = personAwards(state, person.id);
   return h('section', { class: 'panel cv-showcase' },
     h('div', { class: 'panel-head' }, h('h2', null, 'Palmarés'),
-      h('small', { class: 'muted' }, `${plural(titles.length, 'título', 'títulos')}${titles.length ? ` · ${fmt(gloryOf(state, titles))} de gloria` : ''} · ${plural(awards.length, 'distinción', 'distinciones')}`)),
-    titles.length || awards.length ? h('div', { class: 'cv-shelf' },
+      h('small', { class: 'muted' }, `${plural(titles.length, 'título', 'títulos')}${titles.length ? ` · ${fmt(gloryOf(state, titles))} de gloria` : ''} · ${plural(awards.length + prizes.length, 'distinción', 'distinciones')}`)),
+    titles.length || awards.length || prizes.length ? h('div', { class: 'cv-shelf' },
+      prizes.map((x) => h('div', { class: 'cv-trophy cv-honor cv-prize' }, h('span', { class: 'cv-trophy-cup', 'aria-hidden': 'true' }, x.emoji),
+        h('strong', null, x.label), h('small', null, `Año ${x.year}`))),
       orderedHonors(state, titles).map(({ season: t, importance: imp }) => h('div', { class: `cv-trophy tier-${imp.level}` },
         h('span', { class: 'cv-trophy-cup' }, trophyCup(imp.level, { size: imp.level === 5 ? 'lg' : 'md' })),
         h('span', { class: 'tier-label' }, imp.label), h('strong', null, state.competitions.get(t.competitionId)?.name ?? 'Título'),
@@ -20937,6 +22298,7 @@ return { clubHistoryView: clubHistoryView };
 };
 __defs["ui/careerView.js"] = function () {
 const { yearOf } = __req("core/years.js");
+const { personAwards } = __req("ui/awardsParts.js");
 const { h, replace } = __req("ui/dom.js");
 const { crest, teamLink, link } = __req("ui/components.js");
 const { icon } = __req("ui/icons.js");
@@ -21091,10 +22453,13 @@ function seasonHonors(state, id, career) {
 }
 
 function showcase(state, id, career) {
+  const prizes = personAwards(state, id);
   const honors = seasonHonors(state, id, career);
   return h('section', { class: 'panel cv-showcase' },
-    h('div', { class: 'panel-head' }, h('h2', null, 'Vitrina'), h('small', { class: 'muted' }, `${plural(career.titles.length, 'título', 'títulos')}${career.titles.length ? ` · ${fmt(gloryOf(state, career.titles), 0)} de gloria` : ''} · ${plural(honors.length, 'distinción', 'distinciones')}`)),
-    career.titles.length || honors.length ? h('div', { class: 'cv-shelf' },
+    h('div', { class: 'panel-head' }, h('h2', null, 'Vitrina'), h('small', { class: 'muted' }, `${plural(career.titles.length, 'título', 'títulos')}${career.titles.length ? ` · ${fmt(gloryOf(state, career.titles), 0)} de gloria` : ''} · ${plural(honors.length + prizes.length, 'distinción', 'distinciones')}`)),
+    career.titles.length || honors.length || prizes.length ? h('div', { class: 'cv-shelf' },
+      prizes.map((x) => h('div', { class: 'cv-trophy cv-honor cv-prize' }, h('span', { class: 'cv-trophy-cup', 'aria-hidden': 'true' }, x.emoji),
+        h('strong', null, x.label), h('small', null, `Año ${x.year}`))),
       orderedHonors(state, career.titles).map(({ season: title, importance: imp }) => h('div', { class: `cv-trophy tier-${imp.level}` }, h('span', { class: 'cv-trophy-cup' }, trophyCup(imp.level, { size: imp.level === 5 ? 'lg' : 'md' })),
         h('span', { class: 'tier-label' }, imp.label), h('strong', null, state.competitions.get(title.competitionId)?.name ?? 'Título'),
         h('small', null, title.label), h('span', { class: 'cv-trophy-club' }, crest(state, state.teams.get(title.championId), 'sm'), teamLink(state, title.championId)))),
@@ -23605,6 +24970,7 @@ __defs["ui/yearPanel.js"] = function () {
 // Panel del año del universo (en Competiciones): qué se está jugando, qué espera y qué terminó,
 // con los botones para avanzar todo el año junto y el cierre con campeones, ascensos y descensos.
 const { h, toast } = __req("ui/dom.js");
+const { wrappedButton } = __req("ui/awardsParts.js");
 const { app } = __req("ui/app-context.js");
 const { icon } = __req("ui/icons.js");
 const { crest } = __req("ui/components.js");
@@ -23720,6 +25086,7 @@ function closing(state, Y) {
       h('span', { 'aria-hidden': 'true' }, m.up ? '⬆️' : '⬇️'), crest(state, team(m.teamId), 'sm'),
       h('span', null, team(m.teamId).name, m.up ? ' asciende' : ' desciende', m.toId ? ' a ' + compName(state, m.toId) : '')) : null)) : null,
     divisionsBox(),
+    wrappedButton(app.session, Y),
     h('p', { class: 'muted small' }, 'Antes de seguir podés fichar, cambiar planteles o ajustar las competiciones.'));
 }
 
@@ -26084,131 +27451,6 @@ function competitionDesk(state, competition, seasons, entries, {compact,recordSe
 
 return { competitionDesk: competitionDesk };
 };
-__defs["core/records.js"] = function () {
-const { seasonTitles, countedTitles } = __req("core/titles.js");
-const { isPlayerRole } = __req("core/constants.js");
-const { groupHistory, playerTotals, statsByEntity, teamTotals, generalView } = __req("core/statistics.js");
-
-function record(name, kind, candidates, { unit = '', minimum = 1 } = {}) {
-  const eligible = candidates.filter((r) => Number.isFinite(r.value) && r.value >= minimum);
-  const value = eligible.reduce((max, r) => Math.max(max, r.value), -Infinity);
-  return { name, kind, unit, holders: eligible.filter((r) => r.value === value) };
-}
-
-const context = (log) => log ? { season: log.season, match: log.match } : {};
-
-function progression(entries, kind, fields, valueOf) {
-  const totals = new Map();
-  const changes = [];
-  let max = 0;
-  for (const entry of entries) {
-    for (const raw of entry[kind]) {
-      const log = kind === 'players' ? generalView(raw) : raw;
-      const id = kind === 'players' ? log.player.id : log.teamId;
-      const previous = totals.get(id) ?? {};
-      const delta = valueOf(log);
-      const values = fields.map((key) => [key, (previous[key] ?? 0) + (delta[key] ?? 0)]);
-      const next = Object.fromEntries(values);
-      totals.set(id, next);
-      const value = Object.values(next).reduce((total, amount) => total + amount, 0);
-      if (value > max) {
-        max = value;
-        changes.push({ id, value, ...context(log) });
-      }
-    }
-  }
-  return changes.reverse();
-}
-
-function titleCandidates(state, seasons) {
-  const team = new Map();
-  const person = new Map();
-  const stintsByTeam = new Map();
-  for (const stint of state.stints.values()) {
-    if (!stintsByTeam.has(stint.teamId)) stintsByTeam.set(stint.teamId, []);
-    stintsByTeam.get(stint.teamId).push(stint);
-  }
-  for (const season of seasons.flatMap((s) => countedTitles(state, s)).sort((a, b) => a.finishedSeq - b.finishedSeq)) {
-    const id = season.championId;
-    team.set(id, { id, value: (team.get(id)?.value ?? 0) + 1, season });
-    const holders = new Set((stintsByTeam.get(id) ?? []).filter((s) => isPlayerRole(s.role)
-      && s.fromSeq <= season.finishedSeq && (s.toSeq == null || s.toSeq > season.finishedSeq)).map((s) => s.personId));
-    for (const holder of holders) person.set(holder, { id: holder, value: (person.get(holder)?.value ?? 0) + 1, season });
-  }
-  return { teams: [...team.values()], players: [...person.values()] };
-}
-
-function seriesRecord(entries, qualifies) {
-  const current = new Map();
-  const all = new Map();
-  const changes = [];
-  let max = 0;
-  for (const entry of entries) {
-    for (const log of entry.teams) {
-      const id = log.teamId;
-      if (!qualifies(log)) { current.delete(id); continue; }
-      const prev = current.get(id);
-      const next = { id, value: (prev?.value ?? 0) + 1, from: prev?.from ?? log, ...context(log) };
-      current.set(id, next);
-      if (next.value > (all.get(id)?.value ?? 0)) all.set(id, next);
-      if (next.value > max) { max = next.value; changes.push(next); }
-    }
-  }
-  return { rows: [...all.values()], changes: changes.reverse() };
-}
-
-function universeRecords(state, entries, seasons) {
-  const teams = statsByEntity(entries, 'teams');
-  const players = statsByEntity(entries, 'players');
-  const titles = titleCandidates(state, seasons);
-  const seasonsByPlayer = players.flatMap((row) => groupHistory(row.logs, (log) => log.season.id, playerTotals)
-    .map((seasonRow) => ({ ...seasonRow, id: row.id })));
-  const candidates = (rows, metric, condition = () => true, achieves = () => true) => rows.filter(condition).map((row) => ({
-    id: row.id, value: row[metric], ...context(row.logs.findLast(achieves) ?? row.logs.at(-1)),
-  }));
-  const streaks = seriesRecord(entries, (log) => log.outcome === 'win');
-  const undefeated = seriesRecord(entries, (log) => log.outcome !== 'loss');
-  const blowouts = entries.flatMap((entry) => entry.teams.filter((log) => log.gf > log.ga).map((log) => ({
-    id: log.teamId, value: log.gf - log.ga, score: `${log.gf}–${log.ga}`, ...context(log),
-  })));
-  let bestMargin = 0;
-  const blowoutSteps = blowouts.filter((row) => {
-    if (row.value <= bestMargin) return false;
-    bestMargin = row.value;
-    return true;
-  }).reverse();
-  const goalRecord = record('Máximo goleador histórico', 'players', candidates(players, 'goals', undefined, (log) => log.player.goals > 0));
-  const assistRecord = record('Máximo asistidor histórico', 'players', candidates(players, 'assists', undefined, (log) => log.player.assists > 0));
-  const wins = record('Mayor racha de victorias', 'teams', streaks.rows, { unit: 'partidos' });
-  const inv = record('Mayor racha invicta', 'teams', undefeated.rows, { unit: 'partidos' });
-  const blowout = record('Mayor goleada', 'teams', blowouts, { unit: 'de diferencia' });
-  const seasonTeams = teams.flatMap((row) => groupHistory(row.logs, (log) => log.season.id, teamTotals)
-    .map((seasonRow) => ({ id: row.id, value: seasonRow.gf, ...context(seasonRow.logs.at(-1)) })));
-  return [
-    ...[['goals','Más goles en un partido'],['assists','Más asistencias en un partido'],['rating','Mejor nota en un partido']].map(([key,name])=>
-      record(name,'players',entries.flatMap(e=>e.players.map(generalView).map(log=>({id:log.player.id,value:log.player[key],...context(log)}))))),
-    { ...goalRecord, changes: progression(entries, 'players', ['goals'], (log) => log.player) },
-    { ...assistRecord, changes: progression(entries, 'players', ['assists'], (log) => log.player) },
-    record('Más goles en una temporada', 'players', candidates(seasonsByPlayer, 'goals')),
-    record('Más asistencias en una temporada', 'players', candidates(seasonsByPlayer, 'assists')),
-    record('Más G+A en una temporada', 'players', candidates(seasonsByPlayer, 'involvement')),
-    { ...blowout, changes: blowoutSteps },
-    { ...wins, changes: streaks.changes },
-    { ...inv, changes: undefeated.changes },
-    record('Equipo con más títulos', 'teams', titles.teams),
-    record('Jugador con más títulos', 'players', titles.players),
-    record('Más tarjetas', 'players', candidates(players, 'cards', undefined, (log) => log.player.yellows || log.player.red)),
-    record('Mejor promedio de calificación', 'players', candidates(players, 'rating', (row) => row.played >= Math.min(3, Math.max(1, ...players.map((p) => p.played))))),
-    record('Más minutos jugados', 'players', candidates(players, 'minutes')),
-    record('Más vallas invictas', 'players', candidates(players, 'cleanSheets')),
-    record('Mejor porcentaje de atajadas', 'players', candidates(players, 'savePercentage'), { unit: '%' }),
-    record('Más penales atajados', 'players', candidates(players, 'penaltiesSaved')),
-    record('Más goles por un equipo en una temporada', 'teams', seasonTeams),
-  ].filter((r) => r.holders.length);
-}
-
-return { universeRecords: universeRecords };
-};
 __defs["ui/views/statistics.js"] = function () {
 const { derbyBadge } = __req("ui/derbies.js");
 const { competitionDesk } = __req("ui/competitionDesk.js");
@@ -26230,6 +27472,7 @@ const { universeRecords } = __req("core/records.js");
 const { scopedHistory } = __req("core/statistics.js");
 const { qualityBadge, matchRankingPanel } = __req("ui/qualityParts.js");
 const { marketPanel } = __req("ui/economyParts.js");
+const { awardsPanel } = __req("ui/awardsParts.js");
 
 function matchLink(state, match) {
   return link(`#/u/${state.meta.id}/match/${match.id}`, `Fecha ${match.matchday}`);
@@ -26327,6 +27570,7 @@ function universeStatisticsView() {
   return universeShell({ active: 'stats', content: [
     h('div', { class: 'page-head' }, h('h1', null, 'Estadísticas del universo')),
     statisticsPanel(state),
+    awardsPanel(state),
     marketPanel(state),
   ] });
 }
@@ -26609,261 +27853,6 @@ function deleteFinishedSeason(state, seasonId) {
 }
 
 return { finishedSeasonBlocker: finishedSeasonBlocker, deleteFinishedSeason: deleteFinishedSeason };
-};
-__defs["ui/placas.js"] = function () {
-// Placas para compartir: dibuja una imagen cuadrada (1080×1080) con los resultados de
-// una fecha o con la tabla de posiciones. Todo se dibuja en el navegador, sin servidor.
-const { imageOf } = __req("core/selectors.js");
-const { automaticArt } = __req("core/identityArt.js");
-const { APP_NAME } = __req("core/constants.js");
-
-const S = 1080;
-const PAD = 72;
-const DISPLAY = "'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif";
-const BODY = "'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
-const YELLOW = '#ffc928';
-const TEXT = '#f3f6ff';
-const DIM = '#a8b5d9';
-
-// Carga una imagen sin "manchar" el canvas: los escudos por enlace se piden con CORS,
-// y si el servidor no lo permite se usa el escudo automático del club.
-function loadImage(src) {
-  return new Promise((resolve) => {
-    if (!src) return resolve(null);
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    if (!src.startsWith('data:')) img.crossOrigin = 'anonymous';
-    img.src = src;
-  });
-}
-
-// Primero el escudo que puso el usuario; si no se puede dibujar, el automático.
-async function loadCrest(state, team) {
-  const own = team && imageOf(state, team);
-  return (own && await loadImage(own)) || loadImage(automaticArt(team, true));
-}
-
-function ellipsize(ctx, text, maxWidth) {
-  if (ctx.measureText(text).width <= maxWidth) return text;
-  let cut = text;
-  while (cut.length > 1 && ctx.measureText(cut + '…').width > maxWidth) cut = cut.slice(0, -1);
-  return cut + '…';
-}
-
-// Dibuja un nombre achicando la letra antes de cortarlo con puntos suspensivos.
-function fitName(ctx, text, maxWidth, size, weight = 600) {
-  for (let f = size; f >= size * 0.68; f -= 1) {
-    setFont(ctx, { size: f, weight });
-    if (ctx.measureText(text).width <= maxWidth) return text;
-  }
-  return ellipsize(ctx, text, maxWidth);
-}
-
-function setFont(ctx, { size, weight = 400, italic = false, family = BODY, spacing = null }) {
-  ctx.font = `${italic ? 'italic ' : ''}${weight} ${size}px ${family}`;
-  try { ctx.letterSpacing = spacing ? `${spacing}px` : '0px'; } catch { /* navegador sin letterSpacing */ }
-}
-
-function background(ctx) {
-  const grad = ctx.createLinearGradient(0, 0, 0, S);
-  grad.addColorStop(0, '#16235a');
-  grad.addColorStop(0.55, '#0a1230');
-  grad.addColorStop(1, '#050a1c');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, S, S);
-  // Franjas diagonales suaves, como el fondo del juego.
-  ctx.save();
-  ctx.globalAlpha = 0.05;
-  ctx.fillStyle = '#ffffff';
-  ctx.translate(S / 2, 0);
-  ctx.rotate(-0.22);
-  for (let i = -12; i < 12; i++) ctx.fillRect(i * 150, -S, 70, S * 3);
-  ctx.restore();
-}
-
-function header(ctx, kicker, title) {
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = YELLOW;
-  ctx.textAlign = 'left';
-  setFont(ctx, { size: 30, weight: 700, family: DISPLAY, spacing: 5 });
-  ctx.fillText(ellipsize(ctx, kicker.toUpperCase(), S - PAD * 2), PAD, 108);
-  ctx.fillStyle = TEXT;
-  setFont(ctx, { size: 86, weight: 800, italic: true, family: DISPLAY });
-  ctx.fillText(ellipsize(ctx, title.toUpperCase(), S - PAD * 2), PAD, 196);
-  ctx.fillStyle = 'rgba(255,255,255,0.14)';
-  ctx.fillRect(PAD, 228, S - PAD * 2, 2);
-}
-
-function footer(ctx, universeName) {
-  ctx.fillStyle = 'rgba(255,255,255,0.14)';
-  ctx.fillRect(PAD, S - 108, S - PAD * 2, 2);
-  ctx.textAlign = 'left';
-  ctx.fillStyle = DIM;
-  setFont(ctx, { size: 28, weight: 600 });
-  ctx.fillText(ellipsize(ctx, universeName, 620), PAD, S - 54);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = YELLOW;
-  setFont(ctx, { size: 38, weight: 800, italic: true, family: DISPLAY, spacing: 2 });
-  ctx.fillText(APP_NAME.toUpperCase(), S - PAD, S - 50);
-}
-
-function drawCrest(ctx, img, x, y, size) {
-  if (img) { ctx.drawImage(img, x, y, size, size); return; }
-  ctx.fillStyle = 'rgba(255,255,255,0.12)';
-  ctx.beginPath();
-  ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-function newCanvas() {
-  const canvas = document.createElement('canvas');
-  canvas.width = S;
-  canvas.height = S;
-  return canvas;
-}
-
-// Comparte la imagen con el menú del celular; si no está, la descarga.
-async function deliver(canvas, fileName) {
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error('No se pudo generar la imagen.');
-  const file = new File([blob], fileName, { type: 'image/png' });
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return 'compartida';
-    } catch (err) {
-      if (err?.name === 'AbortError') return 'cancelada';
-    }
-  }
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-  return 'descargada';
-}
-
-const safeName = (text) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'placa';
-
-async function ready() {
-  try { await document.fonts?.ready; } catch { /* sin API de fuentes */ }
-}
-
-// Placa de una fecha: un renglón por partido, con escudos y marcador.
-async function placaFecha(state, { kicker, title, matches }) {
-  await ready();
-  const teams = matches.flatMap((m) => [state.teams.get(m.homeId), state.teams.get(m.awayId)]);
-  const images = await Promise.all(teams.map((t) => loadCrest(state, t)));
-  const canvas = newCanvas();
-  const ctx = canvas.getContext('2d');
-  background(ctx);
-  header(ctx, kicker, title);
-
-  const top = 268;
-  const bottom = S - 150;
-  const rowH = Math.min(118, (bottom - top) / Math.max(1, matches.length));
-  const crestSize = Math.min(64, rowH - 26);
-  matches.forEach((m, i) => {
-    const y = top + rowH * i;
-    const mid = y + rowH / 2;
-    const home = state.teams.get(m.homeId);
-    const away = state.teams.get(m.awayId);
-    const r = m.result;
-    ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)';
-    ctx.fillRect(PAD, y + 4, S - PAD * 2, rowH - 8);
-
-    drawCrest(ctx, images[i * 2], PAD + 18, mid - crestSize / 2, crestSize);
-    drawCrest(ctx, images[i * 2 + 1], S - PAD - 18 - crestSize, mid - crestSize / 2, crestSize);
-
-    const nameSize = Math.min(36, rowH * 0.33);
-    ctx.textBaseline = 'middle';
-    setFont(ctx, { size: nameSize, weight: 600 });
-    const nameWidth = S / 2 - 86 - (PAD + 18 + crestSize + 18);
-    ctx.textAlign = 'left';
-    ctx.fillStyle = !r || r.home >= r.away ? TEXT : DIM;
-    ctx.fillText(fitName(ctx, home?.name ?? '—', nameWidth, nameSize), PAD + 18 + crestSize + 18, mid);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = !r || r.away >= r.home ? TEXT : DIM;
-    ctx.fillText(fitName(ctx, away?.name ?? '—', nameWidth, nameSize), S - PAD - 18 - crestSize - 18, mid);
-
-    ctx.textAlign = 'center';
-    setFont(ctx, { size: Math.min(46, rowH * 0.42), weight: 800, italic: true, family: DISPLAY });
-    ctx.fillStyle = r ? TEXT : DIM;
-    ctx.fillText(r ? `${r.home} – ${r.away}` : 'vs', S / 2, mid);
-    if (r?.pens) {
-      setFont(ctx, { size: 20, weight: 600 });
-      ctx.fillStyle = DIM;
-      ctx.fillText(`pen. ${r.pens.home}–${r.pens.away}`, S / 2, mid + rowH * 0.3);
-    }
-  });
-
-  footer(ctx, state.meta.name);
-  return deliver(canvas, `${safeName(title)}.png`);
-}
-
-// Placa de la tabla: posición, escudo, nombre, PJ, DG y puntos.
-async function placaTabla(state, { kicker, title, rows }) {
-  await ready();
-  const images = await Promise.all(rows.map((r) => loadCrest(state, state.teams.get(r.teamId))));
-  const canvas = newCanvas();
-  const ctx = canvas.getContext('2d');
-  background(ctx);
-  header(ctx, kicker, title);
-
-  const top = 300;
-  const bottom = S - 150;
-  const rowH = Math.min(68, (bottom - top) / Math.max(1, rows.length));
-  const crestSize = Math.min(42, rowH - 16);
-  const colPj = S - PAD - 250;
-  const colDg = S - PAD - 140;
-  const colPts = S - PAD - 18;
-
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = DIM;
-  setFont(ctx, { size: 24, weight: 700, spacing: 2 });
-  ctx.textAlign = 'right';
-  ctx.fillText('PJ', colPj, top - 26);
-  ctx.fillText('DG', colDg, top - 26);
-  ctx.fillStyle = YELLOW;
-  ctx.fillText('PTS', colPts, top - 26);
-
-  rows.forEach((row, i) => {
-    const y = top + rowH * i;
-    const mid = y + rowH / 2;
-    const leader = i === 0;
-    ctx.fillStyle = leader ? 'rgba(255,201,40,0.16)' : i % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)';
-    ctx.fillRect(PAD, y + 2, S - PAD * 2, rowH - 4);
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = leader ? YELLOW : DIM;
-    setFont(ctx, { size: Math.min(30, rowH * 0.42), weight: 800, italic: true, family: DISPLAY });
-    ctx.fillText(String(i + 1), PAD + 52, mid);
-
-    drawCrest(ctx, images[i], PAD + 70, mid - crestSize / 2, crestSize);
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = TEXT;
-    const teamName = state.teams.get(row.teamId)?.name ?? row.name ?? '—';
-    const nameX = PAD + 70 + crestSize + 16;
-    ctx.fillText(fitName(ctx, teamName, colPj - nameX - 24, Math.min(30, rowH * 0.42)), nameX, mid);
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = DIM;
-    setFont(ctx, { size: Math.min(28, rowH * 0.4), weight: 500 });
-    ctx.fillText(String(row.played ?? 0), colPj, mid);
-    ctx.fillText(row.gd > 0 ? `+${row.gd}` : String(row.gd ?? 0), colDg, mid);
-    ctx.fillStyle = leader ? YELLOW : TEXT;
-    setFont(ctx, { size: Math.min(32, rowH * 0.46), weight: 800, italic: true, family: DISPLAY });
-    ctx.fillText(String(row.points ?? 0), colPts, mid);
-  });
-
-  footer(ctx, state.meta.name);
-  return deliver(canvas, `${safeName(title)}.png`);
-}
-
-return { placaFecha: placaFecha, placaTabla: placaTabla };
 };
 __defs["ui/draw.js"] = function () {
 const { h } = __req("ui/dom.js");
@@ -28247,67 +29236,6 @@ function matchView(id) {
 
 return { matchView: matchView };
 };
-__defs["core/leagueBatch.js"] = function () {
-const { activeCompetitions, currentMatchday, openSeasonOf, seasonsOf } = __req("core/compQueries.js");
-const { createSeason, startSeason, suggestParticipants, validateStart } = __req("core/seasons.js");
-const { simulateMatchday } = __req("core/simulation.js");
-
-const running = new WeakSet();
-const leagueBatchRunning = session => running.has(session);
-
-async function runLeagueBatch(session, action, progress = () => {}, isCurrent = () => true) {
-  if (running.has(session)) return null;
-  running.add(session);
-  try {
-    const starting = action === 'start';
-    const state = session.state;
-    const jobs = [];
-    for (const league of activeCompetitions(state)) {
-      if (league.kind !== 'league') continue;
-      const season = openSeasonOf(state, league.id);
-      if (starting ? season?.status === 'setup' || !seasonsOf(state, league.id).length : season?.status === 'active') {
-        jobs.push({ league, season, day: season && !starting ? currentMatchday(state, season) : null });
-      }
-    }
-    const pending = [];
-    let count = 0;
-    const report = message => ({ message, pending, count });
-    if (!jobs.length) return report(starting ? 'No hay ligas inactivas para comenzar' : 'No hay ligas activas para simular');
-    if (!starting && jobs.every(job => job.day === null)) return report('No hay fechas pendientes para simular');
-    for (const [index, { league, season, day }] of jobs.entries()) {
-      progress(index, jobs.length);
-      if (!isCurrent()) break;
-      try {
-        await session.run(s => {
-          if (starting) {
-            let edition = season && s.seasons.get(season.id);
-            if (!edition) {
-              const participantIds = suggestParticipants(s, league.id).ids;
-              validateStart(s, { competitionId: league.id, config: league.config, participantIds });
-              edition = createSeason(s, league.id, { participantIds });
-            }
-            startSeason(s, edition.id);
-          } else {
-            const edition = s.seasons.get(season.id);
-            if (day === null) throw new Error('Sin fechas pendientes.');
-            if (edition?.status !== 'active' || currentMatchday(s, edition) !== day) throw new Error('La fecha ya cambió.');
-            simulateMatchday(s, edition.id);
-          }
-        });
-        count++;
-      } catch (error) {
-        pending.push(league.name + ': ' + error.message);
-        if (session.status === 'error') throw error;
-      }
-    }
-    return report(count + (starting ? ' ligas iniciadas' : ' ligas avanzaron una fecha') + ' · ' + pending.length + ' pendientes');
-  } finally {
-    running.delete(session);
-  }
-}
-
-return { leagueBatchRunning: leagueBatchRunning, runLeagueBatch: runLeagueBatch };
-};
 __defs["ui/champion.js"] = function () {
 const { seasonTitles } = __req("core/titles.js");
 const { leagueBatchRunning } = __req("core/leagueBatch.js");
@@ -28316,6 +29244,7 @@ const { h } = __req("ui/dom.js");
 const { crest } = __req("ui/components.js");
 const { icon } = __req("ui/icons.js");
 const { celebrate } = __req("ui/fx.js");
+const { maybeWrapped } = __req("ui/wrapped.js");
 
 const presenting = new WeakSet();
 async function showChampion(session) {
@@ -28331,7 +29260,8 @@ async function showChampion(session) {
 async function presentNext(session) {
   const title=[...session.state.seasons.values()].flatMap(seasonTitles).filter(t=>t.celebrationPending).sort((a,b)=>a.finishedSeq-b.finishedSeq)[0];
   const season=title && session.state.seasons.get(title.id);
-  if (!season) { presenting.delete(session); return; }
+  // Sin festejos pendientes: si terminó el año, llega el resumen con los premios.
+  if (!season) { presenting.delete(session); maybeWrapped(session); return; }
   await session.run(state=>{
     if (title.titleScope) season.structure.phases.find(p=>p.id===title.titleScope).award.celebrationPending=false;
     else season.celebrationPending=false;

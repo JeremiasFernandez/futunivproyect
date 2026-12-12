@@ -8,7 +8,7 @@ const COLORS = ['#FFC928', '#26C469', '#4CB8FF', '#FF4B5C', '#9B7BFF', '#FFFFFF'
 let current = null;
 
 // Confeti liviano: un canvas, ~90 partículas, ~1.6 segundos. Se frena solo y no bloquea clics.
-function confetti(durationMs = 1700) {
+export function confetti(durationMs = 1700) {
   const canvas = h('canvas', { class: 'confetti', 'aria-hidden': 'true' });
   const dpr = 1; // a resolución CSS: en celulares con pantallas densas el doble de píxeles trababa la animación
   const W = (canvas.width = window.innerWidth * dpr);

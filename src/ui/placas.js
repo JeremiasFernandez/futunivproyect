@@ -249,3 +249,39 @@ export async function placaTabla(state, { kicker, title, rows }) {
   footer(ctx, state.meta.name);
   return deliver(canvas, `${safeName(title)}.png`);
 }
+
+// Placa de una tarjeta del resumen del año: un renglón por dato (con escudo si es de un club) y su valor.
+export async function placaWrapped(state, { kicker, title, lines }) {
+  await ready();
+  const images = await Promise.all(lines.map((l) => (l.teamId ? loadCrest(state, state.teams.get(l.teamId)) : null)));
+  const canvas = newCanvas();
+  const ctx = canvas.getContext('2d');
+  background(ctx);
+  header(ctx, kicker, title);
+  const top = 280;
+  const bottom = S - 150;
+  const rowH = Math.min(120, (bottom - top) / Math.max(1, lines.length));
+  const crestSize = Math.min(64, rowH - 24);
+  lines.forEach((l, i) => {
+    const y = top + rowH * i;
+    const mid = y + rowH / 2;
+    ctx.fillStyle = i === 0 ? 'rgba(255,201,40,0.14)' : i % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)';
+    ctx.fillRect(PAD, y + 4, S - PAD * 2, rowH - 8);
+    let x = PAD + 22;
+    if (l.teamId) { drawCrest(ctx, images[i], x, mid - crestSize / 2, crestSize); x += crestSize + 20; }
+    ctx.textBaseline = 'middle';
+    const size = Math.min(38, rowH * 0.34);
+    const valueWidth = l.value ? 260 : 0;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = TEXT;
+    ctx.fillText(fitName(ctx, l.text, S - PAD - 22 - valueWidth - x, size), x, mid);
+    if (l.value) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = i === 0 ? YELLOW : TEXT;
+      setFont(ctx, { size: Math.min(44, rowH * 0.4), weight: 800, italic: true, family: DISPLAY });
+      ctx.fillText(ellipsize(ctx, l.value, valueWidth), S - PAD - 22, mid);
+    }
+  });
+  footer(ctx, state.meta.name);
+  return deliver(canvas, `${safeName(kicker + ' ' + title)}.png`);
+}

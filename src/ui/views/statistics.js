@@ -18,6 +18,7 @@ import { universeRecords } from '../../core/records.js';
 import { scopedHistory } from '../../core/statistics.js';
 import { qualityBadge, matchRankingPanel } from '../qualityParts.js';
 import { marketPanel } from '../economyParts.js';
+import { awardsPanel } from '../awardsParts.js';
 
 function matchLink(state, match) {
   return link(`#/u/${state.meta.id}/match/${match.id}`, `Fecha ${match.matchday}`);
@@ -115,6 +116,7 @@ export function universeStatisticsView() {
   return universeShell({ active: 'stats', content: [
     h('div', { class: 'page-head' }, h('h1', null, 'Estadísticas del universo')),
     statisticsPanel(state),
+    awardsPanel(state),
     marketPanel(state),
   ] });
 }

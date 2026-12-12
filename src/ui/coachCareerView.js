@@ -1,4 +1,5 @@
 import { h, replace } from './dom.js';
+import { personAwards } from './awardsParts.js';
 import { crest, teamLink, personLink, avatar } from './components.js';
 import { seasonLink } from './statsParts.js';
 import { bondChip, milestoneList } from './lifeParts.js';
@@ -83,10 +84,13 @@ export function coachLogs(state, personId) {
 function showcase(state, person, career) {
   const awards = [...state.seasons.values()].filter((s) => s.coachOfSeason?.id === person.id).sort((a, b) => (b.finishedSeq ?? 0) - (a.finishedSeq ?? 0));
   const titles = career?.titles ?? [];
+  const prizes = personAwards(state, person.id);
   return h('section', { class: 'panel cv-showcase' },
     h('div', { class: 'panel-head' }, h('h2', null, 'Palmarés'),
-      h('small', { class: 'muted' }, `${plural(titles.length, 'título', 'títulos')}${titles.length ? ` · ${fmt(gloryOf(state, titles))} de gloria` : ''} · ${plural(awards.length, 'distinción', 'distinciones')}`)),
-    titles.length || awards.length ? h('div', { class: 'cv-shelf' },
+      h('small', { class: 'muted' }, `${plural(titles.length, 'título', 'títulos')}${titles.length ? ` · ${fmt(gloryOf(state, titles))} de gloria` : ''} · ${plural(awards.length + prizes.length, 'distinción', 'distinciones')}`)),
+    titles.length || awards.length || prizes.length ? h('div', { class: 'cv-shelf' },
+      prizes.map((x) => h('div', { class: 'cv-trophy cv-honor cv-prize' }, h('span', { class: 'cv-trophy-cup', 'aria-hidden': 'true' }, x.emoji),
+        h('strong', null, x.label), h('small', null, `Año ${x.year}`))),
       orderedHonors(state, titles).map(({ season: t, importance: imp }) => h('div', { class: `cv-trophy tier-${imp.level}` },
         h('span', { class: 'cv-trophy-cup' }, trophyCup(imp.level, { size: imp.level === 5 ? 'lg' : 'md' })),
         h('span', { class: 'tier-label' }, imp.label), h('strong', null, state.competitions.get(t.competitionId)?.name ?? 'Título'),

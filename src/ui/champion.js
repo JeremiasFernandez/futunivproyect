@@ -5,6 +5,7 @@ import { h } from './dom.js';
 import { crest } from './components.js';
 import { icon } from './icons.js';
 import { celebrate } from './fx.js';
+import { maybeWrapped } from './wrapped.js';
 
 const presenting = new WeakSet();
 export async function showChampion(session) {
@@ -20,7 +21,8 @@ export async function showChampion(session) {
 async function presentNext(session) {
   const title=[...session.state.seasons.values()].flatMap(seasonTitles).filter(t=>t.celebrationPending).sort((a,b)=>a.finishedSeq-b.finishedSeq)[0];
   const season=title && session.state.seasons.get(title.id);
-  if (!season) { presenting.delete(session); return; }
+  // Sin festejos pendientes: si terminó el año, llega el resumen con los premios.
+  if (!season) { presenting.delete(session); maybeWrapped(session); return; }
   await session.run(state=>{
     if (title.titleScope) season.structure.phases.find(p=>p.id===title.titleScope).award.celebrationPending=false;
     else season.celebrationPending=false;
